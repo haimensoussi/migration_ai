@@ -6,6 +6,7 @@ st.set_page_config(page_title="Discovery — SNCF Réseau", page_icon=":material
 from ui.theme import apply_theme  # noqa: E402
 
 from ui.layout import render_header  # noqa: E402
+from ui import hakim_panel  # noqa: E402
 from ui import state  # noqa: E402
 from ui.navigation import build_pages, nav_position  # noqa: E402
 
@@ -20,4 +21,5 @@ pages = build_pages(lambda f, title, icon, default: st.Page(f, title=title, icon
 position = nav_position(st.__version__)
 pg = st.navigation(pages, position=position) if position == "top" else st.navigation(pages)
 render_header()
+hakim_panel.render(pg.title)   # V1 L3 FB01 : panneau HakimAI contextuel (hors pages HakimAI)
 pg.run()

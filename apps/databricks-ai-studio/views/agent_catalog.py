@@ -17,7 +17,7 @@ cols[0].metric("Catégories", s["categories"])
 for col, k in zip(cols[1:], ("disponible", "partiel", "squelette")):
     col.metric(STATUS[k], s["par_statut"].get(k, 0))
 
-t_cards, t_teams, t_rules = st.tabs(["Fiches", "Modèles d'équipe", "Garde-fous communs"])
+t_cards, t_teams, t_rules, t_sys = st.tabs(["Fiches", "Modèles d'équipe", "Garde-fous communs", "Agents système"])
 
 with t_cards:
     rows = [{"Code": c["code"], "Nom": c["nom"], "Statut": STATUS.get(c["statut"], c["statut"]),
@@ -65,3 +65,15 @@ with t_teams:
 with t_rules:
     for g in s["garde_fous_communs"]:
         st.write(f"* {g}")
+
+
+with t_sys:   # V1 L3 (I6) : agents système du Core EIA, visibles ici seulement
+    from backend import hakim as _hk
+    from backend import system_agents as _SA
+    st.caption("Mobilisés par HakimAI (ou mentionnés avec @) ; ils lisent et proposent, seule HakimAI écrit après "
+               "confirmation.")
+    for _a in _SA.AGENTS.values():
+        with st.container(border=True):
+            st.markdown(f"**{_a.name}** · {_a.title} · {_a.code} · étapes {_a.steps}")
+            st.write(_a.mission)
+            st.caption("Outils (lecture seule) : " + ", ".join(s.tool_id for s in _SA.specs_for(_a, _hk.TOOLS)))

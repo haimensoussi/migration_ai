@@ -34,7 +34,9 @@ s.setdefault("drafts", {})
 s.setdefault("visuals", {})
 s.setdefault("reports", {})
 s.setdefault("pending", None)
-s.setdefault("work_plan", {})   # plan de travail en cours (étapes annoncées), propre à la conversation
+s.setdefault("work_plan", {})
+from backend.system_agents import NetworkCache as _NC  # noqa: E402
+s.setdefault("system_cache", _NC())   # OPT-15 : cache des réponses des agents système, propre à la session   # plan de travail en cours (étapes annoncées), propre à la conversation
 
 
 def page_context() -> dict:
@@ -49,6 +51,12 @@ def page_context() -> dict:
             ctx["equipe_selectionnee"] = next((t["name"] for t in state.teams() if t["team_id"] == sel), None)
         if st.session_state.get("transfo_plan"):
             ctx["plan_transformation"] = st.session_state["transfo_plan"]
+        q = st.session_state.get("_hakim_q")       # V1 L3 FB41 : aiguillage déterministe de la demande
+        if q:
+            from backend import routing
+            ctx["aiguillage"] = routing.qualify(q).as_dict()
+        if st.session_state.get("hakim_from_page"):   # FB01 : question posée depuis le panneau d'une autre page
+            ctx["page_origine"] = st.session_state["hakim_from_page"]
         wctx = state.workspace_context()          # V1 L2 FB27 (W1, W2) : contexte du Workspace actif
         if wctx.get("workspace"):
             ctx["workspace_actif"] = wctx
@@ -85,8 +93,15 @@ def runtime():
                     conv=s["conv"], drafts=s["drafts"], designer=state.build_designer,
                     tool_designer=state.build_tool_designer, visuals=s["visuals"], reports=s["reports"],
                     transformation=state.transformation_service(), work_plan=s["work_plan"], plan_required=True,
-                    contracts=state.contracts, team_runner=team_runner)
+                    contracts=state.contracts, team_runner=team_runner, system_cache=s["system_cache"])
     ctx = state.tool_context(max_rows=cfg_s.max_rows, platform=plat)
+
+    def system_runner(agent):                    # V1 L3 : agent système en lecture seule, même contexte d'outils
+        from backend import system_agents as SA
+        specs = SA.specs_for(agent, hakim.TOOLS)
+        return (AgentRuntime(state.user_llm(), ToolRegistry(specs), ctx),
+                SA.config(agent, cfg_s.default_model, hakim.TOOLS))
+    plat.system_runner = system_runner
     guard = lambda tid, args, msgs: hakim_guard.presentation_issue(tid, args, msgs, s["drafts"])  # noqa: E731
     return (AgentRuntime(state.user_llm(), ToolRegistry(hakim.TOOLS), ctx, before_confirm=guard),   # R7
             hakim.config(cfg_s.default_model), plat)
@@ -128,6 +143,7 @@ def handle(res, logged_prefix: list[dict], warnings: list[dict] | None = None) -
 
 
 def ask(question: str) -> None:
+    st.session_state["_hakim_q"] = question
     rt, cfg, _ = runtime()
     user_msg = {"role": "user", "content": question}
     s["display"].append({"role": "user", "content": question})
@@ -143,6 +159,7 @@ def ask(question: str) -> None:
         s["display"].append({"role": "assistant", "content": f"Je n'ai pas pu répondre : {e}"})
         return
     handle(res, [user_msg], warnings)
+    st.session_state.pop("hakim_from_page", None)      # FB01 : contexte d'origine utilisé pour ce tour seulement
     st.session_state.pop("workspace_changed", None)   # W5 : changement signalé à HAKIM une seule fois
 
 
@@ -281,6 +298,7 @@ try:
 except Exception:  # noqa: BLE001
     pass
 
+question = question or st.session_state.pop("hakim_prefill", None)   # FB01 : panneau HAKIM des autres pages
 typed = None if s["pending"] else st.chat_input("Posez votre question à HakimAI")
 question = (typed or question or "").strip()[:2000]
 if question and not s["pending"]:

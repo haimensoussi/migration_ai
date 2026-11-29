@@ -60,14 +60,14 @@ def test_runtime_offers_fewer_schemas_but_keeps_authorization():
     assert len(offered) <= 12 and "lister_equipes" in offered and "exporter_excel" not in offered
     ev = r.events[0]          # exécuté (arguments validés par le registre), jamais refusé pour « non autorisé »
     assert ev.tool_id == "exporter_excel" and "non autorisé" not in (ev.error or "") and r.final_text == "Fait."
-    assert r.metrics["outils_disponibles"] == 56 and r.metrics["outils_offerts"] <= 12
+    assert r.metrics["outils_disponibles"] == len(hakim.TOOLS) and r.metrics["outils_offerts"] <= 12
 
 
 def test_runtime_options_off_is_strict_v01_behaviour():
     rt = _rt([say("ok")])
     rt.options = RuntimeOptions.off()
     rt.run(_cfg(), [{"role": "user", "content": "Quelles équipes existent ?"}])
-    assert len(rt.model.calls[0]["tools"]) == 56
+    assert len(rt.model.calls[0]["tools"]) == len(hakim.TOOLS)
 
 
 # --- OPT-02 ----------------------------------------------------------------------------------------------------------

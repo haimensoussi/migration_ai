@@ -329,7 +329,36 @@ from tools.eia_cycle_tools import EIA_CYCLE_TOOLS  # noqa: E402
 from tools.eia_factory_tools import EIA_FACTORY_TOOLS  # noqa: E402
 TOOLS += EIA_KPI_TOOLS + EIA_STAFF_TOOLS + EIA_CYCLE_TOOLS + EIA_FACTORY_TOOLS
 
+# V1 L3 : aiguillage (FB41) et agents système (FB02), lecture seule
+TOOLS += [
+    _spec("aiguiller_demande", "Aiguiller la demande", "Qualifie une demande : parcours A à I, intention (lecture / "
+          "écriture), simulation (R1, R2), validation requise (R3), agents système pertinents, mode mono ou "
+          "multi-agents et annonce d'une ligne (R5).", {"demande": _s("Demande de l'utilisateur, telle quelle")},
+          ["demande"], module="system_agent_tools"),
+    _spec("consulter_agent_systeme", "Consulter un agent système", "Délègue une question en LECTURE SEULE à un agent "
+          "système du Core EIA et renvoie un résultat normalisé (synthèse, éléments, références, limites). "
+          "@decouverte : données, profils, clés, domaines candidats. @architecte : domaines, Data Mesh, Agent Mesh, "
+          "cible EIA, organigrammes. @builder : brouillons d'agents, d'outils, d'équipes (jamais enregistrés). "
+          "@gouvernance : conformité, sécurité, qualité, avis avant publication. 6 consultations par demande au plus.",
+          {"agent": _s("Agent système", enum=["decouverte", "architecte", "builder", "gouvernance"]),
+           "question": _s("Question autonome, avec le contexte utile"),
+           "objectif": _s("Objectif de la délégation (contrat)"),
+           "format_attendu": _s("Format attendu du résultat (facultatif)")}, ["agent", "question"],
+          module="system_agent_tools"),
+]
+
 EIA_INSTRUCTIONS = """
+
+Aiguillage et agents système (V1) :
+- Pour une demande nouvelle, page_context peut contenir « aiguillage » (parcours A à I) ; sinon appelle
+  aiguiller_demande. Annonce le parcours en une ligne (R5). Une simulation n'est jamais imposée (R2) ; toute
+  écriture passe par une fiche de validation (R3) ; un domaine non transformé appelle le parcours F ou A (R4).
+- Mobilise les agents système avec consulter_agent_systeme quand l'aiguillage les cite ou que l'utilisateur les
+  mentionne (@decouverte, @architecte, @builder, @gouvernance). Ils lisent et proposent ; toi seule écris, après
+  confirmation (I2). Consulte @gouvernance avant toute publication, déploiement ou automatisation (I5).
+- Restitue leurs résultats en citant l'agent et ses références, sans les réinterpréter (I4) ; signale leurs limites.
+- Une demande simple (parcours B) se traite seule ou avec l'équipe du domaine : n'appelle pas d'agent système
+  sans raison (OPT-17).
 
 Copilotage métier (EIA) - équipe sales (données fictives Horizon Équipements) :
 - KPI : eia_kpi ; prévisions : eia_forecast. Cite uniquement les valeurs renvoyées, avec leur période ; une

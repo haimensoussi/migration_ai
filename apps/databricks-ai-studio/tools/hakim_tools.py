@@ -117,6 +117,9 @@ class Platform:
     plan_required: bool = False                       # True sur la page HakimAI : écritures de transformation sous plan
     contracts: Any = None                             # fiches contrat (dict ou fonction) ; lues en table si absent
     team_runner: Any = None                           # Agent Mesh : cfg du chef -> (runtime, cfg d'exécution, avertissements)
+    system_runner: Any = None                         # V1 L3 : SystemAgent -> (runtime en lecture seule, cfg)
+    system_cache: Any = None                          # OPT-15 : NetworkCache de la session
+    system_state: dict = field(default_factory=dict)  # I3 : compteur et chrono des consultations du tour
 
     def t(self, name: str) -> str:
         return self.repo.s.table(name)
