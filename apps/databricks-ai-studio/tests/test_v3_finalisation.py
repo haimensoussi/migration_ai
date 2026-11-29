@@ -141,3 +141,19 @@ def test_rag_without_hits_does_not_call_model():
     rag = _rag(llm)
     rag.min_score = 10.0
     assert rag.answer("kb", "question hors corpus")["answer"] == NO_ANSWER
+
+
+def test_databricks_embedding_and_vector_store_validated():
+    from backend.services import provider_center as pc
+    st = {(c["family"], c["name"]): c["status"] for c in F.catalogue()}
+    assert st[("embedding", "databricks")] == st[("vector_store", "databricks")] == "validé"
+    assert st[("embedding", "openai")] == st[("storage", "databricks")] == "disponible"     # inchangés
+    assert pc.activable("embedding") == ["databricks"] and pc.activable("vector_store") == ["databricks"]
+    assert pc.activable("storage") == []
+
+
+def test_profile_empty_choice_is_labelled_global():
+    from backend.providers.resolver import _global_provider
+    assert _global_provider("embedding", S) == "databricks"
+    src = open("views/providers.py", encoding="utf-8").read()
+    assert 'format_func=_label(f)' in src and "configuration globale (" in src

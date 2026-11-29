@@ -67,7 +67,10 @@ PLANNED: dict[str, dict[str, str]] = {
 # catalog / identity Databricks : refactorisation des composants V0.1 déjà en production (validés).
 # storage, embedding, vector_store et OpenAI : implémentés, « disponibles » jusqu'à la recette réelle.
 _VALIDATED: set[tuple[str, str]] = {("data", "databricks"), ("llm", "databricks"), ("jobs", "databricks"),
-                                    ("catalog", "databricks"), ("identity", "databricks")}
+                                    ("catalog", "databricks"), ("identity", "databricks"),
+                                    # Recette réelle du 29/11/2026 (compute, identité utilisateur) : qwen3/gte-large-en,
+                                    # requête hybride corisk_chunks_index, RAG sourcé (DISCOVERY_V0_3_Validation.xlsx)
+                                    ("embedding", "databricks"), ("vector_store", "databricks")}
 _TEST_ONLY: set[tuple[str, str]] = {("data", "memory"), ("llm", "mock"), ("identity", "memory"),
                                     ("storage", "memory"), ("embedding", "memory"), ("vector_store", "memory")}
 

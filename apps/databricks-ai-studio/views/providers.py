@@ -3,6 +3,7 @@ import streamlit as st
 
 from backend.providers.errors import ProviderError
 from backend.providers.profiles import ProfileStore
+from backend.providers.resolver import _global_provider
 from backend.services import provider_center as pc
 from ui import state
 
@@ -39,7 +40,9 @@ with tab_profile:
         st.warning(f"Profil illisible : {e}")
     st.caption("Sans profil, la configuration globale de l'App s'applique.")
     with st.form("profile"):
-        providers = {f: st.selectbox(pc.FAMILY_LABELS[f], [""] + pc.activable(f),
+        def _label(f):
+            return lambda v: v or f"configuration globale ({_global_provider(f, s)})"
+        providers = {f: st.selectbox(pc.FAMILY_LABELS[f], [""] + pc.activable(f), format_func=_label(f),
                                      index=([""] + pc.activable(f)).index((current.providers.get(f, "") if current else ""))
                                      if (current.providers.get(f, "") if current else "") in pc.activable(f) else 0,
                                      disabled=not is_admin) for f in ("data", "llm", "embedding", "vector_store", "storage")}
