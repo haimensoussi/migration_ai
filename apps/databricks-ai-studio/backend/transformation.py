@@ -422,7 +422,7 @@ def heritage_dot(d: dict) -> str:
             continue
         label = f"{short}\n{t['lignes']:,} lignes".replace(",", " ")
         color = "#FDECC8" if t["table"] in sensitive else "#F3E8F0"
-        lines.append(f'{q(t["table"])} [label={q(label)}, fillcolor="{color}", color="#4A1942"];')
+        lines.append(f'{q(t["table"])} [label={q(label)}, fillcolor="{color}", color="#2F4A00"];')
     for l in d.get("liens_probables") or []:
         src, dst = l["de"].rsplit(".", 1)[0], l["vers"].rsplit(".", 1)[0]
         pct = l.get("couverture_pct")
@@ -1201,9 +1201,9 @@ def org_chart(items: list[dict], root: str = "Cible", catalog: dict | None = Non
     return {"nodes": nodes, "edges": list(dict.fromkeys(edges))}
 
 
-_ORG_STYLE = {"plan": ("#4A1942", "white", "box"), "equipe": ("#B0124F", "white", "box"),
-              "agent": ("#7A3E9D", "white", "box"), "outil": ("#F3E9F7", "#4A1942", "ellipse"),
-              "flux": ("#FDE9F0", "#B0124F", "hexagon")}
+_ORG_STYLE = {"plan": ("#2F4A00", "white", "box"), "equipe": ("#4D7A00", "white", "box"),
+              "agent": ("#76B900", "white", "box"), "outil": ("#F3F8EB", "#2F4A00", "ellipse"),
+              "flux": ("#FDE9F0", "#4D7A00", "hexagon")}
 _ORG_STATUS = {"valide": "Validé", "propose": "Proposé", "existant": "Existant"}
 
 

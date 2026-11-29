@@ -16,8 +16,8 @@ KIND_LABELS = {"processus": "Processus", "cycle": "Cycle", "hierarchie": "Hiéra
                "matrice": "Matrice"}
 MAX_ITEMS = {"processus": 10, "cycle": 8, "hierarchie": 20, "relation": 12, "matrice": 4}
 MIN_ITEMS = {"processus": 2, "cycle": 3, "hierarchie": 2, "relation": 2, "matrice": 4}
-PALETTE = [("#B0124F", "white"), ("#7A3E9D", "white"), ("#4A1942", "white"), ("#D9537F", "white"),
-           ("#9C6BB8", "white"), ("#6E3A64", "white")]
+PALETTE = [("#4D7A00", "white"), ("#76B900", "white"), ("#2F4A00", "white"), ("#76B900", "white"),
+           ("#76B900", "white"), ("#2F4A00", "white")]
 MAX_TEXT, MAX_DETAIL, MAX_LINKS = 60, 140, 20
 
 
@@ -75,8 +75,8 @@ def _matrix_dot(items: list[dict], axe_x: str, axe_y: str) -> str:
         det = f'<BR/><FONT POINT-SIZE="10">{e(it["detail"])}</FONT>' if it["detail"] else ""
         return (f'<TD BGCOLOR="{fill}" WIDTH="190" HEIGHT="90"><FONT COLOR="{font}"><B>{e(it["texte"])}</B>'
                 f'{det}</FONT></TD>')
-    ylab = f'<TD ROWSPAN="2"><FONT COLOR="#4A1942">{e(axe_y)}</FONT></TD>' if axe_y else ""
-    xlab = f'<TR>{"<TD></TD>" if axe_y else ""}<TD COLSPAN="2"><FONT COLOR="#4A1942">{e(axe_x)}</FONT></TD></TR>' \
+    ylab = f'<TD ROWSPAN="2"><FONT COLOR="#2F4A00">{e(axe_y)}</FONT></TD>' if axe_y else ""
+    xlab = f'<TR>{"<TD></TD>" if axe_y else ""}<TD COLSPAN="2"><FONT COLOR="#2F4A00">{e(axe_x)}</FONT></TD></TR>' \
         if axe_x else ""
     table = (f'<TABLE BORDER="0" CELLSPACING="6" CELLPADDING="8"><TR>{ylab}{cell(items[0], 0)}{cell(items[1], 1)}</TR>'
              f'<TR>{cell(items[2], 2)}{cell(items[3], 3)}</TR>{xlab}</TABLE>')
@@ -98,7 +98,7 @@ def build_smartart(type: str, titre: str, elements, liens=None, axe_x: str = "",
     else:
         head = ["digraph G {", 'graph [fontname="Segoe UI", nodesep=0.35, ranksep=0.45];',
                 'node [fontname="Segoe UI", fontsize=12, margin="0.18,0.10", penwidth=1.2];',
-                'edge [color="#888888", penwidth=1.4, fontname="Segoe UI", fontsize=10, fontcolor="#4A1942"];']
+                'edge [color="#888888", penwidth=1.4, fontname="Segoe UI", fontsize=10, fontcolor="#2F4A00"];']
         if type == "processus":
             head.append("rankdir=LR;")
             body = [_node(i, it, i) for i, it in enumerate(items)]

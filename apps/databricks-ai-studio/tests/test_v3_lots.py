@@ -279,7 +279,7 @@ def test_provider_center_rows():
 
 def test_provider_page_is_registered_and_uses_state_only():
     src = (ROOT / "views/providers.py").read_text(encoding="utf-8")
-    assert "views/providers.py" in (ROOT / "app.py").read_text(encoding="utf-8")
+    assert "views/providers.py" in (ROOT / "ui/navigation.py").read_text(encoding="utf-8")   # V1 L1 : 6 espaces
     assert "databricks" not in "".join(l for l in src.splitlines() if l.startswith(("import", "from")))
     assert "is_admin" in src and "disabled=not is_admin" in src
 

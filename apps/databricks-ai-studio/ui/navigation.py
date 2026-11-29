@@ -1,0 +1,43 @@
+"""V1 L1 — Navigation DISCOVERY en 6 espaces (aucun changement fonctionnel des pages)."""
+from __future__ import annotations
+
+# (espace, [(fichier, titre, icône)]) : chaque page apparaît exactement une fois.
+SPACES: list[tuple[str, list[tuple[str, str, str]]]] = [
+    ("Accueil", [("views/accueil.py", "Accueil", ":material/home:"),
+                 ("views/hakim.py", "HakimAI", ":material/assistant:"),
+                 ("views/hakim_voix.py", "HakimAI Voix", ":material/mic:")]),
+    ("Transformer", [("views/transformation.py", "Transformation", ":material/route:")]),
+    ("Construire", [("views/team_builder.py", "Team Builder", ":material/group_add:"),
+                    ("views/equipes.py", "Équipes", ":material/groups:"),
+                    ("views/agent_builder.py", "Agent Builder", ":material/construction:"),
+                    ("views/mes_agents.py", "Mes agents", ":material/work:"),
+                    ("views/agent_catalog.py", "Catalogue d'agents", ":material/category:"),
+                    ("views/chat.py", "Chat & Test", ":material/forum:"),
+                    ("views/tool_catalog.py", "Tool Builder", ":material/handyman:"),
+                    ("views/flux.py", "Flux Builder", ":material/account_tree:"),
+                    ("views/marketplace.py", "Marketplace", ":material/storefront:")]),
+    ("Piloter", [("views/missions.py", "Missions", ":material/task_alt:"),
+                 ("views/notifications.py", "Notifications", ":material/notifications:"),
+                 ("views/validation.py", "Validation", ":material/verified:")]),
+    ("Jumeaux", [("views/agent_mesh.py", "Agent Mesh", ":material/hub:")]),
+    ("Gouverner", [("views/assessment.py", "Assessment Center", ":material/fact_check:"),
+                   ("views/monitoring.py", "Monitoring", ":material/monitoring:"),
+                   ("views/parametres.py", "Paramètres", ":material/settings:"),
+                   ("views/providers.py", "Providers", ":material/settings_input_component:")]),
+]
+DEFAULT_PAGE = "views/accueil.py"
+
+
+def nav_position(version: str) -> str:
+    """Barre horizontale (« top ») à partir de Streamlit 1.46 ; sinon menu latéral groupé par espace."""
+    try:
+        major, minor = (int(x) for x in version.split(".")[:2])
+    except ValueError:
+        return "sidebar"
+    return "top" if (major, minor) >= (1, 46) else "sidebar"
+
+
+def build_pages(page_factory):
+    """{espace: [page]} construit avec page_factory(fichier, titre, icône, défaut)."""
+    return {space: [page_factory(f, title, icon, f == DEFAULT_PAGE) for f, title, icon in items]
+            for space, items in SPACES}

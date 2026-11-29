@@ -3,15 +3,15 @@ from string import Template
 
 import streamlit as st
 
-# Palette (codes estimés depuis la maquette ; à remplacer par les codes officiels de la charte s'ils sont fournis)
-PRIMARY = "#B0124F"   # framboise : élément actif, bouton principal, icônes
-PLUM = "#4A1942"      # prune foncé : titres, bandeau, signature
-ACCENT = "#7A3E9D"    # violet : graphiques, dégradés
-BG = "#F6F6F8"
-CARD = "#FFFFFF"
-BORDER = "#E6E3EA"
-TEXT = "#2B1B33"
-MUTED = "#6B6475"
+# V1 L1 : palette DISCOVERY blanc et vert (jetons partagés avec le Core : backend/design_tokens.py)
+from backend.design_tokens import BORDER, GREEN, GREEN_DEEP, GREEN_SOFT, GREEN_TEXT, INK, MUTED, WHITE  # noqa: E402
+
+PRIMARY = GREEN_TEXT   # élément actif, bouton principal (texte blanc : contraste 5.12)
+PLUM = GREEN_DEEP      # titres, bandeau, signature (ancien nom conservé pour compatibilité)
+ACCENT = GREEN         # graphiques, indicateurs
+BG = WHITE
+CARD = WHITE
+TEXT = INK
 NAVY, VIOLET, LIGHT = PLUM, ACCENT, BG   # compatibilité avec les anciens noms
 
 APP_NAME, APP_TAGLINE = "Discovery", "SNCF Réseau"
@@ -29,12 +29,12 @@ footer, [data-testid="stFooter"] { display: none !important; }
 [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"] { visibility: visible !important; }
 .block-container, [data-testid="stMainBlockContainer"] { padding-top: 1rem !important; max-width: 1320px; }
 
-/* --- Menu latéral clair, élément actif framboise --- */
+/* --- Menu latéral clair, élément actif vert --- */
 [data-testid="stSidebar"] { background: $CARD; border-right: 1px solid $BORDER; }
 [data-testid="stSidebarHeader"] { height: .5rem; }
 [data-testid="stSidebarNav"] a { border-radius: 10px; margin: 2px 6px; }
 [data-testid="stSidebarNav"] a span { color: $TEXT; font-weight: 500; }
-[data-testid="stSidebarNav"] a:hover { background: #F4E7EE; }
+[data-testid="stSidebarNav"] a:hover { background: #F3F8EB; }
 [data-testid="stSidebarNav"] a[aria-current="page"] { background: $PRIMARY; }
 [data-testid="stSidebarNav"] a[aria-current="page"] span { color: #FFFFFF !important; }
 [data-testid="stSidebarNav"]::before {
@@ -52,18 +52,18 @@ footer, [data-testid="stFooter"] { display: none !important; }
               align-items: center; justify-content: center; font-size: .8rem; font-weight: 700; }
 
 /* --- Bandeau --- */
-.ais-hero { background: linear-gradient(110deg, $PLUM 0%, #6B2366 45%, $ACCENT 100%); color: #fff;
+.ais-hero { background: linear-gradient(110deg, $PLUM 0%, #2F4A00 45%, $PRIMARY 100%); color: #fff;
             border-radius: 16px; padding: 26px 30px; margin-bottom: 16px; }
 .ais-hero h2 { color: #fff; margin: 0 0 6px 0; font-size: 2.1rem; font-weight: 800; }
 .ais-hero div { font-size: 1.02rem; max-width: 620px; }
 .dsc-banner { position: relative; overflow: hidden; min-height: 128px; padding: 0 !important;
-              background: linear-gradient(100deg, #3D1559 0%, #5A1F78 40%, #6E2A8C 100%); }
+              background: linear-gradient(100deg, #2F4A00 0%, #4D7A00 60%, #4D7A00 100%); }
 .dsc-banner-art { position: absolute; top: 0; right: 0; bottom: 0; width: 50%; background-size: cover;
                   background-position: right center;
                   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 28%);
                   mask-image: linear-gradient(90deg, transparent 0%, #000 28%); }
 .dsc-banner-slash { position: absolute; bottom: -10px; left: 52%; width: 26px; height: 70px;
-                    background: #E0177A; transform: skewX(-32deg); opacity: .9;
+                    background: #76B900; transform: skewX(-32deg); opacity: .9;
                     box-shadow: 18px 8px 0 -6px rgba(224,23,122,.55); }
 .dsc-banner-left { position: relative; display: flex; align-items: center; gap: 22px; padding: 18px 28px; }
 .dsc-banner-left > div { max-width: 520px; }
@@ -99,7 +99,7 @@ footer, [data-testid="stFooter"] { display: none !important; }
 /* --- Tableau des agents récents --- */
 .dsc-table { width: 100%; border-collapse: collapse; font-size: .86rem; }
 .dsc-table th { text-align: left; color: $MUTED; font-weight: 600; padding: 6px 6px; border-bottom: 1px solid $BORDER; }
-.dsc-table td { padding: 7px 6px; border-bottom: 1px solid #F1EEF3; color: $TEXT; }
+.dsc-table td { padding: 7px 6px; border-bottom: 1px solid #F3F8EB; color: $TEXT; }
 .dsc-table td:first-child { font-weight: 700; }
 
 /* --- Liens de page présentés en cartes (raccourcis, parcours) --- */
@@ -111,7 +111,7 @@ footer, [data-testid="stFooter"] { display: none !important; }
 .stButton > button { border-radius: 12px; font-weight: 600; min-height: 44px; }
 
 /* --- Carte de signature --- */
-.dsc-sign { background: linear-gradient(120deg, $PLUM 0%, #6B2366 100%); color: #fff; border-radius: 14px;
+.dsc-sign { background: linear-gradient(120deg, $PLUM 0%, #2F4A00 100%); color: #fff; border-radius: 14px;
             padding: 18px 16px; text-align: center; height: 100%; display: flex; flex-direction: column;
             justify-content: center; }
 .dsc-sign small { opacity: .85; font-size: .8rem; }

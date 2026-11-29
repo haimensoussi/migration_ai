@@ -484,7 +484,7 @@ def design_eia(mesh: dict, *, mutualiser: Any = SHAREABLE, filiere: str = "Trans
 
 
 # ---------------------------------------------------------------- organigrammes (style DISCOVERY)
-ORG, DOMAIN, TEAM, AGENT, LIGHT = "#4A1942", "#B0124F", "#7A3E9D", "#efe7f2", "#F3E9F7"
+ORG, DOMAIN, TEAM, AGENT, LIGHT = "#2F4A00", "#4D7A00", "#76B900", "#F3F8EB", "#F3F8EB"
 STATUS = {"a_deployer": "à déployer", "brouillon": "brouillon créé", "reutilise": "réutilisé", "echec": "échec",
           "exclu": "non retenu"}
 

@@ -100,7 +100,7 @@ def render(ev: dict, key: str | None = None) -> None:
                               stroked=True, get_line_color=[255, 255, 255], line_width_min_pixels=1.5)
         deck = pdk.Deck(layers=[layer], initial_view_state=pdk.ViewState(**view_state(res)), map_provider="carto",
                         map_style=map_style(),
-                        tooltip={"html": tip, "style": {"fontSize": "12px", "backgroundColor": "#2B1B33",
+                        tooltip={"html": tip, "style": {"fontSize": "12px", "backgroundColor": "#1F2A10",
                                                         "color": "#FFFFFF"}} if tip else True)
         st.pydeck_chart(deck, use_container_width=True)
     except Exception:  # noqa: BLE001 - repli : carte Streamlit simple

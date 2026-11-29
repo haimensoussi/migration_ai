@@ -12,7 +12,7 @@ from pathlib import Path
 
 from ui.catalog_cards import TONES, style_for
 
-VISOR = "#2B1B33"
+VISOR = "#1F2A10"
 HEAD = "#FFFFFF"
 
 
@@ -52,7 +52,7 @@ def avatar_svg(seed: str, category: str | None = None, lead: bool = False) -> st
     parts.append(f'<path d="M22 100c0-17 12-28 28-28s28 11 28 28z" fill="{fg}"/>')
     parts.append(_badge(kind, fg))
     # cou
-    parts.append(f'<rect x="44" y="66" width="12" height="8" rx="3" fill="#D9D4DE"/>')
+    parts.append(f'<rect x="44" y="66" width="12" height="8" rx="3" fill="#E3EBD6"/>')
     line = f'stroke="{fg}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"'
     # antenne (5 variantes ; la couronne du chef la remplace)
     ant = -1 if lead else b[2] % 5
@@ -82,7 +82,7 @@ def avatar_svg(seed: str, category: str | None = None, lead: bool = False) -> st
                      f'<rect x="{hx + head_w - 2}" y="38" width="7" height="16" rx="3.5" fill="{fg}"/>')
     # tête
     parts.append(f'<rect x="{hx}" y="22" width="{head_w}" height="46" rx="{rx}" fill="{HEAD}" '
-                 f'stroke="#E6E3EA" stroke-width="1.5"/>')
+                 f'stroke="#E3EBD6" stroke-width="1.5"/>')
     # front (4 variantes)
     brow = b[8] % 4
     if brow == 1:
@@ -90,8 +90,8 @@ def avatar_svg(seed: str, category: str | None = None, lead: bool = False) -> st
     elif brow == 2:
         parts.append(f'<rect x="42" y="26.5" width="16" height="3" rx="1.5" fill="{fg}" fill-opacity=".55"/>')
     elif brow == 3:
-        parts.append(f'<circle cx="{hx + 7}" cy="28" r="1.6" fill="#CFC9D6"/>'
-                     f'<circle cx="{hx + head_w - 7}" cy="28" r="1.6" fill="#CFC9D6"/>')
+        parts.append(f'<circle cx="{hx + 7}" cy="28" r="1.6" fill="#E3EBD6"/>'
+                     f'<circle cx="{hx + head_w - 7}" cy="28" r="1.6" fill="#E3EBD6"/>')
     # couronne de chef d'équipe
     if lead:
         parts.append('<path d="M38 21l4-9 8 6 8-6 4 9z" fill="#F2B705" stroke="#C98F00" stroke-width="1.2" '

@@ -17,7 +17,7 @@
     box = document.createElement("div");
     box.id = "dsc-mention-list";
     box.setAttribute("role", "listbox");
-    Object.assign(box.style, { position: "fixed", zIndex: "100000", background: "#fff", border: "1px solid #E6E3EA",
+    Object.assign(box.style, { position: "fixed", zIndex: "100000", background: "#fff", border: "1px solid #E3EBD6",
       borderRadius: "10px", boxShadow: "0 6px 18px rgba(43,27,51,.15)", maxHeight: "260px", overflowY: "auto",
       display: "none", fontFamily: "inherit", minWidth: "260px" });
     document.body.appendChild(box);
@@ -34,18 +34,18 @@
 
   function render() {
     const b = ensureBox();
-    let html = '<div style="font-size:12px;color:#6B6475;padding:7px 12px 4px">Agents disponibles</div>';
+    let html = '<div style="font-size:12px;color:#5F6B52;padding:7px 12px 4px">Agents disponibles</div>';
     items.forEach(function (a, i) {
       const ini = a.name.split(/\s+/).filter(Boolean).slice(0, 1).map(function (w) { return w[0]; }).join("").toUpperCase();
       const head = (a.handle ? "@" + a.handle + " · " : "") + a.name + (a.persona ? (a.kind === "team" ? " · " : ", ") + a.persona : "");
       const sub = a.tagline || a.category || "";
       html += '<div data-i="' + i + '" style="display:flex;align-items:center;gap:10px;padding:7px 12px;cursor:pointer;' +
-        (i === active ? "background:#FBF2F7;" : "") + '">' +
-        '<div style="width:26px;height:26px;border-radius:8px;background:#FBF2F7;color:#B0124F;border:1px solid #EAD3E0;' +
+        (i === active ? "background:#F3F8EB;" : "") + '">' +
+        '<div style="width:26px;height:26px;border-radius:8px;background:#F3F8EB;color:#4D7A00;border:1px solid #F3F8EB;' +
         'font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;flex:none">' + L.escapeHtml(ini) +
-        '</div><div style="min-width:0"><div style="color:#2B1B33;font-size:14px;font-weight:600">' + L.escapeHtml(head) +
-        ' <span style="font-weight:500;font-size:10px;color:#7A3E9D;border:1px solid #E3D3EC;border-radius:6px;padding:0 5px">' + (a.kind === "team" ? "Équipe" : "Agent IA") + '</span></div>' +
-        (sub ? '<div style="color:#6B6475;font-size:12px;white-space:normal">' + L.escapeHtml(sub) + "</div>" : "") + "</div></div>";
+        '</div><div style="min-width:0"><div style="color:#1F2A10;font-size:14px;font-weight:600">' + L.escapeHtml(head) +
+        ' <span style="font-weight:500;font-size:10px;color:#76B900;border:1px solid #F3F8EB;border-radius:6px;padding:0 5px">' + (a.kind === "team" ? "Équipe" : "Agent IA") + '</span></div>' +
+        (sub ? '<div style="color:#5F6B52;font-size:12px;white-space:normal">' + L.escapeHtml(sub) + "</div>" : "") + "</div></div>";
     });
     b.innerHTML = html;
     b.querySelectorAll("[data-i]").forEach(function (el) {

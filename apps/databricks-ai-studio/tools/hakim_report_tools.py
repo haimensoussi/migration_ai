@@ -101,9 +101,9 @@ def build_report(titre: str, sections: list[dict], visuals: dict, user: str, int
 <script src="https://cdn.jsdelivr.net/npm/vega@5"></script><script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
 <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
 <style>body{{font-family:Arial,sans-serif;max-width:1000px;margin:32px auto;color:#222;padding:0 16px}}
-h1{{color:#B0124F}}h2{{color:#4A1942;border-bottom:1px solid #ddd;padding-bottom:4px}}
-table{{border-collapse:collapse;font-size:13px;margin:8px 0}}td,th{{border:1px solid #ddd;padding:4px 8px}}th{{background:#F6F6F8}}
-.chart{{width:100%;margin:12px 0}}.note{{color:#666;font-size:12px}}pre{{background:#F6F6F8;padding:8px;white-space:pre-wrap}}</style>
+h1{{color:#4D7A00}}h2{{color:#2F4A00;border-bottom:1px solid #ddd;padding-bottom:4px}}
+table{{border-collapse:collapse;font-size:13px;margin:8px 0}}td,th{{border:1px solid #ddd;padding:4px 8px}}th{{background:#FFFFFF}}
+.chart{{width:100%;margin:12px 0}}.note{{color:#666;font-size:12px}}pre{{background:#FFFFFF;padding:8px;white-space:pre-wrap}}</style>
 </head><body><h1>{e(titre)}</h1><p class="note">Généré par {e(auteur)} (DISCOVERY · SNCF Réseau) pour {e(user)} le {now}.
 Chiffres calculés à partir des requêtes en annexe, avec les droits de l'utilisateur.</p>
 {''.join(parts_h)}<h2>Annexe : requêtes et traçabilité</h2>{annex_h}

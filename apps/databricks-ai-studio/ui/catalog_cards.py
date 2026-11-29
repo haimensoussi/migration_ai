@@ -11,17 +11,17 @@ from functools import lru_cache
 
 from ui.discovery_icons import ICON_DIR
 
-BASE_STROKE = "#A00062"          # couleur d'origine des SVG de assets/icons
+BASE_STROKE = "#76B900"          # couleur d'origine des SVG de assets/icons
 MAX_FOOTER = 4
 
 # Tons de pastille : (fond, couleur du pictogramme)
 TONES = {
-    "rose": ("#FBE0D8", "#B0124F"),
+    "rose": ("#FBE0D8", "#4D7A00"),
     "vert": ("#D9EFDF", "#2E7D4F"),
-    "violet": ("#ECE3F5", "#7A3E9D"),
+    "violet": ("#F3F8EB", "#76B900"),
     "bleu": ("#DDEAF8", "#2F5E9E"),
     "orange": ("#FFEBD2", "#B85C00"),
-    "prune": ("#F1DDEB", "#4A1942"),
+    "prune": ("#F3F8EB", "#2F4A00"),
 }
 
 # Catégorie -> (pictogramme, ton)
@@ -53,8 +53,8 @@ FILIERE_STYLE = {
 
 # Pictogrammes de pied de carte : catégorie d'outil -> (pictogramme, couleur, libellé)
 FOOTER_BY_CATEGORY = {
-    "Visualisation": ("chart", "#7A3E9D", "Visualisation"),
-    "Analyse": ("chart", "#7A3E9D", "Analyse"),
+    "Visualisation": ("chart", "#76B900", "Visualisation"),
+    "Analyse": ("chart", "#76B900", "Analyse"),
     "SQL": ("database", "#2F5E9E", "Données SQL"),
     "Données": ("database", "#2F5E9E", "Données"),
     "Unity Catalog": ("database", "#2F5E9E", "Unity Catalog"),
@@ -63,10 +63,10 @@ FOOTER_BY_CATEGORY = {
     "Exploitation": ("clock", "#B85C00", "Exploitation"),
     "Automatisation": ("play", "#B85C00", "Automatisation"),
     "Flux": ("play", "#B85C00", "Flux"),
-    "Gouvernance": ("document", "#4A1942", "Gouvernance"),
+    "Gouvernance": ("document", "#2F4A00", "Gouvernance"),
     "FinOps": ("chart", "#B85C00", "FinOps"),
 }
-FOOTER_AGENT = ("play", "#4A1942", "Délègue à d'autres agents")
+FOOTER_AGENT = ("play", "#2F4A00", "Délègue à d'autres agents")
 
 
 def esc(v) -> str:
@@ -117,15 +117,15 @@ def tool_footer(executor: str, read_only: bool, requires_confirmation: bool) -> 
     elif "sql" in ex:
         kind = ("database", "#2F5E9E", "Requête SQL")
     elif "chart" in ex or "report" in ex or "map" in ex or "excel" in ex:
-        kind = ("chart", "#7A3E9D", "Restitution")
+        kind = ("chart", "#76B900", "Restitution")
     elif "job" in ex:
         kind = ("clock", "#B85C00", "Jobs")
     else:
-        kind = ("code", "#6B6475", "Outil intégré")
+        kind = ("code", "#5F6B52", "Outil intégré")
     out = [kind]
     out.append(("success", "#2E7D4F", "Lecture seule") if read_only else ("alert", "#B85C00", "Écriture"))
     if requires_confirmation:
-        out.append(("shield", "#4A1942", "Validation humaine"))
+        out.append(("shield", "#2F4A00", "Validation humaine"))
     return out[:MAX_FOOTER]
 
 
@@ -153,7 +153,7 @@ def card_html(title: str, description: str, category: str | None = None,
 
 CARD_CSS = """
 <style>
-.dsc-gcard { background:#FFFFFF; border:1px solid #ECEAF0; border-radius:12px; padding:22px 22px 16px 22px;
+.dsc-gcard { background:#FFFFFF; border:1px solid #E3EBD6; border-radius:12px; padding:22px 22px 16px 22px;
   box-shadow:0 1px 4px rgba(43,27,51,.10); height:196px; display:flex; flex-direction:column;
   transition:box-shadow .15s ease, transform .15s ease; margin-bottom:4px; }
 .dsc-gcard:hover { box-shadow:0 6px 18px rgba(43,27,51,.16); transform:translateY(-1px); }

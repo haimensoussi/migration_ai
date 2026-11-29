@@ -196,26 +196,26 @@ def _q(s) -> str:
 def mesh_dot(mesh: dict, org: str = "SNCF Réseau") -> str:
     """Carte Graphviz : organisation -> domaines -> équipes (chef) -> agents membres."""
     lines = ["digraph G {", "rankdir=LR; bgcolor=transparent; nodesep=0.25; ranksep=0.6;",
-             'node [fontname="Helvetica", fontsize=11, style="rounded,filled", shape=box, color="#4A1942"];',
-             'edge [color="#7A3E9D"];', f'org [label={_q(org)}, fillcolor="#4A1942", fontcolor="white"];']
+             'node [fontname="Helvetica", fontsize=11, style="rounded,filled", shape=box, color="#2F4A00"];',
+             'edge [color="#76B900"];', f'org [label={_q(org)}, fillcolor="#2F4A00", fontcolor="white"];']
     agents_done = set()
     for i, d in enumerate(mesh["domaines"]):
         empty = not d["equipes"]
         label = _q(d["domaine"] + ("\n" + "aucune équipe" if empty else ""))
-        look = (DASHED + ', fillcolor="#F6F6F8", fontcolor="#6b6b78"') if empty else 'fillcolor="#B0124F", fontcolor="white"'
+        look = (DASHED + ', fillcolor="#FFFFFF", fontcolor="#6b6b78"') if empty else 'fillcolor="#4D7A00", fontcolor="white"'
         lines.append(f"d{i} [label={label}, {look}];")
         lines.append(f"org -> d{i};")
         for j, t in enumerate(d["equipes"]):
             tid = f"t{i}_{j}"
             chef = (t["chef"] or {}).get("nom")
             label = _q(t["equipe"] + ("\n" + "chef : " + chef if chef else ""))
-            lines.append(f'{tid} [label={label}, fillcolor="#7A3E9D", fontcolor="white"];')
+            lines.append(f'{tid} [label={label}, fillcolor="#76B900", fontcolor="white"];')
             lines.append(f"d{i} -> {tid};")
             for m in t["membres"]:
                 aid = "a_" + re.sub(r"\W", "_", m["agent_id"])
                 if aid not in agents_done:
-                    look = 'fillcolor="#efe7f2"' if m["statut"] == PUBLISHED else DASHED + ', fillcolor="#F6F6F8"'
-                    lines.append(f'{aid} [label={_q(m["nom"])}, {look}, fontcolor="#4A1942"];')
+                    look = 'fillcolor="#F3F8EB"' if m["statut"] == PUBLISHED else DASHED + ', fillcolor="#FFFFFF"'
+                    lines.append(f'{aid} [label={_q(m["nom"])}, {look}, fontcolor="#2F4A00"];')
                     agents_done.add(aid)
                 lines.append(f"{tid} -> {aid};")
     lines.append("}")
