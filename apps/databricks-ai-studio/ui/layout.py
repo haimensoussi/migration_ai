@@ -48,7 +48,7 @@ def _new_project(col) -> None:
             and set(a.roles) & CREATE_PROJECT_ROLES]
     if not doms:
         return
-    with col.popover("Nouveau Project", icon=":material/add:"):
+    with col.popover(":material/add: Nouveau Project"):   # pas de paramètre icon : refusé par le Streamlit de l'App
         with st.form("new_project", clear_on_submit=True):
             d = st.selectbox("Domain", doms, format_func=lambda a: a.workspace.name)
             name = st.text_input("Nom du Project", placeholder="ex. Jumeau Argenteuil")

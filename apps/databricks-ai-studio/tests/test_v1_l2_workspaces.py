@@ -142,3 +142,8 @@ def test_orchestrator_and_ui_wiring():
     assert "team_visible" in (ROOT / "views/equipes.py").read_text(encoding="utf-8")
     assert "create_project" in (ROOT / "ui/layout.py").read_text(encoding="utf-8")
     assert '"project"' in (ROOT / "backend/policy_engine.py").read_text(encoding="utf-8")
+
+
+def test_header_uses_only_streamlit_apis_available_on_the_app():
+    src = (ROOT / "ui/layout.py").read_text(encoding="utf-8")
+    assert "popover(" in src and "icon=" not in src     # popover(icon=) refusé par la version de l'App
