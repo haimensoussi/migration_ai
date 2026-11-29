@@ -553,7 +553,8 @@ def eia_dot(arch: dict, view: str = "global", statuses: dict | None = None) -> s
     def tag(k: str) -> str:
         return STATUS.get(st.get(k, "a_deployer"), "")
 
-    out = _head() + [f'hakim [label={_q("HAKIM", "Superviseur de l\'entreprise intelligente")}, fillcolor="{ORG}", '
+    hakim_label = _q("HAKIM", "Superviseur de l'entreprise intelligente")
+    out = _head() + [f'hakim [label={hakim_label}, fillcolor="{ORG}", '
                      'fontcolor="white"];',
                      'subgraph cluster_factory { label="EIA Factory (conception, hors opérations)"; style=dashed; '
                      f'color="{TEAM}"; fontsize=10;']
