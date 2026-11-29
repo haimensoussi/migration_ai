@@ -157,3 +157,16 @@ def test_profile_empty_choice_is_labelled_global():
     assert _global_provider("embedding", S) == "databricks"
     src = open("views/providers.py", encoding="utf-8").read()
     assert 'format_func=_label(f)' in src and "configuration globale (" in src
+
+
+def test_storage_root_must_be_a_volume():
+    from backend.providers.databricks_factory import _roots
+    from backend.providers.databricks_storage import DatabricksVolumeStorage
+
+    class Files:
+        def list_directory_contents(self, p):
+            return []
+    with pytest.raises(ProviderConfigError, match="Volume attendu"):
+        DatabricksVolumeStorage(Files(), ("/Volumes/dataops_dev/ai_studio/",)).health()
+    assert DatabricksVolumeStorage(Files(), ("/Volumes/dataops_dev/ai_studio/documents/",)).health() is True
+    assert _roots(S) == ("/Volumes/dataops_dev/ai_studio/documents/",)

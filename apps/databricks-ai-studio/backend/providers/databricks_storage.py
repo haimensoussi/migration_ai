@@ -4,7 +4,7 @@ from __future__ import annotations
 import io
 from typing import Any, Sequence
 
-from backend.providers.errors import DataError, DataNotFound, DataPermissionError
+from backend.providers.errors import DataError, DataNotFound, DataPermissionError, ProviderConfigError
 from backend.providers.storage import FileInfo, check_path
 
 
@@ -62,4 +62,10 @@ class DatabricksVolumeStorage:
             raise err from None
 
     def health(self) -> bool:
+        """Liste la première racine. Recette RR-05 (29/11/2026) : l'API Files refuse (BadRequest) de lister un
+        chemin de schéma ; une racine doit désigner un Volume (/Volumes/catalogue/schéma/volume/)."""
+        for r in self.roots[:1]:
+            if len([x for x in r.split("/") if x]) < 4:
+                raise ProviderConfigError(f"Racine de stockage trop large : {r} (Volume attendu : "
+                                          "/Volumes/catalogue/schéma/volume/).")
         return all(isinstance(self.list(r), list) for r in self.roots[:1])

@@ -64,6 +64,6 @@ env:
     value: "3"
   # Périmètre du Storage Provider (Volumes UC) ; nécessite le scope files de l'App (B05)
   - name: AI_STUDIO_STORAGE_ROOTS
-    value: "/Volumes/dataops_dev/ai_studio/"
+    value: "/Volumes/dataops_dev/ai_studio/documents/"
   - name: STREAMLIT_BROWSER_GATHER_USAGE_STATS
     value: "false"

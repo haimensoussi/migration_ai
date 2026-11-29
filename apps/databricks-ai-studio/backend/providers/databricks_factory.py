@@ -68,7 +68,7 @@ def build_vector_store(settings: Any, host: Any, identity: str):
 def _roots(settings: Any) -> tuple[str, ...]:
     import os
     raw = getattr(settings, "storage_roots", None) or os.environ.get("AI_STUDIO_STORAGE_ROOTS", "")
-    return tuple(r.strip() for r in str(raw).split(",") if r.strip()) or ("/Volumes/dataops_dev/ai_studio/",)
+    return tuple(r.strip() for r in str(raw).split(",") if r.strip()) or ("/Volumes/dataops_dev/ai_studio/documents/",)
 
 
 def build_jobs(settings: Any, host: Any, identity: str):
