@@ -113,6 +113,12 @@ tab_org, tab_new, tab_mine = st.tabs(["Organigramme", "Créer une équipe", "Mes
 
 with tab_org:
     visible = [t for t in all_teams if t["status"] == "publie" or t.get("owner") == user.email or is_admin]
+    _ws = state.active_workspace()             # V1 L2 : équipes du Workspace actif (filière du domaine + transverses)
+    if _ws is not None and _ws.workspace.type != "ENTERPRISE":
+        from backend.workspaces import WorkspaceService
+        _tree = state.workspace_service().tree()
+        visible = [t for t in visible if WorkspaceService.team_visible(t, _ws.workspace, _tree)]
+        st.caption(f"Workspace : {_ws.workspace.name} — équipes de la filière et équipes transverses.")
     if not visible:
         st.info("Aucune équipe pour l'instant. Créez la première dans l'onglet « Créer une équipe ».")
     def team_details(n: dict):

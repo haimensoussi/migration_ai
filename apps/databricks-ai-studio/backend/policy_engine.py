@@ -26,7 +26,7 @@ ROLES = {
     "agent_user": "Utilise les agents publiés",
     "auditor": "Consulte les journaux et les décisions (lecture seule)",
 }
-SCOPES = ("platform", "domain")
+SCOPES = ("platform", "domain", "project")   # V1 L2 : portée Project Workspace
 CONDITIONS = ("status_in", "owner_is_principal", "read_only", "domain_in")
 
 

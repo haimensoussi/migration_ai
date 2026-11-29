@@ -37,7 +37,12 @@ def nav_position(version: str) -> str:
     return "top" if (major, minor) >= (1, 46) else "sidebar"
 
 
-def build_pages(page_factory):
-    """{espace: [page]} construit avec page_factory(fichier, titre, icône, défaut)."""
-    return {space: [page_factory(f, title, icon, f == DEFAULT_PAGE) for f, title, icon in items]
-            for space, items in SPACES}
+def build_pages(page_factory, profile: str = "technique"):
+    """{espace: [page]} construit avec page_factory(fichier, titre, icône, défaut).
+
+    V1 L2 (FB22) : le profil « metier » ne voit pas les pages techniques (non enregistrées, donc non ouvrables)."""
+    from backend.workspaces import TECHNICAL_PAGES
+    hidden = TECHNICAL_PAGES if profile == "metier" else set()
+    out = {space: [page_factory(f, title, icon, f == DEFAULT_PAGE) for f, title, icon in items if f not in hidden]
+           for space, items in SPACES}
+    return {k: v for k, v in out.items() if v}

@@ -183,7 +183,10 @@ def build_runtime_for(cfg, on_tool_event=None, conversation_id: str = "", on_sub
         from ui.discovery_icons import with_presentation
         return a, replace(c, instructions=with_presentation(c.instructions))
 
-    orch = Orchestrator(user_llm(), registry(), ctx_factory, load, on_sub_event=on_sub_event)
+    from backend.runtime.task_context import TaskContext
+    ws = (workspace_context().get("workspace") or {}).get("chemin", "")
+    orch = Orchestrator(user_llm(), registry(), ctx_factory, load, on_sub_event=on_sub_event,
+                        task_context=TaskContext(workspace=ws))      # OPT-14
     return orch.prepare(cfg, on_tool_event)
 
 
@@ -291,3 +294,50 @@ def agent_kpis(days: int = 30) -> dict:
 __all__ = ["settings", "repository", "user_session", "current_user", "registry", "chat_endpoints",
            "build_runtime", "refresh_data", "agents", "ToolEvent", "UserAuthMissing", "transformation_service",
            "user_providers", "app_providers", "tool_context"]
+
+
+# -- V1 L2 : Workspaces et profils ------------------------------------------------------------------------------
+def workspace_service():
+    from backend.workspaces import WorkspaceService
+    return WorkspaceService(app_providers().data, settings().full_name)
+
+
+def workspace_accesses(force: bool = False) -> list:
+    """Workspaces accessibles à l'utilisateur (cache de session 60 s) ; [] si le modèle est illisible."""
+    import time as _t
+    cache = st.session_state.get("_ws_access")
+    if not force and cache and _t.monotonic() - cache[0] < 60:
+        return cache[1]
+    try:
+        acc = workspace_service().accesses(current_user().email)
+    except Exception:  # noqa: BLE001 - l'en-tête et la navigation ne bloquent jamais l'application
+        acc = []
+    st.session_state["_ws_access"] = (_t.monotonic(), acc)
+    return acc
+
+
+def active_workspace():
+    """Access du Workspace actif (clé « type:id » en session) ; à défaut le premier accessible."""
+    acc = workspace_accesses()
+    key = st.session_state.get("workspace_id")
+    return next((a for a in acc if a.workspace.key == key), None) or \
+        next((a for a in acc if not a.read_only), None) or (acc[0] if acc else None)
+
+
+def workspace_context() -> dict:
+    """Contexte HAKIM du Workspace actif (FB27) ; vide si indisponible."""
+    a = active_workspace()
+    if a is None:
+        return {}
+    try:
+        return workspace_service().context(current_user().email, a.workspace.key, teams())
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def user_profile() -> str:
+    """FB22 : « technique » ou « metier » ; un profil technique peut choisir la vue métier (session)."""
+    import os as _os
+    from backend.workspaces import WorkspaceService
+    real = WorkspaceService.profile(workspace_accesses(), _os.environ.get("AI_STUDIO_DEFAULT_PROFILE", "technique"))
+    return "metier" if real == "metier" or st.session_state.get("profile_view") == "metier" else "technique"

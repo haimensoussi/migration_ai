@@ -61,8 +61,9 @@ class Orchestrator:
     def __init__(self, model, base_registry: ToolRegistry, ctx_factory: Callable[[], ToolContext],
                  load_agent: Callable[[str], tuple[dict, AgentConfig] | None],
                  on_sub_event: Callable[[str, ToolEvent], None] | None = None,
-                 max_delegations: int = MAX_DELEGATIONS, max_seconds: float = MAX_SECONDS):
+                 max_delegations: int = MAX_DELEGATIONS, max_seconds: float = MAX_SECONDS, task_context=None):
         self.model, self.base, self.ctx_factory, self.load_agent = model, base_registry, ctx_factory, load_agent
+        self.task_context = task_context          # OPT-14 : TaskContext partagé (None = comportement V0.x)
         self.on_sub_event, self.max_delegations, self.max_seconds = on_sub_event, max_delegations, max_seconds
 
     def _resolve(self, cfg: AgentConfig) -> tuple[dict[str, SubAgent], list[str]]:
@@ -133,7 +134,9 @@ class Orchestrator:
                            max_iterations=min(sub.cfg.max_iterations or SUB_MAX_ITERATIONS, SUB_MAX_ITERATIONS))
             sid = sub.cfg.agent_id
             log = (lambda ev: self.on_sub_event(sid, ev)) if self.on_sub_event else None
-            history = threads.get(agent, []) + [{"role": "user", "content": question}]
+            tc = self.task_context
+            asked = tc.wrap(question, agent) if tc is not None and agent not in threads else question   # OPT-14
+            history = threads.get(agent, []) + [{"role": "user", "content": asked}]
             res = AgentRuntime(self.model, self.base, self.ctx_factory(), on_tool_event=log).run(scfg, history)
             outils = [{"outil": e.tool_id, "statut": e.status} for e in res.events]
             if res.pending:
@@ -145,6 +148,8 @@ class Orchestrator:
             out = {"agent": sub.cfg.name, "agent_affiche": sub.label or sub.cfg.name, "statut": "succes",
                    "reponse": res.final_text or "",
                    "outils": outils, "latence_ms": res.latency_ms, "echange": rounds[agent]}
+            if self.task_context is not None:
+                self.task_context.add(agent, res.final_text or "")
             maps = [e for e in res.events if e.tool_id == "render_map" and e.status == "succes" and isinstance(e.result, dict)]
             if maps:   # cartes du partenaire : résumé pour le modèle, données complètes pour l'affichage (_ui)
                 out["cartes"] = [{"titre": m.result.get("titre"), "nombre_points": m.result.get("nombre_points")} for m in maps]

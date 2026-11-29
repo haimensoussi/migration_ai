@@ -49,6 +49,12 @@ def page_context() -> dict:
             ctx["equipe_selectionnee"] = next((t["name"] for t in state.teams() if t["team_id"] == sel), None)
         if st.session_state.get("transfo_plan"):
             ctx["plan_transformation"] = st.session_state["transfo_plan"]
+        wctx = state.workspace_context()          # V1 L2 FB27 (W1, W2) : contexte du Workspace actif
+        if wctx.get("workspace"):
+            ctx["workspace_actif"] = wctx
+        if st.session_state.get("workspace_changed"):   # W5 : la conversation est conservée, HAKIM est prévenu
+            before, after = st.session_state["workspace_changed"]
+            ctx["changement_de_workspace"] = f"L'utilisateur est passé de « {before} » à « {after} »."
     except Exception:  # noqa: BLE001
         pass
     return ctx
@@ -137,6 +143,7 @@ def ask(question: str) -> None:
         s["display"].append({"role": "assistant", "content": f"Je n'ai pas pu répondre : {e}"})
         return
     handle(res, [user_msg], warnings)
+    st.session_state.pop("workspace_changed", None)   # W5 : changement signalé à HAKIM une seule fois
 
 
 def decide(approved: bool) -> None:
