@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>DISCOVERY V0.3 — Dynamic Provider Framework</title>
+<style>
+:root{--g:#76B900;--gd:#4D7A00;--ink:#1F2A10;--bg:#F3F8EB;--line:#D9E7C3;--mut:#5B6650;--warn:#B45309;--ko:#B91C1C}
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,Arial,sans-serif;color:var(--ink);background:#fff}
+header{position:sticky;top:0;background:#fff;border-bottom:3px solid var(--g);padding:10px 28px;display:flex;gap:24px;align-items:center;z-index:5}
+header b{font-size:18px}nav a{color:var(--gd);text-decoration:none;margin-right:14px;font-size:13px;font-weight:600}
+main{max-width:1200px;margin:auto;padding:20px 28px 60px}h1{font-size:26px;margin:8px 0}h2{color:var(--gd);border-bottom:1px solid var(--line);padding-bottom:6px;margin-top:40px}
+.lead{color:var(--mut)}.tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700}
+.op{background:var(--g);color:var(--ink)}.pa{background:#FEF3C7;color:var(--warn)}.ab{background:#FEE2E2;color:var(--ko)}.de{background:#E5E7EB;color:#374151}
+.layers{display:grid;gap:8px}.layer{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg)}
+.layer h4{margin:0 0 6px;font-size:13px;color:var(--gd)}.boxes{display:flex;flex-wrap:wrap;gap:6px}
+.box{background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12px}
+.box.hl{border:2px solid var(--g)}.box.ko{border:2px dashed var(--ko)}.arrow{text-align:center;color:var(--gd);font-size:18px;line-height:1}
+table{border-collapse:collapse;width:100%;font-size:12.5px;margin:10px 0}th{background:var(--g);color:var(--ink);text-align:left;padding:6px}td{border-bottom:1px solid var(--line);padding:6px;vertical-align:top}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.card{border:1px solid var(--line);border-radius:8px;padding:12px}
+.flow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}.flow .box{min-width:110px;text-align:center}
+.pmc{border:1px solid var(--line);border-radius:10px;overflow:hidden}.pmc .top{background:#fff;border-bottom:2px solid var(--g);padding:8px 14px;display:flex;justify-content:space-between;font-size:13px}
+.pmc .body{display:grid;grid-template-columns:210px 1fr;min-height:360px}.pmc .side{background:var(--bg);padding:10px;font-size:12px}.pmc .side div{padding:6px 8px;border-radius:6px;margin-bottom:3px}.pmc .side .on{background:var(--g);font-weight:700}
+.pmc .content{padding:12px}.btn{display:inline-block;background:var(--g);color:var(--ink);border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;margin-right:6px}.btn.sec{background:#fff;border:1px solid var(--g);color:var(--gd)}
+.kpis{display:flex;gap:10px;margin:8px 0}.kpi{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px}.kpi b{font-size:18px;display:block}
+.gantt{font-size:12px}.gr{display:grid;grid-template-columns:230px 1fr;align-items:center;border-bottom:1px solid var(--line)}.bar{height:16px;border-radius:4px;background:var(--g)}.bar.s0{background:#9CA3AF}.bar.s2{background:#A3CF5A}.bar.s3{background:#4D7A00}
+.scale{display:grid;grid-template-columns:repeat(6,1fr);font-size:11px;color:var(--mut)}
+footer{color:var(--mut);font-size:12px;margin-top:40px}
+</style>
+</head>
+<body>
+<header><b>DISCOVERY V0.3</b><nav><a href="#asis">AS IS</a><a href="#tobe">TO BE</a><a href="#flux">Flux</a><a href="#dpf">Framework</a><a href="#openai">OpenAI et Power Automate</a><a href="#pmc">Provider Management Center</a><a href="#demarche">Démarche</a></nav></header>
+<main>
+<h1>Dynamic Provider Framework</h1>
+<p class="lead">Python First — Databricks Default — OpenAI Enabled — Azure &amp; NVIDIA Ready. Base : code réel du commit a89bcaa et audit V0.1. Proposition à valider : aucun développement lancé.</p>
+
+<h2 id="asis">1. Architecture AS IS (V0.1)</h2>
+<div class="layers">
+<div class="layer"><h4>Interface — app.py, 20 pages views/, composants ui/ (5 699 lignes)</h4><div class="boxes"><span class="box">HakimAI</span><span class="box">HakimAI Voix (prototype)</span><span class="box">Transformation</span><span class="box">Builders</span><span class="box">Paramètres</span><span class="box">ui/state.py (assemblage)</span></div></div>
+<div class="arrow">▼</div>
+<div class="layer"><h4>Python Core — backend/, backend/eia, backend/saas, tools/ (16 069 lignes, sans Streamlit)</h4><div class="boxes"><span class="box">agent_runtime</span><span class="box">hakim / orchestrator</span><span class="box">policy_engine</span><span class="box">agents, équipes, outils</span><span class="box">eia/alerting (Notifier)</span><span class="box ko">voice.py → api.openai.com en direct</span><span class="box ko">power_automate, flux, PowerAutomateNotifier : 3 entrées</span><span class="box ko">48 current_timestamp(), 4 MERGE hors Providers</span></div></div>
+<div class="arrow">▼</div>
+<div class="layer"><h4>Provider Framework — backend/providers (1 959 lignes)</h4><div class="boxes"><span class="box hl">DataProvider <span class="tag op">opérationnel</span></span><span class="box hl">LLMProvider <span class="tag op">opérationnel</span></span><span class="box hl">SqlDialect <span class="tag op">opérationnel</span></span><span class="box">CatalogOps <span class="tag pa">partiel</span></span><span class="box">JobsProvider <span class="tag pa">partiel</span></span><span class="box">Identité <span class="tag pa">sans contrat</span></span><span class="box">Azure, OpenAI, NVIDIA <span class="tag de">déclarés</span></span></div></div>
+<div class="arrow">▼</div>
+<div class="layer"><h4>Technologies</h4><div class="boxes"><span class="box">Databricks SQL</span><span class="box">Model Serving</span><span class="box">Unity Catalog</span><span class="box">Jobs</span><span class="box">SQLite / Mock (tests)</span><span class="box ko">SDK importé par sql_client, model_client, security (hors providers)</span></div></div>
+</div>
+<p>Indépendance mesurée : 92 modules sur 95 de backend/ et tools/ importables sans SDK ni réseau ; suite 844 réussis, 31 ignorés ; harnais hors ligne 12 / 1 / 5.</p>
+
+<h2 id="tobe">2. Architecture TO BE (V0.3)</h2>
+<div class="layers">
+<div class="layer"><h4>1 — Interface</h4><div class="boxes"><span class="box">6 espaces DISCOVERY</span><span class="box hl">Provider Management Center (Gouverner)</span><span class="box">Voice Live HAKIM</span></div></div>
+<div class="arrow">▼</div>
+<div class="layer"><h4>2 — Python Core et services génériques (aucun SDK)</h4><div class="boxes"><span class="box">Agent Runtime, orchestration</span><span class="box">Gouvernance, validation</span><span class="box">SQL Dialect</span><span class="box hl">VoiceService</span><span class="box hl">PowerAutomateGateway</span><span class="box hl">ObservabilityService</span><span class="box">DocumentService (RAG)</span><span class="box">Memory, Integration/MCP, Reporting, Simulation, Optimization (services)</span></div></div>
+<div class="arrow">▼</div>
+<div class="layer"><h4>3 — Dynamic Provider Framework</h4><div class="boxes"><span class="box hl">Registry</span><span class="box hl">Factory</span><span class="box hl">Resolver</span><span class="box hl">Configuration</span><span class="box hl">Capabilities</span><span class="box hl">Secure Connections</span><span class="box hl">Health Check</span><span class="box hl">Workspace Provider Profile</span></div></div>
+<div class="arrow">▼</div>
+<div class="layer"><h4>4 — Sept Providers et leurs adaptateurs</h4>
+<table><tr><th>Provider</th><th>Databricks (défaut)</th><th>Opérationnel V0.3</th><th>Local / tests</th><th>Préparé</th></tr>
+<tr><td>Data</td><td>Databricks SQL</td><td>—</td><td>SQLite</td><td>Azure PostgreSQL</td></tr>
+<tr><td>LLM</td><td>Model Serving</td><td>OpenAI</td><td>Mock</td><td>Azure AI Foundry, NVIDIA, local</td></tr>
+<tr><td>Catalog</td><td>Unity Catalog</td><td>—</td><td>En mémoire</td><td>Purview</td></tr>
+<tr><td>Identity</td><td>Databricks Apps</td><td>—</td><td>Local</td><td>Entra ID</td></tr>
+<tr><td>Storage</td><td>UC Volumes</td><td>—</td><td>Système de fichiers</td><td>Azure Blob</td></tr>
+<tr><td>Embedding</td><td>Model Serving (qwen3)</td><td>OpenAI</td><td>Mock</td><td>Azure OpenAI, local</td></tr>
+<tr><td>Vector Store</td><td>Vector Search</td><td>—</td><td>En mémoire (cosinus + BM25), FAISS optionnel</td><td>Azure AI Search</td></tr></table></div>
+<div class="arrow">▼</div>
+<div class="layer"><h4>Externe</h4><div class="boxes"><span class="box">Databricks</span><span class="box">OpenAI (LLM, Embedding, Realtime)</span><span class="box">Power Automate (Teams, Outlook, M365)</span><span class="box" style="opacity:.6">Azure, NVIDIA (futur)</span></div></div>
+</div>
+
+<h2 id="flux">3. Flux entre les composants</h2>
+<div class="card"><b>Requête HAKIM (chat ou voix)</b>
+<div class="flow"><span class="box">Utilisateur</span>→<span class="box">IdentityProvider<br>utilisateur / service</span>→<span class="box">Resolver<br>agent &gt; équipe &gt; Workspace &gt; global</span>→<span class="box">ProviderBundle</span>→<span class="box">Agent Runtime<br>+ policy_engine</span>→<span class="box">LLMProvider<br>Databricks ou OpenAI</span>→<span class="box">Outils → DataProvider<br>droits utilisateur</span>→<span class="box">Journal<br>Observability</span></div></div>
+<div class="card" style="margin-top:10px"><b>Action externe</b>
+<div class="flow"><span class="box">Événement détecté</span>→<span class="box">Analyse, prédiction</span>→<span class="box">Décision validée</span>→<span class="box hl">PowerAutomateGateway<br>clé d'idempotence</span>→<span class="box">Flux Power Automate</span>→<span class="box">Teams, Outlook</span>→<span class="box">Statut asynchrone<br>(boîte d'échange)</span>→<span class="box">Suivi, apprentissage</span></div></div>
+<div class="card" style="margin-top:10px"><b>RAG</b>
+<div class="flow"><span class="box">Dépôt</span>→<span class="box">StorageProvider</span>→<span class="box">DocumentService<br>stdlib, ai_parse_document</span>→<span class="box">EmbeddingProvider</span>→<span class="box">VectorStoreProvider</span>→<span class="box">Réponse citée<br>LLMProvider</span></div></div>
+
+<h2 id="dpf">4. Dynamic Provider Framework</h2>
+<div class="cols">
+<div class="card"><b>Composants</b><table>
+<tr><th>Composant</th><th>Base réutilisée</th></tr>
+<tr><td>Registry (familles x technologies, statut)</td><td>factory._DATA, _LLM, _JOBS</td></tr>
+<tr><td>Factory (signature build() conservée)</td><td>factory.build, ProviderBundle</td></tr>
+<tr><td>Resolver</td><td>AgentConfig.model_endpoint</td></tr>
+<tr><td>Configuration + Workspace Provider Profile</td><td>Settings, tables SaaS</td></tr>
+<tr><td>Capabilities</td><td>DataCapabilities, LLMCapabilities</td></tr>
+<tr><td>Secure Connections (SecretRef)</td><td>ressources secret de l'App</td></tr>
+<tr><td>Health Check</td><td>saas/setup_checks</td></tr></table></div>
+<div class="card"><b>Règles</b><ul>
+<li>Chaque famille est choisie indépendamment des autres.</li>
+<li>Un Provider n'est activable que s'il est implémenté, validé et en bonne santé. Les Providers prévus restent refusés.</li>
+<li>Aucune valeur de secret dans le code, la configuration ou les tables : uniquement des références.</li>
+<li>Capacité manquante : refus explicite, jamais de repli silencieux.</li>
+<li>Le Core ne connaît que les contrats ; le SDK reste dans les adaptateurs.</li></ul>
+<b>Exemple de profil hybride</b>
+<table><tr><td>Data</td><td>Databricks</td></tr><tr><td>LLM, Embedding</td><td>OpenAI</td></tr><tr><td>Vector Store</td><td>Databricks</td></tr><tr><td>Storage</td><td>UC Volumes</td></tr><tr><td>Identity</td><td>Databricks</td></tr><tr><td>Voice Live</td><td>OpenAI Realtime</td></tr><tr><td>Automatisation, notification</td><td>Power Automate</td></tr></table></div>
+</div>
+
+<h2 id="openai">5. Intégration OpenAI et Power Automate</h2>
+<div class="cols">
+<div class="card"><b>OpenAI</b><ul>
+<li><b>OpenAILLMProvider</b> : conversations, raisonnement, streaming, appels d'outils ; mêmes tests de contrat que Databricks.</li>
+<li><b>OpenAIEmbeddingProvider</b> : vectorisation RAG.</li>
+<li><b>OpenAIRealtimeAdapter</b> : refactorisation de voice.py (clé éphémère, WebRTC). VoiceService utilise le même registre d'outils, les mêmes politiques et les mêmes délégations que le chat ; les écritures sont confirmées à l'écran.</li>
+<li>Sélection du modèle : global, Workspace, équipe, agent.</li>
+<li>Sortie des données vers OpenAI contrôlée par le policy_engine.</li>
+<li>Point à trancher : sortie réseau de l'App vers api.openai.com, et route possible via Unity Gateway.</li></ul></div>
+<div class="card"><b>Power Automate</b><ul>
+<li>Une seule passerelle remplace les 3 points d'appel actuels (outil Smart Office, flux, notificateur EIA).</li>
+<li>Clé d'idempotence, délai, reprises, rejet des doublons.</li>
+<li>Retours asynchrones par le mode boîte d'échange existant.</li>
+<li>DISCOVERY garde la détection, l'analyse, la décision, l'orchestration, le suivi et l'apprentissage ; Power Automate exécute les workflows, les notifications Teams et Outlook et renvoie les statuts.</li>
+<li>Aucune famille AutomationProvider ni NotificationProvider.</li></ul></div>
+</div>
+
+<h2 id="pmc">6. Maquette — Provider Management Center</h2>
+<div class="pmc"><div class="top"><b>DISCOVERY · Gouverner · Providers</b><span>Workspace : <b>Enterprise SNCF Réseau ▾</b></span></div>
+<div class="body"><div class="side"><div class="on">Vue d'ensemble</div><div>Data</div><div>LLM et modèles</div><div>Catalog</div><div>Identity</div><div>Storage</div><div>Embedding</div><div>Vector Store</div><div>Voice Live</div><div>Power Automate</div><div>Connexions et secrets</div><div>Supervision et coûts</div></div>
+<div class="content"><div class="kpis"><div class="kpi"><b>7 / 7</b>familles configurées</div><div class="kpi"><b>0,47 s</b>premier texte LLM (médiane)</div><div class="kpi"><b>—</b>coût du mois (à mesurer)</div><div class="kpi"><b>1</b>alerte de santé</div></div>
+<table><tr><th>Famille</th><th>Provider actif</th><th>Statut</th><th>Santé</th><th>Capacités</th><th>Actions</th></tr>
+<tr><td>Data</td><td>Databricks SQL</td><td><span class="tag op">validé</span></td><td>OK</td><td>upsert, replace_where</td><td><span class="btn sec">Tester</span></td></tr>
+<tr><td>LLM</td><td>OpenAI · modèle par agent</td><td><span class="tag op">validé</span></td><td>OK</td><td>streaming, outils</td><td><span class="btn sec">Tester</span><span class="btn sec">Modèles</span></td></tr>
+<tr><td>Embedding</td><td>OpenAI</td><td><span class="tag op">validé</span></td><td>OK</td><td>lots</td><td><span class="btn sec">Tester</span></td></tr>
+<tr><td>Vector Store</td><td>Databricks Vector Search</td><td><span class="tag op">validé</span></td><td><span class="tag pa">lent</span></td><td>filtres, hybride</td><td><span class="btn sec">Tester</span></td></tr>
+<tr><td>Storage</td><td>UC Volumes</td><td><span class="tag op">validé</span></td><td>OK</td><td>droits utilisateur</td><td><span class="btn sec">Tester</span></td></tr>
+<tr><td>Data (alternative)</td><td>Azure PostgreSQL</td><td><span class="tag de">prévu</span></td><td>—</td><td>—</td><td>non activable</td></tr></table>
+<p style="font-size:12px">Connexion OpenAI : référence de secret <code>openai-key</code> (valeur jamais affichée). <span class="btn">Enregistrer le profil</span><span class="btn sec">Tester la connexion</span></p>
+<p style="font-size:11px;color:var(--mut)">Valeurs illustratives, sauf la médiane de 0,47 s mesurée en R7.</p></div></div></div>
+
+<h2 id="demarche">7. Démarche de développement proposée</h2>
+<p>14 lots, 4 sessions. Charge : 72 j-h probables (55 à 107). Durée : environ 5,6 semaines, chemin critique V3-00 → V3-01 → V3-05 → V3-02 → V3-06 → V3-14. DISCOVERY reste déployable après chaque lot.</p>
+<div class="gantt"><div class="gr"><span></span><div class="scale"><span>Sem. 0</span><span>Sem. 1</span><span>Sem. 2</span><span>Sem. 3</span><span>Sem. 4</span><span>Sem. 5</span></div></div>
+<div class="gr"><span>V3-00 Cadrage et spikes (S0)</span><div><div class="bar s0" style="margin-left:0%;width:6.7%"></div></div></div>
+<div class="gr"><span>V3-01 Noyau Framework (S1)</span><div><div class="bar" style="margin-left:6.7%;width:25%"></div></div></div>
+<div class="gr"><span>V3-05 OpenAI LLM (S1)</span><div><div class="bar" style="margin-left:31.7%;width:16.7%"></div></div></div>
+<div class="gr"><span>V3-02 Data, Catalog, Identity (S1)</span><div><div class="bar" style="margin-left:48.3%;width:20%"></div></div></div>
+<div class="gr"><span>V3-06 Modèles dynamiques (S1)</span><div><div class="bar" style="margin-left:68.3%;width:11.7%"></div></div></div>
+<div class="gr"><span>V3-04 Storage (S2)</span><div><div class="bar s2" style="margin-left:31.7%;width:11.7%"></div></div></div>
+<div class="gr"><span>V3-07 Embedding, Vector Store (S2)</span><div><div class="bar s2" style="margin-left:43.3%;width:21.7%"></div></div></div>
+<div class="gr"><span>V3-08 Document Processing (S2)</span><div><div class="bar s2" style="margin-left:65%;width:3.3%"></div></div></div>
+<div class="gr"><span>V3-10 Power Automate (S3)</span><div><div class="bar s3" style="margin-left:6.7%;width:16.7%"></div></div></div>
+<div class="gr"><span>V3-11 Observabilité (S3)</span><div><div class="bar s3" style="margin-left:23.3%;width:11.7%"></div></div></div>
+<div class="gr"><span>V3-12 Provider Management Center (S3)</span><div><div class="bar s3" style="margin-left:35%;width:21.7%"></div></div></div>
+<div class="gr"><span>V3-09 Voice Live (S3)</span><div><div class="bar s3" style="margin-left:56.7%;width:16.7%"></div></div></div>
+<div class="gr"><span>V3-13 Azure et NVIDIA (S0)</span><div><div class="bar s0" style="margin-left:33.3%;width:6.7%"></div></div></div>
+<div class="gr"><span>V3-14 Recette et déploiement (S0)</span><div><div class="bar s0" style="margin-left:80%;width:13.3%"></div></div></div></div>
+<table><tr><th>Session</th><th>Périmètre V0.3</th><th>j-h probables</th></tr>
+<tr><td>S0 Intégration</td><td>Cadrage, Azure et NVIDIA, recette, déploiement</td><td>9</td></tr>
+<tr><td>S1 Providers</td><td>Framework, OpenAI LLM, Data, Catalog, Identity, modèles dynamiques</td><td>26</td></tr>
+<tr><td>S2 RAG</td><td>Storage, Embedding, Vector Store, alignement Document Processing</td><td>13</td></tr>
+<tr><td>S3 Services et UI</td><td>Power Automate, observabilité, Provider Management Center, Voice Live</td><td>24</td></tr></table>
+<p><b>Roadmap</b> : V0.1 Architecture Foundation → V0.2 Runtime Optimization → <b>V0.3 Dynamic Provider Framework</b> → V1 Enterprise Intelligence Platform → V2 Enterprise Intelligence Framework → V3 Enterprise Digital Twin → V4 Physical Digital Twin → V5 Synchronisation → V6 NVIDIA Integration → V7 Azure Deployment &amp; SaaS. Les lots fonctionnels V1 ne démarrent qu'après validation de V0.3.</p>
+<h2>État de clôture V0.3 (29/11/2026)</h2>
+<table><tr><th>Composant</th><th>Hors ligne</th><th>Réel</th><th>En attente</th></tr>
+<tr><td>Framework : 7 familles + Jobs, Registry, Factory, Resolver, profils Workspace</td><td>OK</td><td>data, identity, catalog, llm, jobs Databricks</td><td>table provider_profiles</td></tr>
+<tr><td>Modèles agent &gt; équipe &gt; Workspace &gt; global</td><td>OK</td><td>—</td><td>—</td></tr>
+<tr><td>Embeddings Databricks, Vector Search, RAG</td><td>OK</td><td>OK (gte-large-en, corisk_chunks_index, Claude Sonnet 4.6)</td><td>—</td></tr>
+<tr><td>OpenAI LLM / Embedding / Voix (reprises 429, 5xx, délai)</td><td>OK (simulé)</td><td>—</td><td>B01 réseau, B02 secret, R2 sécurité</td></tr>
+<tr><td>Storage Volumes</td><td>OK</td><td>refus hors périmètre</td><td>B05 scope files</td></tr>
+<tr><td>Power Automate Gateway</td><td>OK</td><td>—</td><td>réseau App vers *.logic.azure.com</td></tr>
+<tr><td>Observabilité</td><td>OK</td><td>OK</td><td>—</td></tr></table>
+<p>Tests : 935 réussis, 0 échec, 31 ignorés. Harnais hors ligne : 18/18. Aucun import SDK au niveau module.</p>
+<footer>Plan : docs/audit/DISCOVERY_V0_3_Development_Plan.xlsx (11 onglets) ; validation : DISCOVERY_V0_3_Validation.xlsx ; réseau : DISCOVERY_V0_3_Network_Requirements.xlsx.</footer>
+</main>
+</body>
+</html>

@@ -37,6 +37,7 @@ pages = {
     ],
     "Administration": [
         st.Page("views/parametres.py", title="Paramètres", icon=":material/settings:"),
+        st.Page("views/providers.py", title="Providers", icon=":material/settings_input_component:"),
     ],
 }
 pg = st.navigation(pages)

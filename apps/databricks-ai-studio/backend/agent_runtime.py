@@ -79,6 +79,8 @@ class AgentRuntime:
         # Affichage au fil de l'eau (facultatif) : on_text(delta) reçoit le texte du modèle pendant sa production,
         # on_text(None) signale un nouvel appel du modèle (le texte provisoire précédent est remplacé).
         self.on_text: Callable[[str | None], None] | None = None
+        # V3-06 : résolution facultative du modèle (agent > équipe > Workspace > global) ; défaut = model_endpoint.
+        self.model_resolver: Callable[[AgentConfig], str] | None = None
 
     # -- API publique -------------------------------------------------------
     def run(self, cfg: AgentConfig, history: list[dict], approvals: dict[str, bool] | None = None) -> TurnResult:
@@ -113,7 +115,8 @@ class AgentRuntime:
                 stream = self.on_text if self.on_text and hasattr(self.model, "chat_stream") else None
                 if stream:
                     self.on_text(None)
-                resp = call_model(self.model, cfg.model_endpoint, messages, tools=payload,
+                model_ref = self.model_resolver(cfg) if self.model_resolver else cfg.model_endpoint   # V3-06
+                resp = call_model(self.model, model_ref, messages, tools=payload,
                                   temperature=cfg.temperature, on_text=stream, usage=usage)
                 model_calls += 1
                 msg = resp["message"]

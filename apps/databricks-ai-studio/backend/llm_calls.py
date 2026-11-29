@@ -32,10 +32,15 @@ def call_model(llm: Any, model: str, messages: Sequence[Mapping[str, Any]], *,
         kw["max_tokens"] = int(max_tokens)
     if response_format is not None:
         kw["response_format"] = dict(response_format)
-    if on_text is not None and hasattr(llm, "chat_stream"):
-        resp = llm.chat_stream(model, list(messages), on_text=on_text, **kw)
-    else:
-        resp = llm.chat(model, list(messages), **kw)
+    from backend.services.observability import RECORDER      # V3-11 : latence, jetons, erreurs (sans prompt)
+    stream = on_text is not None and hasattr(llm, "chat_stream")
+    provider = getattr(llm, "default_name", None) or type(llm).__name__
+    with RECORDER.track("llm", provider, "chat_stream" if stream else "chat", model) as info:
+        if stream:
+            resp = llm.chat_stream(model, list(messages), on_text=on_text, **kw)
+        else:
+            resp = llm.chat(model, list(messages), **kw)
+        info["tokens"] = int((resp.get("usage") or {}).get("total_tokens") or 0)
     if usage is not None:
         add_usage(usage, resp)
     return resp

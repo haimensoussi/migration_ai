@@ -134,6 +134,31 @@ def split_statements(script: str) -> list[str]:
     return [s for s in out if s]
 
 
+_MERGE = re.compile(r"\s*MERGE\s+INTO\s+(\S+)\s+(\w+)\s+USING\s+\((SELECT\s.*?)\)\s+(\w+)\s+ON\s+(.*?)\s+(WHEN\s.*?)\s*$",
+                    re.I | re.S)
+_WHEN_UPD = re.compile(r"^WHEN\s+MATCHED\s+THEN\s+UPDATE\s+SET\s+(.*?)(?=\s+WHEN\s+NOT\s+MATCHED\b|$)", re.I | re.S)
+_WHEN_INS = re.compile(r"WHEN\s+NOT\s+MATCHED\s+THEN\s+INSERT\s*\((.*?)\)\s*VALUES\s*\((.*)\)$", re.I | re.S)
+
+
+def _merge_parts(statement: str):
+    """MERGE Databricks à source mono-ligne (USING (SELECT ...)) : WHEN MATCHED UPDATE / WHEN NOT MATCHED INSERT.
+    Toute autre forme (DELETE, NOT MATCHED BY SOURCE, source table) n'est pas traduite et échoue bruyamment."""
+    m = _MERGE.match(statement)
+    if not m or re.search(r"\bFROM\b", m.group(3), re.I) or re.search(r"\b(DELETE|BY\s+SOURCE)\b", m.group(6), re.I):
+        return None
+    when = m.group(6).strip()
+    upd = _WHEN_UPD.search(when)
+    ins = _WHEN_INS.search(when)
+    rest = when
+    for x in (upd, ins):
+        if x:
+            rest = rest.replace(x.group(0), "")
+    if rest.strip() or not (upd or ins):
+        return None
+    return (m.group(1), m.group(2), m.group(3), m.group(4), m.group(5),
+            upd.group(1).strip() if upd else "", ins.group(1) if ins else "", ins.group(2) if ins else "")
+
+
 def _split_columns(body: str) -> list[str]:
     """Colonnes d'une liste « a T COMMENT '...', b T » (virgules hors littéraux et parenthèses)."""
     out, buf, depth, lit = [], [], 0, False
@@ -261,6 +286,12 @@ class InMemoryDataProvider:
                 seg = re.sub(r"`((?:[^`]|``)+)`",
                              lambda m: '"' + m.group(1).replace("``", "`").replace('"', '""') + '"', seg)
                 rewrites.append("identifiant_backtick")
+            for pat, rep, tag in ((r"\bcurrent_timestamp\s*\(\s*\)", "CURRENT_TIMESTAMP", "fonction_current_timestamp"),
+                                  (r"\bcurrent_date\s*\(\s*\)", "CURRENT_DATE", "fonction_current_date"),
+                                  (r"\bAS\s+STRING\s*\)", "AS TEXT)", "cast_string_text")):
+                if re.search(pat, seg, re.I):     # V0.3 : équivalents ANSI (dialecte, pas de sémantique simulée)
+                    seg = re.sub(pat, rep, seg, flags=re.I)
+                    rewrites.append(tag)
             if ddl:
                 if re.search(r"\bSTRING\b", seg, re.I):   # affinité SQLite : STRING serait NUMERIC ('9' -> 9)
                     seg = re.sub(r"\bSTRING\b", "TEXT", seg, flags=re.I)
@@ -301,6 +332,16 @@ class InMemoryDataProvider:
                 self.db.schemas.add((parts[0].lower(), parts[1].lower()))
                 self._log(statement, None, ["schema_enregistre"], "adapte")
                 return None
+        merge = _merge_parts(statement)
+        if merge:     # V0.3 : MERGE à une ligne source -> UPDATE ... FROM puis INSERT ... WHERE NOT EXISTS
+            table, d, src, s, cond, sets, cols, vals = merge
+            if sets:
+                self._run(f"UPDATE {table} AS {d} SET {sets} FROM ({src}) AS {s} WHERE {cond}", params, None, False)
+            if cols:
+                self._run(f"INSERT INTO {table} ({cols}) SELECT {vals} FROM ({src}) AS {s} "
+                          f"WHERE NOT EXISTS (SELECT 1 FROM {table} AS {d} WHERE {cond})", params, None, False)
+            self._log(statement, None, ["merge_une_ligne"], "adapte")
+            return None
         translated, rewrites, names = self._translate(statement)
         try:
             self._check_access(names)

@@ -5,9 +5,10 @@ Gère les paramètres nommés, l'attente asynchrone, le timeout (annulation) et 
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from databricks.sdk import WorkspaceClient
+if TYPE_CHECKING:     # V3-02 : SDK confiné, module importable sans databricks-sdk
+    from databricks.sdk import WorkspaceClient
 
 from backend.providers.errors import DataError, DataTimeout
 

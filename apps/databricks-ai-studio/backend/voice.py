@@ -42,6 +42,21 @@ class VoiceError(RuntimeError):
     """Erreur destinée à l'utilisateur (configuration, réseau, OpenAI)."""
 
 
+def key_ref():
+    """V3-09 : référence du secret (AI_STUDIO_VOICE_KEY_REF, défaut env:OPENAI_API_KEY), jamais la valeur."""
+    from backend.providers.secrets import SecretRef
+    return SecretRef.parse(os.environ.get("AI_STUDIO_VOICE_KEY_REF", "env:OPENAI_API_KEY"))
+
+
+def api_key() -> str:
+    """Clé permanente, côté serveur uniquement (jamais renvoyée au navigateur)."""
+    from backend.providers.errors import ProviderConfigError
+    try:
+        return key_ref().resolve()
+    except ProviderConfigError as e:
+        raise VoiceError(str(e)) from None
+
+
 def _int_env(name: str, default: int, lo: int, hi: int) -> int:
     try:
         return max(lo, min(hi, int(os.environ.get(name, default))))
@@ -56,8 +71,15 @@ def settings() -> dict:
         "voice": os.environ.get("AI_STUDIO_VOICE_VOICE", "marin").strip() or "marin",
         "max_seconds": _int_env("AI_STUDIO_VOICE_MAX_SECONDS", 300, 30, 1800),
         "max_tool_calls": _int_env("AI_STUDIO_VOICE_MAX_TOOL_CALLS", 20, 1, 100),
-        "has_key": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
+        "has_key": _has_key(),
     }
+
+
+def _has_key() -> bool:
+    try:
+        return key_ref().is_configured()
+    except Exception:  # noqa: BLE001 - référence invalide = clé absente
+        return False
 
 
 def status() -> tuple[bool, str]:
@@ -105,8 +127,10 @@ def mint_client_secret(api_key: str, body: dict, opener: Opener = _default_open,
         raise VoiceError("Clé OpenAI absente.")
     req = urllib.request.Request(CLIENT_SECRETS_URL, data=json.dumps(body).encode("utf-8"), method="POST",
                                  headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"})
+    from backend.services.observability import RECORDER       # V3-09/V3-11 : latence et erreurs mesurées
     try:
-        with opener(req, timeout) as r:
+        with RECORDER.track("voice", "openai", "client_secret", body.get("session", {}).get("model", "")), \
+                opener(req, timeout) as r:
             data = json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         detail = ""

@@ -8,9 +8,15 @@ on ne se replie jamais sur le service principal.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Mapping
+from typing import TYPE_CHECKING, Mapping
 
-from databricks.sdk import WorkspaceClient
+if TYPE_CHECKING:     # V3-02 : SDK chargé à l'appel seulement (module importable sans databricks-sdk)
+    from databricks.sdk import WorkspaceClient
+
+
+def _client(**kw) -> "WorkspaceClient":
+    from databricks.sdk import WorkspaceClient
+    return WorkspaceClient(**kw)
 
 from backend.config import running_in_databricks_app
 
@@ -27,7 +33,7 @@ class UserIdentity:
 
 def app_client() -> WorkspaceClient:
     """Client du service principal de l'App (variables d'environnement injectées par Databricks Apps)."""
-    return WorkspaceClient()
+    return _client()
 
 
 def user_display_name(w: WorkspaceClient) -> str:
@@ -56,11 +62,11 @@ def resolve_user(headers: Mapping[str, str], host: str) -> tuple[WorkspaceClient
     token = _header(headers, "X-Forwarded-Access-Token")
     email = _header(headers, "X-Forwarded-Email") or _header(headers, "X-Forwarded-Preferred-Username")
     if token:
-        w = WorkspaceClient(host=host, token=token, auth_type="pat")
+        w = _client(host=host, token=token, auth_type="pat")
         return w, UserIdentity(email=email or "inconnu", mode="utilisateur")
     if running_in_databricks_app():
         raise UserAuthMissing(
             "Le jeton utilisateur n'est pas transmis à l'App. Activez l'autorisation utilisateur "
             "(user_api_scopes : sql, serving.serving-endpoints) puis redémarrez l'App.")
-    w = WorkspaceClient()  # exécution locale : identité du développeur
+    w = _client()  # exécution locale : identité du développeur
     return w, UserIdentity(email=w.current_user.me().user_name, mode="developpement")

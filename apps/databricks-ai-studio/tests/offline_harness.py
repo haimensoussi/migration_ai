@@ -209,7 +209,7 @@ def scenarios(S, db, host, app):
     teams = TeamRepository(repo)
     R.step("agents_equipes", "créer une équipe", lambda: teams.save(
         {"name": "Équipe R10", "mission": "Test hors ligne", "members": [ids.get("hakim"), ids.get("carto")],
-         "human_owner": ADMIN}, ADMIN))
+         "lead_agent_id": ids.get("hakim"), "human_owner": ADMIN}, ADMIN))
     R.step("agents_equipes", "consulter les équipes", lambda: [t["name"] for t in teams.list_teams()])
 
     # 2. Outils SQL, carte, reporting

@@ -54,9 +54,9 @@ def test_databricks_only_sql_fails_loudly(db):
     """Aucune réponse programmée : le SQL propre à Databricks échoue et est journalisé (inventaire R10)."""
     app = InMemoryDataProvider(db, "app")
     with pytest.raises(DataError):
-        app.execute(f"INSERT INTO {CFG} (k, v) VALUES ('a', current_timestamp())")
-    with pytest.raises(DataError):
-        app.execute(f"MERGE INTO {CFG} t USING (SELECT 'a' AS k) s ON t.k = s.k "
+        app.execute(f"INSERT INTO {CFG} (k, v) VALUES ('a', from_json('{{}}', 'map<string,string>'))")
+    with pytest.raises(DataError):    # V0.3 : MERGE mono-ligne traduit ; MERGE depuis une table reste refusé
+        app.execute(f"MERGE INTO {CFG} t USING {CFG} s ON t.k = s.k "
                     "WHEN NOT MATCHED THEN INSERT (k) VALUES (s.k)")
     assert [j["statut"] for j in db.journal[-2:]] == ["echec", "echec"]
     assert db.journal[-1]["appelant"].startswith("tests/")

@@ -79,7 +79,7 @@ def office_read(ctx: ToolContext, technology: str, operation: str, query: str = 
     """Opérations de consultation (recherche, lecture d'un message) : sans validation humaine."""
     payload = build_payload(ctx, technology, operation, {"query": query, "message_id": message_id}, question,
                             requires_confirmation=False, status="requested")
-    return {"operation": operation, **post_flow(payload)}
+    return {"operation": operation, **_via_gateway(payload, "office_read")}
 
 
 def office_send(ctx: ToolContext, technology: str, operation: str, to: str, subject: str, body: str,
@@ -91,4 +91,10 @@ def office_send(ctx: ToolContext, technology: str, operation: str, to: str, subj
     payload = build_payload(ctx, technology, operation,
                             {"to": to, "subject": subject, "body": body, "message_id": message_id}, question,
                             requires_confirmation=True, status="approved")
-    return {"operation": operation, "destinataires": to, **post_flow(payload)}
+    return {"operation": operation, "destinataires": to, **_via_gateway(payload, "office_send")}
+
+
+def _via_gateway(payload: dict, kind: str) -> dict:
+    """V3-10 : journal et métriques communs ; le transport reste post_flow (lu à l'appel)."""
+    from backend.services.power_automate_gateway import GATEWAY
+    return GATEWAY.post(payload, kind=kind)

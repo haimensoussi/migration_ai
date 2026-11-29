@@ -1,6 +1,6 @@
 """R10 — DISCOVERY hors ligne : processus isolé (SDK Databricks bloqué, réseau coupé, sans credentials, fournisseurs
 choisis par configuration). Les statuts attendus reflètent l'état RÉEL mesuré : les échecs dus au SQL propre à
-Databricks sont attendus et listés (dette V0.2), jamais masqués. Toute évolution (correction ou régression) fait
+Databricks étaient attendus en V0.1 (dette V0.2) ; V0.3 : 18/18 étapes ok. Toute évolution (correction ou régression) fait
 échouer test_scenarios_match_measured_status et impose de mettre à jour EXPECTED en connaissance de cause."""
 import json
 import pathlib
@@ -14,9 +14,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 # Statut constaté en R10 (ok = opérationnel ; partiel = ok avec instructions SQL en échec ; erreur = bloqué).
 EXPECTED = {
     "current_user utilisateur vs service": "ok",
-    "créer 3 agents (brouillon)": "erreur",                  # current_timestamp() (agent_repository._insert_version)
-    "consulter agents + configuration": "erreur",            # conséquence : aucun agent persisté
-    "créer une équipe": "erreur",                            # conséquence : aucun agent membre
+    "créer 3 agents (brouillon)": "ok",                      # V0.3 : current_timestamp() traduit (CURRENT_TIMESTAMP)
+    "consulter agents + configuration": "ok",
+    "créer une équipe": "ok",                                # V0.3 : chef d'équipe fourni par le harnais
     "consulter les équipes": "ok",
     "execute_sql top 5 régions": "ok",
     "render_map gares": "ok",
@@ -28,9 +28,9 @@ EXPECTED = {
     "HAKIM mono-agent (SQL + carte)": "ok",
     "HAKIM multi-agents (délégation)": "ok",
     "exécution EIA + mission": "ok",
-    "découverte + plan": "erreur",                           # current_timestamp() (transformation.insert_plan)
-    "décision deny/allow + journal": "partiel",              # décisions justes, journal policy_decisions en échec
-    "création d'organisation": "erreur",                     # MERGE INTO (saas.store.insert_tenant)
+    "découverte + plan": "ok",                               # V0.3 : current_timestamp() traduit
+    "décision deny/allow + journal": "ok",                   # V0.3 : journal policy_decisions écrit
+    "création d'organisation": "ok",                         # V0.3 : MERGE mono-ligne traduit
 }
 
 
@@ -60,7 +60,7 @@ def test_hakim_results(offline):
     mono = by["HAKIM mono-agent (SQL + carte)"]
     assert mono["outils"] == ["execute_sql", "render_map"] and mono["statuts_outils"] == ["succes", "succes"]
     multi = by["HAKIM multi-agents (délégation)"]
-    assert multi["sous_agent_outils"] == [["mem-carto", "render_map"]]
+    assert [o[1] for o in multi["sous_agent_outils"]] == ["render_map"]     # agent persisté (identifiant généré)
     assert multi["routes"] == ["Rôle de superviseur", "Carto Réseau", "Carto Réseau", "Rôle de superviseur"]
 
 

@@ -31,6 +31,46 @@ def build_llm(settings: Any, host: Any, identity: str) -> DatabricksLLMProvider:
     return DatabricksLLMProvider(ModelClient(ws))
 
 
+def build_catalog(settings: Any, host: Any, identity: str):
+    """V3-02 : CatalogOps de l'identité (même client SQL que les données)."""
+    return build_data(settings, host, identity).catalog
+
+
+def build_identity(settings: Any, host: Any, identity: str):
+    from backend.providers.databricks_identity import DatabricksIdentityProvider
+    return DatabricksIdentityProvider(build_data(settings, host, identity), getattr(host, "workspace", None), identity)
+
+
+def build_storage(settings: Any, host: Any, identity: str):
+    from backend.providers.databricks_storage import DatabricksVolumeStorage
+    ws = getattr(host, "workspace", None)
+    if ws is None:
+        raise ProviderConfigError("Session Databricks sans client d'espace de travail : stockage non construit.")
+    return DatabricksVolumeStorage(ws.files, roots=_roots(settings))
+
+
+def build_embedding(settings: Any, host: Any, identity: str):
+    from backend.providers.databricks_embedding import DatabricksEmbeddingProvider
+    ws = getattr(host, "workspace", None)
+    if ws is None:
+        raise ProviderConfigError("Session Databricks sans client d'espace de travail : embeddings non construits.")
+    return DatabricksEmbeddingProvider(ws.serving_endpoints)
+
+
+def build_vector_store(settings: Any, host: Any, identity: str):
+    from backend.providers.databricks_vector import DatabricksVectorStore
+    ws = getattr(host, "workspace", None)
+    if ws is None:
+        raise ProviderConfigError("Session Databricks sans client d'espace de travail : Vector Search non construit.")
+    return DatabricksVectorStore(ws.vector_search_indexes)
+
+
+def _roots(settings: Any) -> tuple[str, ...]:
+    import os
+    raw = getattr(settings, "storage_roots", None) or os.environ.get("AI_STUDIO_STORAGE_ROOTS", "")
+    return tuple(r.strip() for r in str(raw).split(",") if r.strip()) or ("/Volumes/dataops_dev/ai_studio/",)
+
+
 def build_jobs(settings: Any, host: Any, identity: str):
     """R8 : JobsProvider sur le client de l'identité (None si la session n'expose pas d'API : capacité absente)."""
     api = getattr(getattr(host, "workspace", None), "api_client", None)

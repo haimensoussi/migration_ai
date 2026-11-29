@@ -48,5 +48,22 @@ env:
     value: "300"
   - name: AI_STUDIO_VOICE_MAX_TOOL_CALLS
     value: "20"
+  # --- V0.3 Dynamic Provider Framework (Databricks par défaut ; autres Providers activés après recette réelle) ---
+  # Clé lue par référence (env:/secret:), jamais en clair ; même ressource « openai-key » pour LLM, embeddings, voix.
+  - name: AI_STUDIO_VOICE_KEY_REF
+    value: "env:OPENAI_API_KEY"
+  - name: AI_STUDIO_OPENAI_ENABLED
+    value: "false"
+  - name: AI_STUDIO_OPENAI_KEY_REF
+    value: "env:OPENAI_API_KEY"
+  - name: AI_STUDIO_OPENAI_MODELS
+    value: "gpt-4.1,gpt-4.1-mini,text-embedding-3-small"
+  - name: AI_STUDIO_OPENAI_TIMEOUT_S
+    value: "120"
+  - name: AI_STUDIO_OPENAI_RETRIES
+    value: "3"
+  # Périmètre du Storage Provider (Volumes UC) ; nécessite le scope files de l'App (B05)
+  - name: AI_STUDIO_STORAGE_ROOTS
+    value: "/Volumes/dataops_dev/ai_studio/"
   - name: STREAMLIT_BROWSER_GATHER_USAGE_STATS
     value: "false"

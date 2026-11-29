@@ -46,7 +46,7 @@ def on_start(seq: str) -> None:
     v.update(conv=uuid.uuid4().hex, secret=None, error=None, results=[], calls=set())
     try:
         body = voice.session_config(voice.voice_specs(hakim.TOOLS), cfg["model"], cfg["voice"])
-        minted = voice.mint_client_secret(os.environ.get("OPENAI_API_KEY", ""), body)
+        minted = voice.mint_client_secret(voice.api_key(), body)
         v["secret"] = {"value": minted["value"], "nonce": seq}
     except voice.VoiceError as e:
         v["error"] = {"for": seq, "message": str(e)}

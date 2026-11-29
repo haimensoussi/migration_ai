@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Callable, Iterable
+from typing import TYPE_CHECKING, Any, Callable, Iterable
 
-from databricks.sdk import WorkspaceClient
+if TYPE_CHECKING:     # V3-02 : SDK confiné, module importable sans databricks-sdk
+    from databricks.sdk import WorkspaceClient
 
 from backend.providers.errors import LLMError
 

@@ -68,7 +68,7 @@ def test_current_user_comes_from_the_warehouse_not_from_headers():
     assert b.data.current_user() == "vrai.utilisateur@sncf.fr" and "current_user()" in sql.calls[0]
 
 
-@pytest.mark.parametrize("kind,name", [("llm", "anthropic"), ("llm", "nvidia"), ("llm", "openai"),
+@pytest.mark.parametrize("kind,name", [("llm", "anthropic"), ("llm", "nvidia"),
                                        ("llm", "azure_openai"), ("data", "azure_sql"), ("data", "postgresql")])
 def test_planned_ecosystems_are_declared_but_refused(kind, name):
     kw = {"data_kind": name} if kind == "data" else {"llm_kind": name}
@@ -80,7 +80,7 @@ def test_planned_ecosystems_are_declared_but_refused(kind, name):
 def test_available_providers_in_v0_1_r10():
     av = F.available()     # R10 : fournisseurs de test hors ligne (memory, mock) en plus de Databricks
     assert [k for k, v in av["data"].items() if v == "disponible"] == ["databricks", "memory"]
-    assert [k for k, v in av["llm"].items() if v == "disponible"] == ["databricks", "mock"]
+    assert [k for k, v in av["llm"].items() if v == "disponible"] == ["databricks", "mock", "openai"]
 
 
 def test_unknown_provider_is_refused():
@@ -138,8 +138,9 @@ def test_settings_provider_keys(monkeypatch):
     assert (s.data_provider, s.llm_provider) == ("databricks", "databricks")
     monkeypatch.setenv("AI_STUDIO_LLM_PROVIDER", " OpenAI ")
     assert load_settings().llm_provider == "openai"
-    with pytest.raises(P.ProviderConfigError, match="prévu"):
-        F.build(load_settings(), _host(), "u@sncf.fr")
+    monkeypatch.delenv("AI_STUDIO_OPENAI_ENABLED", raising=False)
+    b = F.build(load_settings(), _host(), "u@sncf.fr")          # V3-05 : OpenAI livré, désactivé par défaut
+    assert b.llm_kind == "openai" and b.llm.enabled is False
     monkeypatch.setenv("AI_STUDIO_DATA_PROVIDER", "x;drop")
     with pytest.raises(ValueError):
         load_settings()

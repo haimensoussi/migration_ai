@@ -76,7 +76,7 @@ class PowerAutomateNotifier:
         self.n = notifications
         if post is None or check_recipients is None:
             from tools import power_automate as pa      # contrôle d'hôte HTTPS Power Platform et des domaines
-            post = post or pa.post_flow
+            post = post or (lambda p: pa._via_gateway(p, "notification"))   # V3-10 : passerelle unique
             check_recipients = check_recipients or pa._check_recipients
         self.post, self.check = post, check_recipients
 
