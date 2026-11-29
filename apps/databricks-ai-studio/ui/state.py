@@ -63,6 +63,24 @@ def user_session():
     return value
 
 
+@st.cache_data(ttl=60, show_spinner=False)
+def active_connections() -> list:
+    """Connexions du référentiel (identité de l'App), relues au plus toutes les 60 s ; table absente : aucune."""
+    from backend.providers.connections import ConnectionStore
+    try:
+        return ConnectionStore(app_providers().data, settings().full_name("provider_connections")).list()
+    except Exception:  # noqa: BLE001 - le référentiel ne doit jamais empêcher l'App de démarrer
+        return []
+
+
+def provider_settings():
+    """Settings complétés par les connexions activées (Configurer -> Tester -> Valider -> Activer), sans code."""
+    from backend.providers.connections import SettingsOverlay, active_providers, settings_overlay
+    conns = active_connections()
+    provider_factory.set_operational(active_providers(conns))
+    return SettingsOverlay(settings(), settings_overlay(conns))
+
+
 def user_providers() -> provider_factory.ProviderBundle:
     """Fournisseurs de l'utilisateur (R3), assemblés par la Provider Factory sur les MÊMES clients que user_session :
     même jeton, même identité, mêmes permissions Unity Catalog. Reconstruits si le jeton (donc le SqlClient) change."""
@@ -70,7 +88,7 @@ def user_providers() -> provider_factory.ProviderBundle:
     cached = st.session_state.get("_user_providers")
     if cached and cached[0] is sql:
         return cached[1]
-    bundle = provider_factory.build(settings(), SimpleNamespace(workspace=w, sql=sql), ident.email)
+    bundle = provider_factory.build(provider_settings(), SimpleNamespace(workspace=w, sql=sql), ident.email)
     st.session_state["_user_providers"] = (sql, bundle)
     return bundle
 

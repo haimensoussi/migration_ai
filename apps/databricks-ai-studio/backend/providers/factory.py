@@ -114,9 +114,20 @@ def register(kind: str, name: str, target: str, *, validated: bool = False) -> N
 
 def routing_targets(default_llm: str | None) -> list[str]:
     """Providers LLM validés autres que celui par défaut (cibles possibles d'une référence « fournisseur:modèle »)."""
-    if ("llm", default_llm) not in _VALIDATED:          # Provider de test : jamais de routage
+    ok = _VALIDATED | _OPERATIONAL
+    if ("llm", default_llm) not in ok:                  # Provider de test : jamais de routage
         return []
-    return sorted(n for n in _LLM if n != default_llm and (("llm", n) in _VALIDATED))
+    return sorted(n for n in _LLM if n != default_llm and (("llm", n) in ok))
+
+
+_OPERATIONAL: set[tuple[str, str]] = set()     # validés en exploitation par une connexion activée (sans commit)
+
+
+def set_operational(pairs: set[tuple[str, str]] | frozenset) -> None:
+    """Référentiel des connexions : (famille, provider) servis par une connexion testée, validée et activée par un
+    administrateur. Seuls les Providers DÉVELOPPÉS (statut disponible) deviennent activables ; prévus : jamais."""
+    _OPERATIONAL.clear()
+    _OPERATIONAL.update((k, n) for k, n in pairs if k in FAMILIES and n in _table(k) and (k, n) not in _TEST_ONLY)
 
 
 def status(kind: str, name: str) -> str:
@@ -124,7 +135,7 @@ def status(kind: str, name: str) -> str:
     if kind not in FAMILIES:
         return "inconnu"
     if name in _table(kind):
-        return "validé" if (kind, name) in _VALIDATED else ("test" if (kind, name) in _TEST_ONLY else "disponible")
+        return "validé" if (kind, name) in _VALIDATED or (kind, name) in _OPERATIONAL else ("test" if (kind, name) in _TEST_ONLY else "disponible")
     return "prévu" if name in PLANNED.get(kind, {}) else "inconnu"
 
 
@@ -143,7 +154,9 @@ def catalogue() -> list[dict[str, str]]:
     out = []
     for kind in FAMILIES:
         for name in sorted(_table(kind)):
-            out.append({"family": kind, "name": name, "status": status(kind, name), "detail": ""})
+            out.append({"family": kind, "name": name, "status": status(kind, name),
+                        "detail": "validé en exploitation (connexion active)" if (kind, name) in _OPERATIONAL
+                        and (kind, name) not in _VALIDATED else ""})
         for name, why in sorted(PLANNED.get(kind, {}).items()):
             if name not in _table(kind):
                 out.append({"family": kind, "name": name, "status": "prévu", "detail": why})

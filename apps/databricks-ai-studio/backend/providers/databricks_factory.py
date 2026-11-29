@@ -62,7 +62,10 @@ def build_vector_store(settings: Any, host: Any, identity: str):
     ws = getattr(host, "workspace", None)
     if ws is None:
         raise ProviderConfigError("Session Databricks sans client d'espace de travail : Vector Search non construit.")
-    return DatabricksVectorStore(ws.vector_search_indexes)
+    import os
+    raw = getattr(settings, "vector_columns", None) or os.environ.get("AI_STUDIO_VECTOR_COLUMNS", "")
+    cols = [c.strip() for c in str(raw).split(",") if c.strip()] or None   # id, texte, puis métadonnées
+    return DatabricksVectorStore(ws.vector_search_indexes, columns=cols)
 
 
 def _roots(settings: Any) -> tuple[str, ...]:

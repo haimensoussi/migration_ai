@@ -13,6 +13,11 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from backend.llm_calls import call_model
+from backend.runtime import context as _ctxopt
+from backend.runtime import tool_selection as _toolsel
+from backend.runtime.identity_audit import AUDIT, evaluate as _audit_eval
+from backend.runtime.metering import LEDGER, TurnUsage
+from backend.runtime.options import RuntimeOptions
 from backend.tool_registry import ToolContext, ToolError, ToolRegistry, ToolSpec
 
 MAX_TOOL_RESULT_CHARS = 12000
@@ -54,6 +59,7 @@ class TurnResult:
     pending: dict | None = None          # appel d'outil en attente de validation humaine
     latency_ms: int = 0
     usage: dict = field(default_factory=dict)
+    metrics: dict = field(default_factory=dict)  # V0.2 : outils offerts, compaction, jetons des schémas, coût
 
 
 def system_prompt(cfg: AgentConfig, tools: dict[str, ToolSpec]) -> str:
@@ -81,6 +87,8 @@ class AgentRuntime:
         self.on_text: Callable[[str | None], None] | None = None
         # V3-06 : résolution facultative du modèle (agent > équipe > Workspace > global) ; défaut = model_endpoint.
         self.model_resolver: Callable[[AgentConfig], str] | None = None
+        # V0.2 (L0-B) : OPT-01 sélection d'outils, OPT-02 budget de contexte, OPT-07/08 mesure, OPT-18 audit.
+        self.options: RuntimeOptions = RuntimeOptions.from_env()
 
     # -- API publique -------------------------------------------------------
     def run(self, cfg: AgentConfig, history: list[dict], approvals: dict[str, bool] | None = None) -> TurnResult:
@@ -95,13 +103,33 @@ class AgentRuntime:
     def _loop(self, cfg: AgentConfig, messages: list[dict], approvals: dict[str, bool]) -> TurnResult:
         start, t0, events, usage = len(messages), time.monotonic(), [], {}
         tools = self.registry.for_agent(cfg.tool_ids)
-        payload = [s.to_openai() for s in tools.values()] or None
+        opt = self.options
+        schemas = {k: s.to_openai() for k, s in tools.items()}
         self.ctx.allowed_tables = list(cfg.knowledge_tables)
         self.ctx.agent_id = cfg.agent_id
+        m = {"outils_disponibles": len(tools), "outils_offerts": 0, "jetons_schemas": 0, "compactes": 0,
+             "appels_modele": 0}
+
+        def offered() -> list | None:
+            ids = _toolsel.select(tools, messages, k=opt.tool_k) if opt.enabled else list(tools)
+            m["outils_offerts"] = max(m["outils_offerts"], len(ids))
+            p = [schemas[t] for t in ids] or None
+            m["jetons_schemas"] += _ctxopt.est_tokens(p or [])
+            return p
 
         def result(**kw):
-            return TurnResult(messages=messages, new_messages=messages[start:], events=events,
-                              latency_ms=int((time.monotonic() - t0) * 1000), usage=usage, **kw)
+            r = TurnResult(messages=messages, new_messages=messages[start:], events=events,
+                           latency_ms=int((time.monotonic() - t0) * 1000), usage=usage, metrics=m, **kw)
+            if opt.meter:
+                u = LEDGER.add(TurnUsage(cfg.agent_id, model_ref_used[0] or cfg.model_endpoint,
+                                         getattr(self.ctx, "user_email", "") or "",
+                                         getattr(self.ctx, "team_id", "") or "", m["appels_modele"],
+                                         int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0),
+                                         int(usage.get("total_tokens") or 0), m["jetons_schemas"], m["outils_offerts"],
+                                         len(tools), len(events), m["compactes"], r.latency_ms))
+                m["cout_usd"] = u.cost_usd
+            return r
+        model_ref_used = [""]
 
         model_calls = 0
         while True:
@@ -116,9 +144,15 @@ class AgentRuntime:
                 if stream:
                     self.on_text(None)
                 model_ref = self.model_resolver(cfg) if self.model_resolver else cfg.model_endpoint   # V3-06
-                resp = call_model(self.model, model_ref, messages, tools=payload,
+                model_ref_used[0] = model_ref
+                sent = messages
+                if opt.enabled:                                  # OPT-02 : copie compactée, historique intact
+                    sent, rep = _ctxopt.compact(messages, budget_tokens=opt.context_budget, keep_last=opt.keep_last)
+                    m["compactes"] += rep["compactes"]
+                resp = call_model(self.model, model_ref, sent, tools=offered(),
                                   temperature=cfg.temperature, on_text=stream, usage=usage)
                 model_calls += 1
+                m["appels_modele"] = model_calls
                 msg = resp["message"]
                 messages.append(msg)
                 calls = msg.get("tool_calls") or []
@@ -160,7 +194,12 @@ class AgentRuntime:
             spec = tools.get(name)
             if spec is None:
                 raise ToolError(f"Outil « {name} » non autorisé pour cet agent.")
-            out = self.registry.run(spec, self.ctx, args)
+            try:
+                out = self.registry.run(spec, self.ctx, args)
+            except Exception:
+                self._audit(spec, "erreur")
+                raise
+            self._audit(spec, "succes")
             return ToolEvent(call["id"], name, args, "succes", result=out,
                              duration_ms=int((time.monotonic() - t0) * 1000))
         except ToolError as e:
@@ -169,6 +208,13 @@ class AgentRuntime:
             msg = f"Erreur technique ({type(e).__name__}) : {e}"
         return ToolEvent(call["id"], name, args, "erreur", error=msg[:2000],
                          duration_ms=int((time.monotonic() - t0) * 1000))
+
+    def _audit(self, spec: ToolSpec, status: str) -> None:
+        if self.options.audit:                               # OPT-18 : jamais bloquant
+            try:
+                AUDIT.add(_audit_eval(spec, self.ctx, status))
+            except Exception:  # noqa: BLE001
+                pass
 
     def _record(self, ev: ToolEvent, messages: list[dict], events: list[ToolEvent]) -> None:
         result = ({k: v for k, v in ev.result.items() if not str(k).startswith("_ui")}   # données d'affichage exclues

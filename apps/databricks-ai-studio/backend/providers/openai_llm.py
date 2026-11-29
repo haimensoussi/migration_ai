@@ -227,9 +227,11 @@ def build_llm(settings: Any, host: Any, identity: str) -> OpenAILLMProvider:
         v = getattr(settings, attr, None)
         return str(v) if v not in (None, "") else os.environ.get(env, default)
     models = tuple(m.strip() for m in cfg("openai_models", "AI_STUDIO_OPENAI_MODELS").split(",") if m.strip())
-    return OpenAILLMProvider(
+    p = OpenAILLMProvider(
         SecretRef.parse(cfg("openai_api_key_ref", "AI_STUDIO_OPENAI_KEY_REF", DEFAULT_KEY_REF)),
         base_url=cfg("openai_base_url", "AI_STUDIO_OPENAI_BASE_URL", DEFAULT_BASE_URL),
         models=models, enabled=_flag(cfg("openai_enabled", "AI_STUDIO_OPENAI_ENABLED", "false")),
         timeout_s=float(cfg("openai_timeout_s", "AI_STUDIO_OPENAI_TIMEOUT_S", "120")),
         transport=getattr(host, "openai_transport", None), secret_reader=getattr(host, "secret_reader", None))
+    p.retries = max(1, int(cfg("openai_retries", "AI_STUDIO_OPENAI_RETRIES", "3")))   # référentiel des connexions
+    return p

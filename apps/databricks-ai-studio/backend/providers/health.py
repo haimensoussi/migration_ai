@@ -45,7 +45,10 @@ def check(family: str, name: str, provider: Any, *, clock: Callable[[], float] =
         res = probe()
     except Exception as e:
         ms = round((clock() - t0) * 1000, 1)
-        return HealthStatus(family, name, "ko", ms, f"Échec du contrôle ({type(e).__name__}).", _now())
+        from backend.providers.errors import ProviderError
+        # Message conservé seulement pour les erreurs normalisées (rédigées par DISCOVERY, sans secret).
+        msg = f" : {str(e)[:160]}" if isinstance(e, ProviderError) else ""
+        return HealthStatus(family, name, "ko", ms, f"Échec du contrôle ({type(e).__name__}){msg}", _now())
     ms = round((clock() - t0) * 1000, 1)
     ok, detail = (bool(res.get("ok", True)), str(res.get("detail", ""))[:200]) if isinstance(res, dict) \
         else (bool(res), "")
