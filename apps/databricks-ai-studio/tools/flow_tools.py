@@ -1,6 +1,6 @@
 """Exécuteurs des flux Power Automate (mode boîte d'échange) : dépôt d'une demande et lecture de sa réponse.
 
-- La table `flux_demandes` est écrite par le service principal de l'App (ctx.app_sql) ; l'utilisateur est
+- La table `flux_demandes` est écrite par le service principal de l'App (ctx.app_data) ; l'utilisateur est
   enregistré dans user_name et seul lui peut relire ses demandes.
 - Les valeurs fixes du créateur sont fusionnées ici et ne sont jamais renvoyées au modèle.
 - Aucun appel réseau sortant : Power Automate lit la table via le connecteur Azure Databricks.
@@ -64,7 +64,7 @@ def submit(app_sql, spec: ToolSpec, args: dict, user: str, conversation_id: str 
 
 
 def call_flow(ctx: ToolContext, spec: ToolSpec, **args) -> dict:
-    return submit(getattr(ctx, "app_sql", None), spec, args, ctx.user_email, ctx.conversation_id,
+    return submit(ctx.app_data, spec, args, ctx.user_email, ctx.conversation_id,
                   getattr(ctx, "agent_id", ""))
 
 
@@ -108,4 +108,4 @@ def read_request(app_sql, demande_id: str, user: str) -> dict:
 
 
 def flux_suivi(ctx: ToolContext, demande_id: str) -> dict:
-    return read_request(getattr(ctx, "app_sql", None), demande_id, ctx.user_email)
+    return read_request(ctx.app_data, demande_id, ctx.user_email)

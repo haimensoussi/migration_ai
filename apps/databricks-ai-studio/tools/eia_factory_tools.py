@@ -14,10 +14,11 @@ from backend.eia import team_builder as tb
 from backend.eia.adapters import SqlKpiSource
 from backend.eia.contracts import ContractError
 from backend.tool_registry import ToolContext, ToolError, ToolSpec
+from tools.common import reader, table_lister, writer
 
 
 def _repo(ctx: ToolContext) -> st.EiaRepository:
-    return st.EiaRepository(st.SqlEiaStore(ctx.sql, app_config.load_settings().table))
+    return st.EiaRepository(st.SqlEiaStore(writer(ctx), app_config.load_settings().table))
 
 
 def _discover(ctx: ToolContext, catalogue: str, schema: str, tables: list[str]):
@@ -27,14 +28,14 @@ def _discover(ctx: ToolContext, catalogue: str, schema: str, tables: list[str]):
         raise ToolError("tables : liste des tables à analyser obligatoire")
     if len(tables) > T.MAX_TABLES:
         raise ToolError(f"{T.MAX_TABLES} tables au maximum")
-    return lambda: T.discover(lambda c, s: list(ctx.workspace.tables.list(catalog_name=c, schema_name=s)), ctx.sql,
+    return lambda: T.discover(table_lister(ctx), reader(ctx),
                               catalogue, schema, prefix=None, tables=list(tables))
 
 
 def _run(ctx: ToolContext, phase: str, team_id: str, nom: str, objectifs: list[str] | None, catalogue: str,
          schema: str, tables: list[str], kpis: list[str] | None) -> dict:
     try:
-        return tb.run(_discover(ctx, catalogue, schema, tables), SqlKpiSource(ctx.sql), team_id=team_id, name=nom,
+        return tb.run(_discover(ctx, catalogue, schema, tables), SqlKpiSource(reader(ctx)), team_id=team_id, name=nom,
                       description=f"Équipe conçue par le Team Builder ({ctx.user_email or 'utilisateur'})",
                       objectives=objectifs, kpi_ids=kpis or None, owner=ctx.user_email, upto=phase,
                       data_scope=app_config.data_scope())

@@ -14,6 +14,7 @@ from typing import Any
 
 from backend import personas
 from backend.mentions import slug
+from backend.providers.dialect import dialect_of
 from backend.tool_registry import ToolContext, ToolError
 
 PAGES = {
@@ -276,7 +277,7 @@ def activite(ctx: ToolContext, agent: str = "", jours: int = 30) -> dict:
                sum(CASE WHEN status = 'succes' THEN 1 ELSE 0 END) AS succes,
                sum(CASE WHEN user_name = :u THEN 1 ELSE 0 END) AS mes_appels, max(created_at) AS dernier_appel
         FROM {p.t('tool_calls')}
-        WHERE agent_id IN ({inlist}) AND created_at >= current_timestamp() - make_interval(0, 0, 0, :d)
+        WHERE agent_id IN ({inlist}) AND created_at >= {dialect_of(p.repo.sql).since_days(':d')}
         GROUP BY agent_id""", params)
     by = {x["agent_id"]: x for x in r["rows"]}
     out = []
@@ -306,7 +307,7 @@ def diagnostiquer_echec(ctx: ToolContext, agent: str = "", outil: str = "", jour
     r = p.repo.sql.query(f"""
         SELECT agent_id, tool_id, status, error, arguments, user_name, created_at FROM {p.t('tool_calls')}
         WHERE agent_id IN ({inlist}) AND status <> 'succes'{cond}
-          AND created_at >= current_timestamp() - make_interval(0, 0, 0, :d)
+          AND created_at >= {dialect_of(p.repo.sql).since_days(':d')}
         ORDER BY created_at DESC LIMIT 200""", params)
     groups: dict = {}
     hidden = 0

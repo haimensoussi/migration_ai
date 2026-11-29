@@ -383,7 +383,6 @@ def design_eia(mesh: dict, *, mutualiser: Any = SHAREABLE, filiere: str = "Trans
         raise MeshError("Aucun domaine : validez d'abord le découpage Data Mesh.")
     shared_codes = {c for c in (mutualiser or ()) if c in SHAREABLE}
     used = {od._key(h) for h in taken if h}
-    multi = len(mesh["domaines"]) > 1
     ent = od._fit(mesh.get("entreprise") or "eia", 10) or "eia"
     needs = {d["cle"]: _needs(d) for d in mesh["domaines"]}
     demand = {c: [d for d in mesh["domaines"] if c in needs[d["cle"]]] for c in am.CATEGORIES}

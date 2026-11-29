@@ -9,6 +9,7 @@ Règles (décisions du 19/11/2026) :
 """
 from __future__ import annotations
 
+import datetime as _dt
 import uuid
 
 from backend import agent_contracts as ac
@@ -211,11 +212,8 @@ class PublicationService:
         bad = [e for e in clean if not ac.EMAIL.match(e)]
         if bad:
             raise PublicationError("E-mails invalides : " + ", ".join(bad))
-        rows = ", ".join(f"(:d, :e{i}, :u, current_timestamp())" for i in range(len(clean)))
-        params = {"d": domaine, "u": user, **{f"e{i}": e for i, e in enumerate(clean)}}
-        # Remplacement atomique de la liste du domaine (une seule instruction)
-        if clean:
-            self.sql.execute(f"INSERT INTO {self.t('domain_owners')} REPLACE WHERE domaine = :d "
-                             f"VALUES {rows}", params)
-        else:
-            self.sql.execute(f"DELETE FROM {self.t('domain_owners')} WHERE domaine = :d", {"d": domaine})
+        # R6 : remplacement atomique de la liste du domaine via le contrat (une seule instruction ; liste vide =
+        # suppression) ; lignes complètes (O4), instant UTC explicite (O3).
+        now = _dt.datetime.now(_dt.timezone.utc)
+        self.sql.replace_where(self.s.full_name("domain_owners"), {"domaine": domaine},
+                               [{"domaine": domaine, "email": e, "added_by": user, "added_at": now} for e in clean])

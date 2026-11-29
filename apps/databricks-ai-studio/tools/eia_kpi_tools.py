@@ -14,6 +14,7 @@ from backend.eia import forecast as fc_mod
 from backend.eia import kpi as k
 from backend.eia import team_config as tc
 from backend.tool_registry import ToolContext, ToolError, ToolSpec
+from tools.common import reader
 from tools.sql_tools import checked_statement
 
 MAX_KPI_ROWS = 5000
@@ -42,7 +43,7 @@ def fetch_kpi(ctx: ToolContext, cfg: tc.TeamConfig, kpi_id: str, tool: str,
     except tc.TeamConfigError as e:
         raise ToolError(f"{e}. KPI disponibles : {', '.join(x['id'] for x in cfg.kpis)}") from e
     statement = checked_statement(ctx, cfg.kpi_sql(kpi_id))
-    r = ctx.sql.query(statement, row_limit=MAX_KPI_ROWS)
+    r = reader(ctx).query(statement, row_limit=MAX_KPI_ROWS)
     if r.get("truncated"):
         raise ToolError(f"Résultat du KPI {kpi_id} tronqué au-delà de {MAX_KPI_ROWS} lignes : valeurs non fiables")
     points, empty = k.to_points(r.get("rows") or [], kdef["grain"])

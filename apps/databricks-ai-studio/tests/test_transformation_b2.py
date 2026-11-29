@@ -126,7 +126,7 @@ def _ctx(svc, sql):
     teams = types.SimpleNamespace(list_teams=lambda: [{"team_id": "tm_ops", "name": "Équipe Ops", "status": "brouillon",
                                                        "owner": ME}])
     plat = Platform(repo, teams, ME, False, transformation=svc)
-    return ToolContext(sql=sql, workspace=None, user_email=ME, platform=plat)
+    return ToolContext(data=sql, user_email=ME, platform=plat)
 
 
 def test_tool_catalog_and_b2_tools(svc, pid):

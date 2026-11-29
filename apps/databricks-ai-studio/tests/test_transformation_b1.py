@@ -164,7 +164,7 @@ def _ctx(svc, sql):
     teams = types.SimpleNamespace(list_teams=lambda: [{"team_id": "tm_ter", "name": "Équipe TER", "status": "publie",
                                                        "owner": "x"}])
     plat = Platform(repo, teams, ME, False, transformation=svc)
-    return ToolContext(sql=sql, workspace=None, user_email=ME, platform=plat)
+    return ToolContext(data=sql, user_email=ME, platform=plat)
 
 
 PROPOSER = next(t for t in hakim.TOOLS if t.tool_id == "transformation_proposer")

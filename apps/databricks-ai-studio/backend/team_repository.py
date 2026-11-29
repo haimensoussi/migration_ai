@@ -1,13 +1,18 @@
 """Persistance des équipes (tables teams, team_members, team_history) et synchronisation du chef."""
 from __future__ import annotations
 
+import datetime as dt
 import json
 import uuid
 
 from backend import teams as T
 from backend.agent_repository import AgentRepository
+from backend.providers.dialect import dialect_of
 
 LIVE_STATUSES = ("publie", "en_validation")
+TEAM_COLUMNS = ("team_id", "name", "handle", "mission", "filiere", "icon", "lead_agent_id", "human_owner", "status",
+                "owner", "created_at", "updated_at")
+TEAM_UPDATED = ("name", "handle", "mission", "filiere", "icon", "lead_agent_id", "human_owner", "status", "updated_at")
 SYNC_NOTES = {"version": ", outils du chef mis à jour",
               "revalidation": ", outils du chef mis à jour : chef resoumis à validation",
               "brouillon": ", outils du chef mis à jour : chef repassé en brouillon (à resoumettre par son propriétaire)"}
@@ -52,7 +57,7 @@ class TeamRepository:
             SELECT count(DISTINCT conversation_id) AS conversations, count(*) AS appels,
                    sum(CASE WHEN status = 'succes' THEN 1 ELSE 0 END) AS succes
             FROM {self.s.table('tool_calls')}
-            WHERE agent_id IN ({marks}) AND created_at >= current_timestamp() - make_interval(0, 0, 0, {int(days)})""",
+            WHERE agent_id IN ({marks}) AND created_at >= {dialect_of(self.sql).since_days(int(days))}""",
             {f"a{i}": a for i, a in enumerate(agent_ids)})["rows"]
         row = r[0] if r else {}
         return {k: int(row.get(k) or 0) for k in ("conversations", "appels", "succes")}
@@ -80,32 +85,47 @@ class TeamRepository:
             if perr:
                 raise ValueError(" ".join(perr))
         tid = t["team_id"] or uuid.uuid4().hex
-        params = {"id": tid, "name": t["name"], "handle": t["handle"], "mission": t["mission"], "filiere": t["filiere"],
-                  "icon": t["icon"], "lead": t["lead_agent_id"], "owner_h": t["human_owner"] or None,
-                  "status": status, "owner": current["owner"] if current else user}
-        self.sql.execute(f"""
-            MERGE INTO {self.s.table('teams')} d
-            USING (SELECT :id AS team_id) s ON d.team_id = s.team_id
-            WHEN MATCHED THEN UPDATE SET name = :name, handle = :handle, mission = :mission, filiere = :filiere,
-                 icon = :icon, lead_agent_id = :lead, human_owner = :owner_h, status = :status,
-                 updated_at = current_timestamp()
-            WHEN NOT MATCHED THEN INSERT (team_id, name, handle, mission, filiere, icon, lead_agent_id, human_owner,
-                 status, owner, created_at, updated_at)
-                 VALUES (:id, :name, :handle, :mission, :filiere, :icon, :lead, :owner_h, :status, :owner,
-                         current_timestamp(), current_timestamp())""", params)
-        self.sql.execute(f"DELETE FROM {self.s.table('team_members')} WHERE team_id = :t", {"t": tid})
-        rows = ([(t["lead_agent_id"], "chef", False, 0)] if t["lead_agent_id"] else []) + \
-               [(m, "membre", m in t["primary"], i + 1) for i, m in enumerate(t["members"])]
-        for aid, role, prim, pos in rows:
-            self.sql.execute(f"INSERT INTO {self.s.table('team_members')} (team_id, agent_id, role, is_primary, "
-                             "position, added_by, added_at) VALUES (:t, :a, :r, :p, :pos, :u, current_timestamp())",
-                             {"t": tid, "a": aid, "r": role, "p": prim, "pos": pos, "u": user})
+        self._write(tid, t, status, current, user)
         synced = self._sync_lead(t, user)
         detail = note or ("Création" if current is None else "Modification") + \
             f" : {len(t['members'])} membre(s)" + SYNC_NOTES.get(synced, "")
         self._log(tid, user, "creation" if current is None else "modification", detail, {**t, "team_id": tid,
                                                                                            "status": status})
         return tid
+
+    def _write(self, tid: str, t: dict, status: str, current: dict | None, user: str) -> None:
+        """Équipe + composition, cohérentes (O2).
+
+        1. Fiche : DataProvider.upsert (une instruction ; owner et created_at fixés à la création).
+        2. Composition : DataProvider.replace_where (une instruction : jamais de composition partielle, l'ancienne
+           reste intacte si l'écriture échoue).
+        3. Échec en 2 : compensation de 1 (fiche précédente rétablie, ou fiche créée supprimée), puis l'erreur remonte.
+        Horodatages (O3) : instant UTC explicite calculé une fois, identique pour la fiche et ses membres.
+        """
+        now = dt.datetime.now(dt.timezone.utc)
+        row = {"team_id": tid, "name": t["name"], "handle": t["handle"], "mission": t["mission"],
+               "filiere": t["filiere"], "icon": t["icon"], "lead_agent_id": t["lead_agent_id"],
+               "human_owner": t["human_owner"] or None, "status": status,
+               "owner": current["owner"] if current else user, "created_at": now, "updated_at": now}
+        members = ([(t["lead_agent_id"], "chef", False, 0)] if t["lead_agent_id"] else []) + \
+                  [(m, "membre", m in t["primary"], i + 1) for i, m in enumerate(t["members"])]
+        teams, mtable = self.s.full_name("teams"), self.s.full_name("team_members")
+        self.sql.upsert(teams, [row], keys=["team_id"], update_columns=list(TEAM_UPDATED))
+        try:
+            self.sql.replace_where(mtable, {"team_id": tid},
+                                   [{"team_id": tid, "agent_id": a, "role": r, "is_primary": p, "position": pos,
+                                     "added_by": user, "added_at": now} for a, r, p, pos in members])
+        except Exception:
+            self._compensate(teams, tid, current)
+            raise
+
+    def _compensate(self, teams: str, tid: str, current: dict | None) -> None:
+        """Annule l'écriture de la fiche quand la composition n'a pas pu être enregistrée."""
+        if current is None:
+            self.sql.replace_where(teams, {"team_id": tid}, [])
+        else:
+            self.sql.upsert(teams, [{k: current.get(k) for k in TEAM_COLUMNS}], keys=["team_id"],
+                            update_columns=list(TEAM_UPDATED))
 
     def _sync_lead(self, t: dict, user: str) -> str:
         """Le chef consulte exactement les membres de l'équipe (nouvelle version si la liste change).

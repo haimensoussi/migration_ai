@@ -82,7 +82,7 @@ def server(monkeypatch):
 
 
 def test_calls_return_status_without_following_redirects(server):
-    ctx = ToolContext(sql=None, workspace=None)
+    ctx = ToolContext()
     ok = h.http_call(ctx, server + "/ping?sig=SECRET")
     assert ok["statut_http"] == 200 and ok["json"] == {"ok": True} and "SECRET" not in ok["url"]
     red = h.http_call(ctx, server + "/redirige")
@@ -94,7 +94,7 @@ def test_calls_return_status_without_following_redirects(server):
 
 
 def test_forbidden_headers_and_methods(server):
-    ctx = ToolContext(sql=None, workspace=None)
+    ctx = ToolContext()
     with pytest.raises(ToolPermissionError, match="En-tête refusé"):
         h.http_call(ctx, server, headers={"Authorization": "Bearer x"})
     with pytest.raises(ToolPermissionError, match="Méthode refusée"):

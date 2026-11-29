@@ -31,7 +31,7 @@ def test_values_are_bound_never_inlined():
     sql = Sql()
     s = spec(f"SELECT Nom_Gare FROM {T} WHERE left(`Code commune`, 2) = :departement")
     evil = "35' OR '1'='1"
-    out = ToolRegistry([s]).run(s, ToolContext(sql=sql, workspace=None, max_rows=200), {"departement": evil})
+    out = ToolRegistry([s]).run(s, ToolContext(data=sql, max_rows=200), {"departement": evil})
     stmt, params, limit = sql.calls[0]
     assert evil not in stmt and params == {"departement": evil} and limit == 50
     assert out["nombre_lignes"] == 1 and out["limite"] == 50
@@ -41,13 +41,13 @@ def test_limit_capped_by_context_and_optional_param_is_null():
     sql = Sql()
     s = spec(f"SELECT Nom_Gare FROM {T} WHERE (:seg IS NULL OR `Segment(s) DRG` = :seg)",
              params=(("seg", "string", False),), max_rows=1000)
-    ToolRegistry([s]).run(s, ToolContext(sql=sql, workspace=None, max_rows=200), {})
+    ToolRegistry([s]).run(s, ToolContext(data=sql, max_rows=200), {})
     assert sql.calls[0][1] == {"seg": None} and sql.calls[0][2] == 200
 
 
 def test_tampered_config_is_refused_at_run_time():
     s = spec(f"SELECT Nom_Gare FROM {T} WHERE `Code commune` = :departement")
-    ctx = ToolContext(sql=Sql(), workspace=None)
+    ctx = ToolContext(data=Sql())
     s.config["sql"] = f"DELETE FROM {T}"
     with pytest.raises(ToolPermissionError):
         ToolRegistry([s]).run(s, ctx, {"departement": "35"})
@@ -69,5 +69,5 @@ def test_uc_function_call_and_identifier_safety():
                       "parameters": [{"name": "d", "type": "integer", "required": True, "description": "d"}]})
     s = tb.build_spec(d, "u@sncf.fr")
     sql = Sql()
-    ToolRegistry([s]).run(s, ToolContext(sql=sql, workspace=None), {"d": "7"})
+    ToolRegistry([s]).run(s, ToolContext(data=sql), {"d": "7"})
     assert sql.calls[0][0] == "SELECT `c`.`s`.`score`(:d) AS resultat" and sql.calls[0][1] == {"d": 7}

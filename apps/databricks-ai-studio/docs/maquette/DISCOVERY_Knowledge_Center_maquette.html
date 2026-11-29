@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>DISCOVERY — Knowledge Center (maquette V1)</title>
+<style>
+:root{--g:#76B900;--gl:#F3F8EB;--gd:#4E7A00;--t:#1F2A1A;--m:#6B7280;--b:#E5E7EB;--r:#C0392B;--o:#D68910}
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#fff;color:var(--t);font-size:14px}
+header{display:flex;align-items:center;gap:24px;padding:10px 24px;border-bottom:3px solid var(--g)}
+.logo{font-weight:700;font-size:18px}.logo span{color:var(--g)}
+nav.top a{margin-right:16px;color:var(--m);text-decoration:none}nav.top a.on{color:var(--t);font-weight:600;border-bottom:2px solid var(--g);padding-bottom:4px}
+.ws{margin-left:auto}select,input,textarea{border:1px solid var(--b);border-radius:6px;padding:6px 8px;font:inherit}
+.demo{background:#FFF8E1;color:#7A5A00;padding:4px 24px;font-size:12px}
+main{padding:16px 24px}h1{font-size:20px;margin:4px 0 12px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--b);margin-bottom:16px}
+.tab{padding:8px 16px;cursor:pointer;border-radius:6px 6px 0 0;color:var(--m)}.tab.on{background:var(--gl);color:var(--gd);font-weight:600;border-bottom:3px solid var(--g)}
+.pane{display:none}.pane.on{display:block}
+.row{display:flex;gap:16px;flex-wrap:wrap}.card{border:1px solid var(--b);border-radius:10px;padding:14px;background:#fff}
+.kpi{flex:1;min-width:150px}.kpi b{display:block;font-size:22px;color:var(--gd)}
+table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--b)}th{background:var(--gl);font-weight:600}
+.btn{background:var(--g);color:#fff;border:0;border-radius:6px;padding:7px 14px;cursor:pointer;font-weight:600}.btn.sec{background:#fff;color:var(--gd);border:1px solid var(--g)}
+.pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;background:var(--gl);color:var(--gd)}
+.pill.err{background:#FDEDEC;color:var(--r)}.pill.run{background:#FEF5E7;color:var(--o)}
+.drop{border:2px dashed var(--g);border-radius:10px;padding:18px;text-align:center;background:var(--gl);cursor:pointer}
+.steps{display:flex;gap:4px;margin-top:6px}.steps i{flex:1;height:6px;border-radius:3px;background:var(--b)}.steps i.ok{background:var(--g)}.steps i.cur{background:var(--o)}
+.kb{width:300px}.kb h3{margin:0 0 6px;font-size:15px}.small{font-size:12px;color:var(--m)}
+.answer{background:var(--gl);border-left:4px solid var(--g);padding:12px;border-radius:6px;line-height:1.5}
+sup.c{color:var(--gd);cursor:pointer;font-weight:700}
+.viewer{border:1px solid var(--b);border-radius:10px;padding:12px;min-height:200px;background:#FAFAFA}
+mark{background:#E3F3C4}
+.warn{color:var(--r);font-size:12px}
+.bar{height:8px;background:var(--b);border-radius:4px}.bar>span{display:block;height:8px;background:var(--g);border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">DISCOVERY <span>●</span></div>
+<nav class="top"><a>HAKIM</a><a>Transformer</a><a class="on">Construire</a><a>Piloter</a><a>Jumeaux</a><a>Gouverner</a></nav>
+<div class="ws">Workspace <select id="ws" onchange="renderAll()"><option value="sc">Supply Chain (Domaine)</option><option value="dq">Data Office (Entreprise)</option></select></div>
+</header>
+<div class="demo">Maquette V1 — données fictives de démonstration, aucun appel réel. Comportements simulés en JavaScript.</div>
+<main>
+<h1>Knowledge Center</h1>
+<div class="tabs" id="tabs">
+<div class="tab on" data-p="docs">Documents</div><div class="tab" data-p="kbs">Knowledge Bases</div><div class="tab" data-p="search">Recherche &amp; Analyse</div><div class="tab" data-p="conf">Configuration &amp; Qualité</div>
+</div>
+
+<section class="pane on" id="docs">
+<div class="row">
+<div class="card" style="flex:1;min-width:320px">
+<div class="drop" onclick="simUpload()"><b>Déposer un fichier</b><br><span class="small">PDF, Word, Excel, PowerPoint, TXT — 50 Mo max (à valider D08). Cliquer pour simuler un dépôt.</span></div>
+<div style="margin-top:8px">Base cible <select id="upkb"></select></div>
+<div id="upmsg" class="small" style="margin-top:6px"></div>
+</div>
+<div class="card kpi"><span class="small">Documents</span><b id="k1"></b></div>
+<div class="card kpi"><span class="small">Indexés</span><b id="k2"></b></div>
+<div class="card kpi"><span class="small">En cours / erreur</span><b id="k3"></b></div>
+</div>
+<div class="card" style="margin-top:16px">
+<input id="dfilter" placeholder="Filtrer par nom…" oninput="renderDocs()" style="width:260px">
+<table><thead><tr><th>Document</th><th>Type</th><th>Base(s)</th><th>Version</th><th>Indexation</th><th>Sensibilité</th><th>Actions</th></tr></thead><tbody id="dtable"></tbody></table>
+<p class="small">États : reçu → analysé → découpé → vectorisé → indexé. Un fichier au contenu identique (même empreinte SHA-256) est signalé comme doublon et n'est pas réindexé.</p>
+</div>
+</section>
+
+<section class="pane" id="kbs">
+<div style="margin-bottom:12px"><input id="kbname" placeholder="Nom de la nouvelle base"> <button class="btn" onclick="createKb()">Créer une base</button> <span class="small">Création confirmée par l'utilisateur ; rattachée au Workspace courant.</span></div>
+<div class="row" id="kbcards"></div>
+</section>
+
+<section class="pane" id="search">
+<div class="row">
+<div style="flex:2;min-width:360px">
+<div class="card">
+<div class="row" style="gap:8px;align-items:center">
+<select id="mode"><option value="ask">Question (ask_knowledge_base)</option><option value="search">Recherche (search_knowledge)</option><option value="sum">Résumé (summarize_document)</option><option value="cmp">Comparaison (compare_documents)</option></select>
+<span class="small">Bases :</span><span id="kbchecks"></span>
+</div>
+<textarea id="q" rows="2" style="width:100%;margin-top:8px">Quel est le délai de traitement d'une anomalie critique ?</textarea>
+<button class="btn" style="margin-top:8px" onclick="ask()">Envoyer</button> <span class="small">Agent : Knowledge Agent (@connaissance, proposé)</span>
+</div>
+<div class="card" style="margin-top:12px" id="result"><span class="small">La réponse apparaîtra ici avec ses citations.</span></div>
+</div>
+<div style="flex:1;min-width:300px">
+<div class="viewer" id="viewer"><b>Consultation de la source</b><p class="small">Cliquer sur une citation [n] pour afficher l'extrait, la page et le document.</p></div>
+</div>
+</div>
+</section>
+
+<section class="pane" id="conf">
+<div class="row">
+<div class="card" style="flex:1;min-width:300px"><h3>Configuration (base sélectionnée)</h3>
+<p>Base <select id="confkb" onchange="renderConf()"></select></p>
+<table><tbody>
+<tr><td>Fournisseur de documents</td><td>Databricks (Volume UC + ai_parse_document)</td></tr>
+<tr><td>Modèle d'embedding</td><td><select><option>databricks-qwen3-embedding-0-6b (proposé, à valider D02)</option><option>databricks-gte-large-en</option></select></td></tr>
+<tr><td>Magasin vectoriel</td><td>Databricks Vector Search (Delta Sync, vecteurs auto-gérés)</td></tr>
+<tr><td>Taille des extraits</td><td><input type="number" value="500" style="width:80px"> jetons, chevauchement <input type="number" value="60" style="width:60px"></td></tr>
+<tr><td>Extraits par réponse (k)</td><td><input type="number" value="6" style="width:60px"></td></tr>
+<tr><td>Seuil « preuves insuffisantes »</td><td><input type="number" value="0.55" step="0.05" style="width:70px"> (à valider)</td></tr>
+</tbody></table></div>
+<div class="card" style="flex:1;min-width:300px"><h3>Permissions</h3><table><thead><tr><th>Principal</th><th>Rôle</th></tr></thead><tbody id="perms"></tbody></table>
+<p class="small">Refus par défaut. Un agent voit l'intersection de ses bases liées et des droits de l'utilisateur. Décisions tracées par le Policy Engine.</p></div>
+</div>
+<div class="row" style="margin-top:16px">
+<div class="card" style="flex:1;min-width:300px"><h3>Qualité RAG (evaluate_rag)</h3><div id="quality"></div><button class="btn sec" style="margin-top:8px" onclick="runEval()">Lancer une évaluation (simulation)</button></div>
+<div class="card" style="flex:1;min-width:300px"><h3>Sécurité &amp; audit</h3><table><tbody>
+<tr><td>Extraits signalés (injection)</td><td id="inj"></td></tr>
+<tr><td>Requêtes 7 j</td><td id="q7"></td></tr>
+<tr><td>Jetons moyens / réponse</td><td id="tok"></td></tr>
+<tr><td>Résumés servis depuis le cache</td><td id="cache"></td></tr>
+</tbody></table><p class="small">Le contenu des documents est traité comme donnée non fiable : aucune instruction qu'il contient n'est exécutée.</p></div>
+</div>
+</section>
+</main>
+
+<script>
+const DB={
+ sc:{kbs:[{id:'kb1',name:'Procédures Supply Chain',owner:'Responsable SC',docs:3,status:'indexé',perms:[['Responsable SC','propriétaire'],['Équipe Achats','éditeur'],['Agents @ventes','lecteur']]},
+          {id:'kb2',name:'Contrats fournisseurs',owner:'Juriste SC',docs:1,status:'en cours',perms:[['Juriste SC','propriétaire'],['Responsable SC','lecteur']]}],
+     docs:[{n:'Procedure_anomalies_v3.pdf',t:'PDF',kb:['kb1'],v:3,s:5,sens:'Interne'},{n:'Referentiel_articles.xlsx',t:'Excel',kb:['kb1'],v:1,s:5,sens:'Interne'},
+           {n:'Comite_qualite_2026.pptx',t:'PowerPoint',kb:['kb1'],v:1,s:5,sens:'Interne'},{n:'Contrat_cadre_F12.docx',t:'Word',kb:['kb2'],v:2,s:3,sens:'Confidentiel'},
+           {n:'Notes_scan_atelier.pdf',t:'PDF',kb:['kb2'],v:1,s:-2,sens:'Interne',err:'OCR : page 4 illisible'}]},
+ dq:{kbs:[{id:'kb3',name:'Politiques Data Quality',owner:'Data Office',docs:1,status:'indexé',perms:[['Data Office','propriétaire'],['Tous les membres','lecteur']]}],
+     docs:[{n:'Charte_DQ.txt',t:'TXT',kb:['kb3'],v:1,s:5,sens:'Public interne'}]}};
+const STEPS=['reçu','analysé','découpé','vectorisé','indexé'];
+const SRC=[{d:'Procedure_anomalies_v3.pdf',p:7,txt:'Toute anomalie de criticité <mark>critique</mark> est prise en charge sous <mark>24 heures ouvrées</mark> par le Data Steward désigné.'},
+           {d:'Comite_qualite_2026.pptx',p:3,txt:'Escalade au comité qualité si l\'anomalie critique n\'est pas résolue sous <mark>5 jours</mark>.'},
+           {d:'Procedure_anomalies_v3.pdf',p:9,txt:'Le délai court à compter de la qualification de l\'anomalie.'}];
+const ws=()=>DB[document.getElementById('ws').value];
+function kbName(id){for(const w of Object.values(DB))for(const k of w.kbs)if(k.id===id)return k.name;return id}
+function stateCell(d){if(d.s<0)return `<span class="pill err">erreur</span> <span class="warn">${d.err}</span> <button class="btn sec" onclick="retry('${d.n}')">Relancer</button>`;
+ let bars=STEPS.map((x,i)=>`<i class="${i<d.s?'ok':(i===d.s?'cur':'')}"></i>`).join('');
+ return `<span class="pill ${d.s<5?'run':''}">${d.s<5?STEPS[d.s]+' …':'indexé'}</span><div class="steps">${bars}</div>`}
+function renderDocs(){const f=document.getElementById('dfilter').value.toLowerCase();const D=ws().docs;
+ document.getElementById('dtable').innerHTML=D.filter(d=>d.n.toLowerCase().includes(f)).map(d=>`<tr><td>${d.n}</td><td>${d.t}</td><td>${d.kb.map(kbName).join(', ')}</td><td>v${d.v}</td><td>${stateCell(d)}</td><td>${d.sens}</td><td><button class="btn sec" onclick="info('${d.n}')">Infos</button> <button class="btn sec" onclick="del('${d.n}')">Supprimer</button></td></tr>`).join('');
+ document.getElementById('k1').textContent=D.length;document.getElementById('k2').textContent=D.filter(d=>d.s===5).length;
+ document.getElementById('k3').textContent=D.filter(d=>d.s>=0&&d.s<5).length+' / '+D.filter(d=>d.s<0).length;
+ document.getElementById('upkb').innerHTML=ws().kbs.map(k=>`<option value="${k.id}">${k.name}</option>`).join('')}
+function simUpload(){const kb=document.getElementById('upkb').value;const n='Nouveau_document_'+(ws().docs.length+1)+'.docx';
+ const d={n,t:'Word',kb:[kb],v:1,s:0,sens:'Interne'};ws().docs.push(d);document.getElementById('upmsg').textContent='Contrôles OK (type réel, taille, empreinte). Indexation lancée pour '+n;
+ const it=setInterval(()=>{d.s++;renderDocs();if(d.s>=5){clearInterval(it);document.getElementById('upmsg').textContent=n+' indexé : 14 extraits, 0 doublon.'}},700);renderDocs()}
+function retry(n){const d=ws().docs.find(x=>x.n===n);d.s=2;delete d.err;renderDocs();const it=setInterval(()=>{d.s++;renderDocs();if(d.s>=5)clearInterval(it)},700)}
+function info(n){const d=ws().docs.find(x=>x.n===n);alert(`get_document_info\n${d.n}\nVersion ${d.v} — ${d.t}\nBases : ${d.kb.map(kbName).join(', ')}\nSensibilité : ${d.sens}\nEmpreinte : sha256:… (simulée)`)}
+function del(n){if(!confirm('Supprimer '+n+' ? Fichier, extraits, vecteurs et résumés seront effacés (décision tracée).'))return;ws().docs=ws().docs.filter(x=>x.n!==n);renderDocs();alert('Rapport de suppression : fichier 1, extraits 14, vecteurs 14, résumés 1 — 0 résidu (simulé).')}
+function renderKbs(){document.getElementById('kbcards').innerHTML=ws().kbs.map(k=>`<div class="card kb"><h3>${k.name}</h3><div class="small">Propriétaire : ${k.owner}</div><p>${ws().docs.filter(d=>d.kb.includes(k.id)).length} document(s) — <span class="pill ${k.status==='indexé'?'':'run'}">${k.status}</span></p><div class="small">Agents / équipes liés : ${k.perms.filter(p=>p[0].startsWith('Agents')).map(p=>p[0]).join(', ')||'aucun'}</div><p><button class="btn sec" onclick="refreshKb('${k.id}')">Rafraîchir l'index</button> <button class="btn sec" onclick="pickConf('${k.id}')">Paramètres</button></p></div>`).join('');
+ document.getElementById('kbchecks').innerHTML=ws().kbs.map(k=>`<label class="small"><input type="checkbox" value="${k.id}" checked> ${k.name}</label> `).join('');
+ document.getElementById('confkb').innerHTML=ws().kbs.map(k=>`<option value="${k.id}">${k.name}</option>`).join('')}
+function createKb(){const n=document.getElementById('kbname').value.trim();if(!n)return alert('Nom requis');if(!confirm('Créer la base « '+n+' » dans ce Workspace ?'))return;
+ ws().kbs.push({id:'kb'+Date.now(),name:n,owner:'Vous',docs:0,status:'vide',perms:[['Vous','propriétaire']]});document.getElementById('kbname').value='';renderAll()}
+function refreshKb(id){alert('refresh_index (incrémental) : 0 document modifié, 0 embedding recalculé (simulé).')}
+function pickConf(id){showTab('conf');document.getElementById('confkb').value=id;renderConf()}
+function ask(){const mode=document.getElementById('mode').value;const sel=[...document.querySelectorAll('#kbchecks input:checked')].map(i=>i.value);const r=document.getElementById('result');
+ if(!sel.length){r.innerHTML='<span class="warn">Aucune base sélectionnée.</span>';return}
+ const q=document.getElementById('q').value.toLowerCase();
+ if(document.getElementById('ws').value==='dq'||!/anomalie|délai|critique|escalade/.test(q)){r.innerHTML='<div class="answer"><b>Preuves insuffisantes.</b> Les bases sélectionnées ne contiennent pas d\'extrait assez pertinent (score max 0,41 &lt; seuil 0,55). Aucune réponse inventée.</div>';return}
+ if(mode==='search'){r.innerHTML='<table><tr><th>#</th><th>Extrait</th><th>Source</th><th>Score</th></tr>'+SRC.map((s,i)=>`<tr><td><sup class="c" onclick="show(${i})">[${i+1}]</sup></td><td>${s.txt}</td><td>${s.d} p.${s.p}</td><td>${(0.86-i*0.07).toFixed(2)}</td></tr>`).join('')+'</table>';return}
+ if(mode==='sum'){r.innerHTML='<div class="answer">Résumé de <b>Procedure_anomalies_v3.pdf</b> (servi depuis le cache, version 3) : qualification, affectation au Data Steward, prise en charge sous 24 h ouvrées pour le critique<sup class="c" onclick="show(0)">[1]</sup>, point de départ du délai<sup class="c" onclick="show(2)">[3]</sup>.</div>';return}
+ if(mode==='cmp'){r.innerHTML='<table><tr><th>Axe</th><th>Procedure_anomalies_v3.pdf</th><th>Comite_qualite_2026.pptx</th></tr><tr><td>Prise en charge critique</td><td>24 h ouvrées <sup class="c" onclick="show(0)">[1]</sup></td><td>non précisé</td></tr><tr><td>Escalade</td><td>non précisé</td><td>5 jours <sup class="c" onclick="show(1)">[2]</sup></td></tr></table>';return}
+ r.innerHTML='<div class="answer">Une anomalie critique est prise en charge sous <b>24 heures ouvrées</b> par le Data Steward désigné<sup class="c" onclick="show(0)">[1]</sup>, délai calculé à partir de sa qualification<sup class="c" onclick="show(2)">[3]</sup>. Sans résolution sous <b>5 jours</b>, elle est escaladée au comité qualité<sup class="c" onclick="show(1)">[2]</sup>.</div><p class="small">3 citations vérifiées · 6 extraits récupérés · 1 840 jetons · 2,1 s · bases : '+sel.map(kbName).join(', ')+' · exemple fictif</p><button class="btn sec" onclick="alert(\'generate_document_report : rapport Excel cité généré (simulé).\')">Exporter un rapport</button>'}
+function show(i){const s=SRC[i];document.getElementById('viewer').innerHTML=`<b>${s.d}</b><div class="small">Page ${s.p} — extrait [${i+1}] — base Procédures Supply Chain</div><p style="background:#fff;border:1px solid var(--b);padding:10px;border-radius:6px">${s.txt}</p><button class="btn sec" onclick="alert('Ouverture du document à la page ${s.p} (simulée)')">Ouvrir le document</button>`}
+let EV=[0.78,0.81,0.84];
+function renderConf(){const id=document.getElementById('confkb').value;const k=ws().kbs.find(x=>x.id===id)||ws().kbs[0];if(!k)return;
+ document.getElementById('perms').innerHTML=k.perms.map(p=>`<tr><td>${p[0]}</td><td><span class="pill">${p[1]}</span></td></tr>`).join('');
+ const m=[['Rappel@6',EV[EV.length-1]],['Fidélité',0.92],['Couverture des citations',1.0],['Refus pertinents',0.88]];
+ document.getElementById('quality').innerHTML=m.map(x=>`<div style="margin:6px 0">${x[0]} <b style="float:right">${x[1].toFixed(2)}</b><div class="bar"><span style="width:${x[1]*100}%"></span></div></div>`).join('')+`<div class="small">Historique rappel : ${EV.map(v=>v.toFixed(2)).join(' → ')} · seuils à valider par le propriétaire</div>`;
+ document.getElementById('inj').innerHTML='<span class="pill err">2</span> <span class="small">(isolés, non exécutés)</span>';document.getElementById('q7').textContent='128';document.getElementById('tok').textContent='1 920';document.getElementById('cache').textContent='64 %'}
+function runEval(){EV.push(Math.min(0.95,EV[EV.length-1]+0.02));renderConf()}
+function showTab(p){document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.p===p));document.querySelectorAll('.pane').forEach(x=>x.classList.toggle('on',x.id===p))}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>showTab(t.dataset.p));
+function renderAll(){renderDocs();renderKbs();renderConf();document.getElementById('result').innerHTML='<span class="small">La réponse apparaîtra ici avec ses citations.</span>'}
+renderAll();
+</script>
+</body>
+</html>

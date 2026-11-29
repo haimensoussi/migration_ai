@@ -16,6 +16,7 @@ from typing import Any
 from backend import hakim_plan as HP
 from backend import transformation as T
 from backend.tool_registry import ToolContext, ToolError
+from tools.common import reader, table_lister, tag_reader
 from tools.hakim_tools import Platform, _p, _visible_agents
 from tools.hakim_write_tools import audit
 
@@ -161,9 +162,9 @@ def transformation_decouvrir(ctx: ToolContext, p: Platform, plan: str) -> dict:
     _one_step(p, STEP_OF["transformation_decouvrir"])
     s = p.repo.s
     per = T.perimeter_args(owned.get("context"), s.catalog, s.schema)   # périmètre choisi sur la page, sinon défaut
-    d = T.discover(lambda c, sc: list(ctx.workspace.tables.list(catalog_name=c, schema_name=sc)), ctx.sql,
+    d = T.discover(table_lister(ctx), reader(ctx),
                    per["catalog"], per["schema"], prefix=per["prefix"], tables=per["tables"] or None,
-                   tags=lambda c, sc: (ctx.sql.query(T.column_tags_query(c), {"schema": sc}) or {}).get("rows", []))
+                   tags=tag_reader(ctx))
     svc.set_discovery(plan, p.user, d)
     summary = T.discovery_summary(d)
     summary["action_id"] = _write("transformation_decouvrir", p, plan, {"plan": plan},

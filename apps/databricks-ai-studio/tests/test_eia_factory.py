@@ -214,6 +214,6 @@ def test_factory_tools_registered_with_confirmation_on_writes():
     assert set(ids) <= {t.tool_id for t in hakim.TOOLS} and set(ids) <= {t.tool_id for t in catalog.BUILTIN_TOOLS}
     assert "eia_team_builder" in hakim.EIA_INSTRUCTIONS
     from backend.tool_registry import ToolContext
-    ctx = ToolContext(sql=None, workspace=None, user_email=USER)
+    ctx = ToolContext(user_email=USER)
     assert eia_catalogue_agents(ctx, "fiche", "AG10")["modele"]["statut"] == "partiel"
     assert len(eia_catalogue_agents(ctx, "fiches")["fiches"]) == 10

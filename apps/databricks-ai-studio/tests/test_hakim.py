@@ -4,6 +4,7 @@ import pytest
 
 from backend import hakim
 from backend.agent_runtime import AgentConfig, ToolEvent
+from backend.providers.dialect import DATABRICKS
 from backend.tool_registry import ToolContext, ToolError, ToolRegistry, resolve_executor
 from tools.hakim_tools import Platform
 
@@ -15,6 +16,8 @@ AG = [
 
 
 class Sql:
+    dialect = DATABRICKS               # DataProvider factice (R9 : dialecte déclaré, plus de repli implicite)
+
     def __init__(self, rows):
         self.rows, self.seen = rows, []
 
@@ -30,7 +33,7 @@ def ctx(user="b@sncf.fr", admin=False, rows=()):
                                                                             ["execute_sql"] + (["render_map"] if (v or 2) == 2 else [])),
                                  list_tools=lambda: [])
     teams = types.SimpleNamespace(list_teams=lambda: [])
-    return ToolContext(sql=None, workspace=None, user_email=user, platform=Platform(repo, teams, user, admin, {"page": "Équipes"})), sql
+    return ToolContext(user_email=user, platform=Platform(repo, teams, user, admin, {"page": "Équipes"})), sql
 
 
 REG = ToolRegistry(hakim.TOOLS)
@@ -85,7 +88,7 @@ def test_navigation_compare_and_guards():
     with pytest.raises(ToolError, match="Nom invalide"):
         run(c, "explorer_donnees", action="apercu", table="a.b.c; DROP TABLE d")
     with pytest.raises(ToolError, match="réservé à HakimAI"):
-        REG.run(REG.specs["lister_agents"], ToolContext(sql=None, workspace=None), {})
+        REG.run(REG.specs["lister_agents"], ToolContext(), {})
 
 
 def test_kill_switch_and_turn_cap(monkeypatch):

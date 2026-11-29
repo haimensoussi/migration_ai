@@ -1,5 +1,6 @@
 import pytest
 
+from backend.providers.databricks_data import DatabricksDataProvider
 from backend.tool_registry import ToolContext, ToolError, ToolRegistry
 from tools.catalog import BUILTIN_TOOLS
 
@@ -19,7 +20,7 @@ class Sql:
 def run(args, env=None, monkeypatch=None):
     reg = ToolRegistry(BUILTIN_TOOLS)
     sql = Sql()
-    return reg.run(reg.specs["list_tables"], ToolContext(sql=sql, workspace=None), args), sql
+    return reg.run(reg.specs["list_tables"], ToolContext(data=DatabricksDataProvider(sql)), args), sql
 
 
 def test_default_scope_lists_only_data_tables(monkeypatch):

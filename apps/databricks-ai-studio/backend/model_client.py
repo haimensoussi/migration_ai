@@ -6,11 +6,13 @@ from typing import Any, Callable, Iterable
 
 from databricks.sdk import WorkspaceClient
 
+from backend.providers.errors import LLMError
+
 MAX_OUTPUT_TOKENS = 8192   # jetons produits au plus par appel du modèle
 
 
-class ModelError(RuntimeError):
-    pass
+class ModelError(LLMError):
+    """Nom historique conservé ; hérite de l'erreur normalisée LLMError (toujours un RuntimeError)."""
 
 
 class ModelClient:
@@ -29,12 +31,15 @@ class ModelClient:
     # 2048 coupait les appels d'outils volumineux (export Excel rédigé, rapport) : arguments tronqués à {"titre"}.
     # Seuls les jetons réellement produits sont facturés ; la limite ne ralentit pas les réponses courtes.
     def chat(self, endpoint: str, messages: list[dict], tools: list[dict] | None = None,
-             temperature: float | None = None, max_tokens: int = MAX_OUTPUT_TOKENS) -> dict:
+             temperature: float | None = None, max_tokens: int = MAX_OUTPUT_TOKENS,
+             response_format: dict | None = None) -> dict:
         body: dict[str, Any] = {"messages": messages, "max_tokens": max_tokens}
         if tools:
             body["tools"] = tools
         if temperature is not None:
             body["temperature"] = temperature
+        if response_format:   # sortie structurée (R2) ; absent = comportement historique inchangé
+            body["response_format"] = response_format
         try:
             resp = self.w.api_client.do("POST", f"/serving-endpoints/{endpoint}/invocations", body=body)
         except Exception as e:  # noqa: BLE001
@@ -47,7 +52,7 @@ class ModelClient:
 
     def chat_stream(self, endpoint: str, messages: list[dict], tools: list[dict] | None = None,
                     temperature: float | None = None, max_tokens: int = MAX_OUTPUT_TOKENS,
-                    on_text: Callable[[str], None] | None = None) -> dict:
+                    on_text: Callable[[str], None] | None = None, response_format: dict | None = None) -> dict:
         """Même résultat que chat, mais le texte arrive au fil de l'eau (SSE) et est transmis à on_text.
 
         Si le flux ne démarre pas (HTTP en erreur, réseau), repli sur l'appel classique : la réponse reste servie.
@@ -59,6 +64,8 @@ class ModelClient:
             body["tools"] = tools
         if temperature is not None:
             body["temperature"] = temperature
+        if response_format:
+            body["response_format"] = response_format
         emitted = []
 
         def relay(delta: str):
@@ -76,7 +83,8 @@ class ModelClient:
         except Exception as e:  # noqa: BLE001
             if emitted:   # flux interrompu en cours de réponse : pas de second appel (texte déjà affiché)
                 raise ModelError(f"Flux du modèle {endpoint} interrompu : {e}") from e
-            return self.chat(endpoint, messages, tools=tools, temperature=temperature, max_tokens=max_tokens)
+            return self.chat(endpoint, messages, tools=tools, temperature=temperature, max_tokens=max_tokens,
+                             response_format=response_format)
 
 
 def assemble_stream(lines: Iterable[str], on_text: Callable[[str], None] | None = None) -> dict:

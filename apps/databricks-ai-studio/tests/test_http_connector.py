@@ -3,12 +3,18 @@ import types
 
 import pytest
 
+from backend.providers.databricks_data import DatabricksDataProvider
 from backend import tool_builder as tb
 from backend.agent_repository import AgentRepository
 from backend.config import load_settings
 from backend.tool_registry import ToolContext, ToolError, ToolPermissionError, ToolRegistry
 from tools.catalog import BUILTIN_TOOLS
-from tools.custom_tools import http_parts
+from backend.providers.databricks_catalog import http_statement
+from tools.custom_tools import http_request_spec
+
+
+def http_parts(cfg, args):     # R8 : requête neutre (Core) + instruction Databricks (couche 4)
+    return http_statement(http_request_spec(cfg, args))
 
 EXISTING = {t.tool_id: t for t in BUILTIN_TOOLS}
 
@@ -74,16 +80,16 @@ def test_config_safety_rules():
     assert "GET n'a pas de corps" in errs(method="GET")
     assert "non déclarés : inconnu" in errs(path="/x/{{inconnu}}/{{flux}}")
     assert "JSON invalide" in errs(body="{pas du json")
-    assert "introuvable" in " ".join(tb.check(draft(), EXISTING, "u", Sql(missing_conn=True)).errors)
+    assert "introuvable" in " ".join(tb.check(draft(), EXISTING, "u", DatabricksDataProvider(Sql(missing_conn=True))).errors)
 
 
 def test_http_errors_are_technical_errors_and_response_truncated():
     s = tb.build_spec(draft(method="GET", body=None, path="/items/{{flux}}",
                             parameters=[{"name": "flux", "type": "string", "description": "f"}]), "u")
-    ctx = ToolContext(sql=Sql(code=403, text="Forbidden"), workspace=None)
+    ctx = ToolContext(data=DatabricksDataProvider(Sql(code=403, text="Forbidden")))
     with pytest.raises(ToolError, match="HTTP 403"):
         ToolRegistry([s]).run(s, ctx, {"flux": "x"})
-    big = ToolRegistry([s]).run(s, ToolContext(sql=Sql(text="x" * 9000), workspace=None), {"flux": "x"})
+    big = ToolRegistry([s]).run(s, ToolContext(data=DatabricksDataProvider(Sql(text="x" * 9000))), {"flux": "x"})
     assert big["statut_http"] == 200 and big["tronque"] and len(big["reponse"]) == 4000
     s.config["headers"] = {"Cookie": "a"}                       # configuration altérée
     with pytest.raises(ToolPermissionError):
@@ -105,9 +111,14 @@ class RepoSql:
     def execute(self, statement, params=None):
         self.writes.append(statement)
 
+    def upsert(self, table, rows, keys):          # R6 : upsert_tool via le contrat DataProvider
+        assert keys == ["tool_id"] and len(rows) == 1 and rows[0]["updated_at"].tzinfo is not None
+        self.writes.append(f"UPSERT {table}")
+        return 1
+
 
 def repo(sql, admins=()):
-    s = types.SimpleNamespace(tool_admins=admins, table=lambda n: f"c.s.{n}")
+    s = types.SimpleNamespace(tool_admins=admins, table=lambda n: f"c.s.{n}", full_name=lambda n: f"c.s.{n}")
     return AgentRepository(sql, s)
 
 

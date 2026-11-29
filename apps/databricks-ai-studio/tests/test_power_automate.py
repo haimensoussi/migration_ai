@@ -39,7 +39,7 @@ def sent(monkeypatch):
 
 
 def ctx():
-    return ToolContext(sql=None, workspace=None, conversation_id="conv-1", user_email="a@sncf.fr")
+    return ToolContext(conversation_id="conv-1", user_email="a@sncf.fr")
 
 
 def test_read_payload_matches_contract(sent):

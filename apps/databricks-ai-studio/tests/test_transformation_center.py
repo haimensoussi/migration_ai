@@ -83,10 +83,18 @@ def test_tags_failure_is_not_blocking():
     assert "PERMISSION_DENIED" in d["avertissement_etiquettes"] and len(d["tables"]) == 2
 
 
-def test_tags_query_is_metadata_only():
-    q = T.column_tags_query("maintenance_prd")
-    assert q.startswith("SELECT table_name, column_name, tag_name, tag_value FROM `maintenance_prd`.information_schema")
-    assert ":schema" in q
+def test_tags_come_from_provider_contract_per_selected_table():
+    # R6 : plus de requête information_schema dans le Core ; DataProvider.column_tags par table sélectionnée
+    seen = []
+
+    class Dp:
+        def column_tags(self, full_name):
+            seen.append(full_name)
+            return {"email": {"class": "pii"}} if full_name.endswith("data_gares") else {}
+    assert not hasattr(T, "column_tags_query")
+    rows = T.provider_tags(Dp())("c", "s", ["data_gares", "data_x"])
+    assert seen == ["c.s.data_gares", "c.s.data_x"]
+    assert rows == [{"table_name": "data_gares", "column_name": "email", "tag_name": "class", "tag_value": "pii"}]
 
 
 # --- Synthèse et cartographie ---------------------------------------------------------------------------

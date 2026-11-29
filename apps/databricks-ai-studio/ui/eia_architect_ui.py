@@ -24,8 +24,9 @@ STATUS = {"brouillon": "Découpage en cours", "mesh_valide": "Data Mesh validé"
 ERRORS = (ma.MeshError, od.OrgError, ContractError)
 
 
-def repo(sql) -> es.EiaRepository:
-    return es.EiaRepository(es.SqlEiaStore(sql, state.settings().table))
+def repo(sql=None) -> es.EiaRepository:
+    """Mémoire EIA sous l'identité de l'utilisateur (R5 : DataProvider de user_providers, même jeton que sql)."""
+    return es.EiaRepository(es.SqlEiaStore(state.user_providers().data, state.settings().table))
 
 
 def current(sql, plan_id: str) -> dict | None:

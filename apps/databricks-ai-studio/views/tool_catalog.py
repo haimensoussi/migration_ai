@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from backend import tool_builder as tb
-from backend.tool_registry import ToolContext, ToolError, ToolRegistry
+from backend.tool_registry import ToolError, ToolRegistry
 from ui import state
 from ui.catalog_cards import CARD_CSS, card_html, tool_footer
 from ui.components import badge
@@ -72,9 +72,7 @@ with tab_cat:
                 raw = st.text_area("Arguments JSON", json.dumps(example, ensure_ascii=False), key=f"args_{t.tool_id}")
                 if st.button("Exécuter", key=f"run_{t.tool_id}", type="primary"):
                     try:
-                        w_, sql_, _ = state.user_session()
-                        out = ToolRegistry([t]).run(t, ToolContext(sql_, w_, max_rows=state.settings().max_rows),
-                                                    json.loads(raw or "{}"))
+                        out = ToolRegistry([t]).run(t, state.tool_context(user_email=""), json.loads(raw or "{}"))
                         st.json(out)
                     except (ToolError, json.JSONDecodeError) as e:
                         st.error(str(e))
@@ -226,7 +224,7 @@ with tab_new:
                 result = None
                 if chk.ok:
                     spec = tb.build_spec(current, me)
-                    result = tb.run_test(spec, test_args, ToolContext(sql_, w_, max_rows=state.settings().max_rows))
+                    result = tb.run_test(spec, test_args, state.tool_context(user_email=""))
             S["td_test"] = {"fp": fp, "errors": chk.errors, "warnings": chk.warnings, "result": result}
         with b2.popover("Améliorer avec l'IA"):
             imp = st.text_input("Que faut-il changer ?", key=f"td_imp_{rev}",

@@ -79,7 +79,7 @@ class StreamModel:
 
 
 def test_runtime_streams_every_model_call():
-    rt = AgentRuntime(StreamModel(), ToolRegistry(BUILTIN_TOOLS), ToolContext(sql=None, workspace=None))
+    rt = AgentRuntime(StreamModel(), ToolRegistry(BUILTIN_TOOLS), ToolContext())
     seen = []
     rt.on_text = seen.append
     cfg = AgentConfig(agent_id="a", version=1, name="A", model_endpoint="m", instructions="",
@@ -96,7 +96,7 @@ def test_runtime_without_on_text_keeps_block_call():
 
         def chat_stream(self, *a, **k):
             raise AssertionError("pas de flux sans on_text")
-    rt = AgentRuntime(Block(), ToolRegistry(BUILTIN_TOOLS), ToolContext(sql=None, workspace=None))
+    rt = AgentRuntime(Block(), ToolRegistry(BUILTIN_TOOLS), ToolContext())
     cfg = AgentConfig(agent_id="a", version=1, name="A", model_endpoint="m", instructions="", tool_ids=[],
                       knowledge_tables=[])
     assert rt.run(cfg, [{"role": "user", "content": "x"}]).final_text == "ok"

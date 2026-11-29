@@ -28,7 +28,7 @@ ROWS = [{"Nom_Gare": "Abancourt", "Segment(s) DRG": "C", "latitude": 49.6852237,
 
 
 def ctx(sql, tables=(T,)):
-    return ToolContext(sql=sql, workspace=None, allowed_tables=list(tables), max_rows=200)
+    return ToolContext(data=sql, allowed_tables=list(tables), max_rows=200)
 
 
 def test_points_summary_and_invalid_rows():

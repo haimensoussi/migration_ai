@@ -53,7 +53,7 @@ def test_execute_sql_allowlist():
         def query(self, statement, params=None, row_limit=None):
             return {"columns": ["v"], "rows": [{"v": "1"}], "truncated": False}
 
-    ctx = ToolContext(sql=FakeSql(), workspace=None, allowed_tables=["a.b.c"], max_rows=10)
+    ctx = ToolContext(data=FakeSql(), allowed_tables=["a.b.c"], max_rows=10)
     assert execute_sql(ctx, "SELECT * FROM a.b.c", 50)["limite"] == 10
     with pytest.raises(ToolError):
         execute_sql(ctx, "SELECT * FROM x.y.z")

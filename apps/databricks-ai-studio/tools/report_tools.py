@@ -13,6 +13,7 @@ import datetime as dt
 from backend.tool_registry import ToolContext, ToolError
 from tools.chart_tools import CHART_KINDS, _clean, _num, build_chart, summary
 from tools.hakim_report_tools import build_report
+from tools.common import reader
 from tools.sql_tools import checked_statement
 
 MAX_KPIS = 12
@@ -76,7 +77,7 @@ def render_kpi(ctx: ToolContext, query: str, valeur: str, titre: str = "", libel
         raise ToolError(f"Format inconnu : {format}. Formats possibles : {', '.join(FORMATS)}.")
     if sens not in SENS:
         raise ToolError(f"Sens inconnu : {sens}. Valeurs possibles : {', '.join(SENS)}.")
-    r = ctx.sql.query(checked_statement(ctx, query), row_limit=MAX_KPIS + 1)
+    r = reader(ctx).query(checked_statement(ctx, query), row_limit=MAX_KPIS + 1)
     rows = r.get("rows") or []
     if not rows:
         raise ToolError("La requête ne renvoie aucune ligne : aucun indicateur à afficher.")

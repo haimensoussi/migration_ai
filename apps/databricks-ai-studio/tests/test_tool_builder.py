@@ -1,5 +1,6 @@
 import json
 
+from backend.providers.databricks_data import DatabricksDataProvider
 from backend import tool_builder as tb
 from backend.tool_registry import ToolContext, ToolSpec
 from tools.catalog import BUILTIN_TOOLS
@@ -61,10 +62,10 @@ def test_check_errors():
 
 
 def test_check_with_sql_access_and_compilation():
-    assert tb.check(draft(), EXISTING, "u", Sql()).ok
-    assert "inaccessible" in tb.check(draft(), EXISTING, "u", Sql(fail_on="DESCRIBE")).errors[0]
+    assert tb.check(draft(), EXISTING, "u", DatabricksDataProvider(Sql())).ok
+    assert "inaccessible" in tb.check(draft(), EXISTING, "u", DatabricksDataProvider(Sql(fail_on="DESCRIBE"))).errors[0]
     bad = Sql(plan="Error occurred during query planning: [UNRESOLVED_COLUMN] ...")
-    assert "ne compile pas" in tb.check(draft(), EXISTING, "u", bad).errors[0]
+    assert "ne compile pas" in tb.check(draft(), EXISTING, "u", DatabricksDataProvider(bad)).errors[0]
 
 
 def test_owner_protection():
@@ -76,8 +77,8 @@ def test_owner_protection():
 
 def test_run_test_reports_success_and_failure():
     s = tb.build_spec(draft(), "u")
-    ok = tb.run_test(s, {"departement": "35"}, ToolContext(sql=Sql(), workspace=None))
+    ok = tb.run_test(s, {"departement": "35"}, ToolContext(data=DatabricksDataProvider(Sql())))
     assert ok["ok"] and ok["nombre_lignes"] == 1 and ok["apercu"] == [{"Nom_Gare": "Rennes"}]
-    ko = tb.run_test(s, {}, ToolContext(sql=Sql(), workspace=None))
+    ko = tb.run_test(s, {}, ToolContext(data=DatabricksDataProvider(Sql())))
     assert not ko["ok"] and "departement" in ko["erreur"]
     json.dumps(ok)

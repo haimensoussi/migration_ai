@@ -70,7 +70,7 @@ def ctx(user=ME, admin=False):
     repo = Repo()
     teams = types.SimpleNamespace(list_teams=lambda: [], is_admin=lambda u: admin)
     plat = Platform(repo, teams, user, admin, {}, conv="conv1", designer=Designer)
-    return ToolContext(sql=None, workspace=None, user_email=user, platform=plat), repo
+    return ToolContext(user_email=user, platform=plat), repo
 
 
 def run(c, tid, **a):

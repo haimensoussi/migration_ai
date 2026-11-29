@@ -146,7 +146,7 @@ def test_hakim_staff_tools_simulate_without_writing(monkeypatch):
     specs = {t.tool_id: t for t in hakim.TOOLS}
     assert {"eia_kpi", "eia_forecast", "eia_personnel", "eia_affectation"} <= set(hakim.config("m").tool_ids)
     assert all(specs[t].read_only for t in ("eia_personnel", "eia_affectation"))
-    ctx = ToolContext(sql=None, workspace=None)
+    ctx = ToolContext()
     out = reg.run(specs["eia_affectation"], ctx, {"team_id": "sales", "charge_heures": 8, "echeance": "2026-12-07",
                                                   "competences": TASK["required_skills"]})
     assert [x["person_id"] for x in out["candidats"]] == ["A", "D", "B"] and out["ecartes"] == 1

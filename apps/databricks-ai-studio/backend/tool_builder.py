@@ -12,9 +12,10 @@ import time
 import unicodedata
 from dataclasses import dataclass, field
 
+from backend.providers.catalog import catalog_ops
 from backend.sql_guard import SqlGuardError, check_read_only, extract_table_refs
 from backend.tool_registry import ToolContext, ToolError, ToolRegistry, ToolSpec
-from tools.custom_tools import (METHODS, PARAM_NAME, UC_NAME, check_http_config, http_parts, http_placeholders,
+from tools.custom_tools import (PARAM_NAME, UC_NAME, check_http_config, http_request_spec, http_placeholders,
                                 placeholders)
 
 EXECUTORS = {"sql_template": "tools.custom_tools:sql_template", "uc_function": "tools.custom_tools:uc_function",
@@ -51,6 +52,19 @@ def slug(text: str) -> str:
 
 def quote(name: str) -> str:
     return ".".join("`" + p.replace("`", "``") + "`" for p in name.split("."))
+
+
+NO_CATALOG = "Vérifications d'accès et de compilation indisponibles chez ce fournisseur : outil non vérifié."
+
+
+def _ops(sql, c, warn: bool = True):
+    """R8 : capacités de catalogue du fournisseur (DESCRIBE / EXPLAIN dans la couche 4) ; absence signalée."""
+    if sql is None:
+        return None
+    ops = catalog_ops(sql)
+    if ops is None and warn and NO_CATALOG not in c.warnings:
+        c.warnings.append(NO_CATALOG)
+    return ops
 
 
 def _clamp_rows(v) -> int:
@@ -206,17 +220,17 @@ def check(draft: dict, existing: dict[str, ToolSpec], owner: str, sql=None) -> C
         if sorted(set(names) - set(used)):
             c.errors.append("Paramètres déclarés mais absents de la requête : "
                             + ", ".join(sorted(set(names) - set(used))))
-        if sql is not None and c.ok:
+        ops = _ops(sql, c)
+        if ops is not None and c.ok:
             for t in sorted(refs):
                 try:
-                    sql.query(f"DESCRIBE TABLE {quote(t)}", row_limit=1)
+                    ops.check_table(t)
                 except Exception as e:  # noqa: BLE001
                     c.errors.append(f"Table inaccessible : {t} ({str(e)[:200]})")
             if c.ok:
                 params = {p["name"]: coerce(p.get("example"), p["type"]) for p in draft["parameters"]}
                 try:
-                    plan = sql.query("EXPLAIN " + stmt, params=params, row_limit=5)
-                    text = " ".join(str(v) for r in plan.get("rows") or [] for v in r.values())
+                    text = ops.explain(stmt, params)
                     if _PLAN_ERROR.search(text):
                         c.errors.append("La requête ne compile pas : " + text[:400])
                 except Exception as e:  # noqa: BLE001
@@ -245,16 +259,15 @@ def check(draft: dict, existing: dict[str, ToolSpec], owner: str, sql=None) -> C
         if draft["method"] != "GET":
             c.warnings.append(f"Appel {draft['method']} : l'outil enverra ou modifiera des données. Il demandera une "
                               "validation humaine à chaque appel et seul un administrateur des outils peut le publier.")
-        if sql is not None and c.ok:
+        ops = _ops(sql, c)
+        if ops is not None and c.ok:
             try:
-                sql.query(f"DESCRIBE CONNECTION {quote(draft['connection'])}", row_limit=20)
+                ops.check_connection(draft["connection"])
             except Exception as e:  # noqa: BLE001
                 c.errors.append(f"Connexion introuvable ou inaccessible : {draft['connection']} ({str(e)[:200]})")
             if c.ok:
-                stmt, params = http_parts(cfg, example_args(draft))
                 try:
-                    plan = sql.query("EXPLAIN " + stmt, params=params, row_limit=5)
-                    text = " ".join(str(v) for r in plan.get("rows") or [] for v in r.values())
+                    text = ops.explain_http(http_request_spec(cfg, example_args(draft)))
                     if _PLAN_ERROR.search(text):
                         c.errors.append("L'appel ne compile pas : " + text[:400])
                 except Exception as e:  # noqa: BLE001
@@ -262,9 +275,9 @@ def check(draft: dict, existing: dict[str, ToolSpec], owner: str, sql=None) -> C
     elif draft["type"] == "uc_function":
         if not UC_NAME.match(draft["function"]):
             c.errors.append("Fonction : nom complet catalog.schema.fonction attendu.")
-        elif sql is not None:
+        elif _ops(sql, c) is not None:
             try:
-                sql.query(f"DESCRIBE FUNCTION {quote(draft['function'])}", row_limit=50)
+                _ops(sql, c, warn=False).check_function(draft["function"])
             except Exception as e:  # noqa: BLE001
                 c.errors.append(f"Fonction inaccessible : {draft['function']} ({str(e)[:200]})")
     return c

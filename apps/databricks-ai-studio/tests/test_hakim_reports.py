@@ -3,6 +3,7 @@ import types
 
 import pytest
 
+from backend.providers.databricks_data import DatabricksDataProvider
 from backend import hakim
 from backend.tool_registry import ToolContext, ToolError, ToolRegistry
 from tools.hakim_report_tools import build_report, vega_spec
@@ -24,7 +25,7 @@ class Sql:
 
 def ctx(rows=ROWS):
     plat = Platform(types.SimpleNamespace(), types.SimpleNamespace(), "a@sncf.fr", False, {})
-    return ToolContext(sql=Sql(rows), workspace=None, user_email="a@sncf.fr", max_rows=200, platform=plat)
+    return ToolContext(data=DatabricksDataProvider(Sql(rows)), user_email="a@sncf.fr", max_rows=200, platform=plat)
 
 
 def run(c, tid, **a):
@@ -77,7 +78,7 @@ def test_json_in_script_cannot_close_tag():
 def test_text_values_from_sql_api_become_numbers_but_codes_stay_text():
     rows = [{"cp": "01000", "total": "112037.0"}, {"cp": "93290", "total": "20"}]
     c = ctx(rows)
-    c.sql.query = lambda s, params=None, row_limit=None: {"rows": [dict(r) for r in rows], "columns": ["cp", "total"],
+    c.data._sql.query = lambda s, params=None, row_limit=None: {"rows": [dict(r) for r in rows], "columns": ["cp", "total"],
                                                           "truncated": False, "types": {"cp": "STRING", "total": "DOUBLE"}}
     run(c, "creer_visuel", titre="T", requete="SELECT cp, total FROM t", type="barres", x="cp", y="total")
     v = c.platform.visuals["V1"]["lignes"]

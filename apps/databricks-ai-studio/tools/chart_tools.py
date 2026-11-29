@@ -11,6 +11,7 @@ import decimal
 import math
 
 from backend.tool_registry import ToolContext, ToolError
+from tools.common import reader
 from tools.sql_tools import checked_statement
 
 MAX_ROWS = 1000
@@ -55,7 +56,7 @@ def build_chart(ctx: ToolContext, title: str, query: str, kind: str, x: str = ""
         raise ToolError(f"Type inconnu : {kind}. Types possibles : {', '.join(CHART_KINDS)} (carte : render_map).")
     stmt = checked_statement(ctx, query)
     n = max(1, min(int(limit or 200), MAX_ROWS))
-    r = ctx.sql.query(stmt, row_limit=n)
+    r = reader(ctx).query(stmt, row_limit=n)
     raw = r.get("rows") or []
     types = r.get("types") or {}
     temporal = bool(raw and x and (isinstance(raw[0].get(x), (dt.date, dt.datetime))

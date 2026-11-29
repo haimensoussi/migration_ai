@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from ui import dashboard_data, state
-from ui.components import STATUS_LABELS, badge, esc, hero
+from ui.components import badge, esc, hero
 from ui.theme import ACCENT, PRIMARY, SIGNATURE_NAME, SIGNATURE_ROLE
 
 ICON_BY_NAME = {"verified": "verified", "terminal": "terminal", "support_agent": "support_agent",

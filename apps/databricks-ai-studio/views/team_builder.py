@@ -25,7 +25,7 @@ st.caption("La méta-équipe EIA Factory (AG01 découverte, AG10 architecture, A
 try:
     w, sql, ident = state.user_session()
     me = ident.email
-    repo = es.EiaRepository(es.SqlEiaStore(sql, state.settings().table))
+    repo = es.EiaRepository(es.SqlEiaStore(state.user_providers().data, state.settings().table))   # R5 : utilisateur
 except Exception as e:  # noqa: BLE001
     st.error(f"Identité utilisateur indisponible : {e}")
     st.stop()
@@ -82,7 +82,7 @@ with t1:
         cat = st.text_input("Catalogue", scope[0])
         sch = st.text_input("Schéma", scope[1])
         try:
-            names_t = sorted(t.name for t in w.tables.list(catalog_name=cat, schema_name=sch))
+            names_t = sorted(t["name"] for t in state.user_providers().data.list_tables(cat, sch))   # R8 (N3)
         except Exception as e:  # noqa: BLE001
             st.error(f"Liste des tables impossible : {e}")
             names_t = []
@@ -91,9 +91,8 @@ with t1:
         if st.button("Lancer la découverte", type="primary", disabled=not sel or len(sel) > T.MAX_TABLES):
             with st.spinner("Profil des tables…"):
                 try:
-                    st.session_state[K_DISC] = T.discover(
-                        lambda c, s: list(w.tables.list(catalog_name=c, schema_name=s)), sql, cat, sch, prefix=None,
-                        tables=sel)
+                    dp = state.user_providers().data   # R6 : contrat DataProvider, identité utilisateur
+                    st.session_state[K_DISC] = T.discover(T.provider_lister(dp), dp, cat, sch, prefix=None, tables=sel)
                     _run("decouverte")
                 except T.TransformationError as e:
                     st.error(str(e))

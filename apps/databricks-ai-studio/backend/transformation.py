@@ -23,6 +23,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Callable
 
+from backend.providers.dialect import DATABRICKS, SqlDialect, dialect_of
+
 STEPS = [(1, "cadrage", "Cadrage"), (2, "decouverte", "Découverte des données"), (3, "cartographie", "Existant (AS-IS)"),
          (4, "diagnostic", "Diagnostic et opportunités"), (5, "cible", "Cible (TO-BE)"),
          (6, "feuille_de_route", "Feuille de route"), (7, "generation", "Génération et suivi")]
@@ -127,23 +129,24 @@ def _norm(name: str) -> str:
 
 
 # --- Découverte -----------------------------------------------------------------------------------------
-def _quote(name: str) -> str:
-    return "`" + name.replace("`", "``") + "`"
+def _quote(name: str, d: SqlDialect = DATABRICKS) -> str:
+    return d.quote(name)
 
 
 def _ordered(type_text: str) -> bool:
     return (type_text or "").lower().split("(")[0] in _ORDERED
 
 
-def profile_query(full_name: str, columns: list[dict]) -> str:
-    """Une seule requête d'agrégats par table : jamais de colonne brute dans le SELECT."""
-    parts = ["count(*) AS `n__`"]
+def profile_query(full_name: str, columns: list[dict], d: SqlDialect = DATABRICKS) -> str:
+    """Une seule requête d'agrégats par table : jamais de colonne brute dans le SELECT (fragments du dialecte, R6)."""
+    a = d.quote
+    parts = [f"count(*) AS {a('n__')}"]
     for i, c in enumerate(columns[:MAX_COLUMNS]):
-        q = _quote(c["name"])
-        parts += [f"count({q}) AS `nn_{i}`", f"approx_count_distinct({q}) AS `d_{i}`"]
+        q = _quote(c["name"], d)
+        parts += [f"count({q}) AS {a(f'nn_{i}')}", f"{d.approx_distinct(q)} AS {a(f'd_{i}')}"]
         if _ordered(c.get("type", "")):
-            parts += [f"CAST(min({q}) AS STRING) AS `mn_{i}`", f"CAST(max({q}) AS STRING) AS `mx_{i}`"]
-    return f"SELECT {', '.join(parts)} FROM {_fq(full_name)}"
+            parts += [f"{d.as_text(f'min({q})')} AS {a(f'mn_{i}')}", f"{d.as_text(f'max({q})')} AS {a(f'mx_{i}')}"]
+    return f"SELECT {', '.join(parts)} FROM {_fq(full_name, d)}"
 
 
 def table_profile(info: dict, row: dict) -> dict:
@@ -155,7 +158,7 @@ def table_profile(info: dict, row: dict) -> dict:
         base = (c.get("type") or "").lower().split("(")[0]
         col = {"nom": c["name"], "type": c.get("type", ""), "commentaire": c.get("comment") or "",
                "remplissage_pct": round(100.0 * nn / n, 1) if n else None, "valeurs_distinctes": d,
-               "distinct_exact": False,   # approx_count_distinct ; exact pour les clés vérifiées
+               "distinct_exact": False,   # comptage approché (dialecte) ; exact pour les clés vérifiées
                "cle_candidate": bool(n and nn == n and base not in _NOT_KEY and d >= KEY_PRECHECK * nn)}
         if _ordered(c.get("type", "")):
             col.update(min=row.get(f"mn_{i}"), max=row.get(f"mx_{i}"))
@@ -189,20 +192,21 @@ def infer_links(tables: list[dict]) -> list[dict]:
     return links
 
 
-def exact_distinct_query(full_name: str, names: list[str]) -> str:
-    parts = [f"count(DISTINCT {_quote(c)}) AS `x_{i}`" for i, c in enumerate(names)]
-    return f"SELECT {', '.join(parts)} FROM {_fq(full_name)}"
+def exact_distinct_query(full_name: str, names: list[str], d: SqlDialect = DATABRICKS) -> str:
+    parts = [f"count(DISTINCT {_quote(c, d)}) AS {d.quote(f'x_{i}')}" for i, c in enumerate(names)]
+    return f"SELECT {', '.join(parts)} FROM {_fq(full_name, d)}"
 
 
-def coverage_query(src: tuple, dst: tuple) -> str:
+def coverage_query(src: tuple, dst: tuple, d: SqlDialect = DATABRICKS) -> str:
     """Part des valeurs source retrouvées dans la cible : deux agrégats, aucune valeur renvoyée."""
-    s, d = _quote(src[1]), _quote(dst[1])
-    return (f"SELECT count(*) AS `n`, count(b.k) AS `found` FROM (SELECT {s} AS k FROM {_fq(src[0])} WHERE {s} IS NOT "
-            f"NULL) a LEFT JOIN (SELECT DISTINCT {d} AS k FROM {_fq(dst[0])}) b ON a.k = b.k")
+    s, t = _quote(src[1], d), _quote(dst[1], d)
+    return (f"SELECT count(*) AS {d.quote('n')}, count(b.k) AS {d.quote('found')} FROM (SELECT {s} AS k FROM "
+            f"{_fq(src[0], d)} WHERE {s} IS NOT NULL) a LEFT JOIN (SELECT DISTINCT {t} AS k FROM {_fq(dst[0], d)}) b "
+            "ON a.k = b.k")
 
 
-def _fq(full_name: str) -> str:
-    return ".".join(_quote(p) for p in full_name.split("."))
+def _fq(full_name: str, d: SqlDialect = DATABRICKS) -> str:
+    return d.quote(*full_name.split("."))
 
 
 def findings(tables: list[dict]) -> list[str]:
@@ -250,10 +254,21 @@ def _tokens(name: str) -> list[str]:
     return [x for x in re.split(r"[^a-z0-9]+", t) if x]
 
 
-def column_tags_query(catalog: str) -> str:
-    """Étiquettes Unity Catalog des colonnes d'un schéma (paramètre :schema) : métadonnées, aucune valeur."""
-    return (f"SELECT table_name, column_name, tag_name, tag_value FROM {_quote(catalog)}.information_schema.column_tags "
-            "WHERE schema_name = :schema")
+def provider_tags(dp: Any) -> Callable:
+    """R6 : étiquettes de colonnes via le contrat DataProvider.column_tags, table par table (sélection découverte).
+
+    Remplace la requête du schéma d'information Unity Catalog : métadonnées seules, identité de dp."""
+    def tags(catalog: str, schema: str, names: list[str]) -> list[dict]:
+        return [{"table_name": t, "column_name": col, "tag_name": k, "tag_value": v}
+                for t in names for col, kv in (dp.column_tags(f"{catalog}.{schema}.{t}") or {}).items()
+                for k, v in kv.items()]
+    tags.per_table = True
+    return tags
+
+
+def provider_lister(dp: Any) -> Callable:
+    """R6 : liste détaillée des tables via DataProvider.list_tables(details=True)."""
+    return lambda c, s: dp.list_tables(c, s, details=True)
 
 
 def sensitive_columns(tables: list[dict], tag_rows: list[dict] | None = None) -> list[dict]:
@@ -299,6 +314,7 @@ def discover(list_tables: Callable[[str, str], list], sql: Any, catalog: str, sc
 
     tables : sélection explicite (prioritaire) ; sinon préfixe (None = toutes les tables du schéma).
     """
+    d = dialect_of(sql)
     infos = sorted((_table_info(t) for t in list_tables(catalog, schema)), key=lambda i: i["name"])
     if tables:
         wanted = set(tables)
@@ -314,7 +330,7 @@ def discover(list_tables: Callable[[str, str], list], sql: Any, catalog: str, sc
     tables = []
     for info in infos:
         try:
-            res = sql.query(profile_query(info["full_name"], info["columns"]))
+            res = sql.query(profile_query(info["full_name"], info["columns"], d))
             row = res["rows"][0] if res.get("rows") else {}   # SqlClient : lignes en dictionnaires
             tables.append(table_profile(info, row))
         except Exception as e:  # noqa: BLE001  erreur technique, distincte d'un constat métier
@@ -324,7 +340,7 @@ def discover(list_tables: Callable[[str, str], list], sql: Any, catalog: str, sc
         if not cand:
             continue
         try:
-            row = sql.query(exact_distinct_query(t["table"], [c["nom"] for c in cand]))["rows"][0]
+            row = sql.query(exact_distinct_query(t["table"], [c["nom"] for c in cand], d))["rows"][0]
             for i, c in enumerate(cand):
                 c["valeurs_distinctes"], c["distinct_exact"] = int(row[f"x_{i}"]), True
                 c["cle_candidate"] = c["valeurs_distinctes"] == t["lignes"]
@@ -335,7 +351,7 @@ def discover(list_tables: Callable[[str, str], list], sql: Any, catalog: str, sc
     links = infer_links(tables)
     for link in links:
         try:
-            row = sql.query(coverage_query(link["_src"], link["_dst"]))["rows"][0]
+            row = sql.query(coverage_query(link["_src"], link["_dst"], d))["rows"][0]
             n, found = int(row["n"] or 0), int(row["found"] or 0)
             link["couverture_pct"] = round(100.0 * found / n, 1) if n else None
             link["valeurs_sans_correspondance"] = n - found
@@ -348,8 +364,9 @@ def discover(list_tables: Callable[[str, str], list], sql: Any, catalog: str, sc
     tag_rows, tag_warning = [], None
     if tags is not None:
         try:
-            tag_rows = list(tags(catalog, schema) or [])
-        except Exception as e:  # noqa: BLE001  droits ou catalogue sans information_schema : non bloquant
+            tag_rows = list((tags(catalog, schema, [i["name"] for i in infos]) if getattr(tags, "per_table", False)
+                             else tags(catalog, schema)) or [])
+        except Exception as e:  # noqa: BLE001  droits ou étiquettes indisponibles : non bloquant
             tag_warning = f"Étiquettes Unity Catalog illisibles : {_text(e, 200)}"
     if explicit:
         scope = f"{len(selection['tables'])} table(s) sélectionnée(s)"

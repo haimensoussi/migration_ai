@@ -9,11 +9,9 @@ from __future__ import annotations
 import datetime as dt
 import html
 import json
-import math
-
 from backend.tool_registry import ToolContext, ToolError
 from tools.hakim_tools import _p
-from tools.chart_tools import _clean, _num, _stats, build_chart, summary, vega_spec  # noqa: F401  (moteur partagé)
+from tools.chart_tools import build_chart, summary, vega_spec  # noqa: F401  (moteur partagé ; vega_spec réexporté)
 
 KINDS = ("barres", "barres_horizontales", "courbe", "aire", "camembert", "nuage", "tableau", "carte")
 

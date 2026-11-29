@@ -15,9 +15,7 @@ def _display_name() -> str:
         return cached
     name = ""
     try:
-        w, _, ident = state.user_session()
-        me = w.current_user.me()
-        name = (me.display_name or "").strip() or ident.email
+        name = state.display_name()        # R8 (N3) : lecture dans la couche d'hébergement
     except Exception:  # noqa: BLE001 - affichage uniquement
         name = state.current_user().email
     st.session_state["_display_name"] = name

@@ -4,14 +4,18 @@
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import uuid
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from backend.agent_runtime import AgentConfig, ToolEvent
 from backend.config import Settings
-from backend.sql_client import SqlClient
+from backend.providers.dialect import dialect_of
 from backend.tool_registry import ToolSpec
+
+if TYPE_CHECKING:   # R4 : annotation seule, aucun import du SDK à l'exécution (persistance migrée en R5)
+    from backend.sql_client import SqlClient
 
 
 # Outils de restitution ajoutés à tout nouvel agent (Agent Builder, concepteur IA, HakimAI, équipes) :
@@ -205,16 +209,9 @@ class AgentRepository:
         return [ToolSpec.from_row(x) for x in r["rows"]]
 
     def upsert_tool(self, spec: ToolSpec) -> None:
-        row = spec.to_row()
-        cols = list(row.keys())
-        src = ", ".join(f":{c} AS {c}" for c in cols)
-        sets = ", ".join(f"t.{c} = s.{c}" for c in cols if c != "tool_id")
-        self.sql.execute(f"""
-            MERGE INTO {self.s.table('tools')} t
-            USING (SELECT {src}, current_timestamp() AS updated_at) s ON t.tool_id = s.tool_id
-            WHEN MATCHED THEN UPDATE SET {sets}, t.updated_at = s.updated_at
-            WHEN NOT MATCHED THEN INSERT ({', '.join(cols)}, updated_at)
-              VALUES ({', '.join('s.' + c for c in cols)}, s.updated_at)""", row)
+        # R6 : DataProvider.upsert (une instruction, clé tool_id) au lieu d'un MERGE écrit en SQL Databricks
+        row = {**spec.to_row(), "updated_at": dt.datetime.now(dt.timezone.utc)}
+        self.sql.upsert(self.s.full_name("tools"), [row], keys=["tool_id"])
 
     # -- Outils créés -----------------------------------------------------------
     def tool_owner(self, tool_id: str) -> tuple[bool, str]:
@@ -395,10 +392,11 @@ class AgentRepository:
         return r["rows"]
 
     def turn_latency_stats(self) -> list[dict]:
+        day = dialect_of(self.sql).date_of("c.created_at")
         r = self.sql.query(f"""
-            SELECT to_date(c.created_at) AS jour, coalesce(a.name, c.agent_id) AS agent, count(*) AS reponses,
+            SELECT {day} AS jour, coalesce(a.name, c.agent_id) AS agent, count(*) AS reponses,
                    round(avg(c.latency_ms)) AS latence_moy_ms, max(c.latency_ms) AS latence_max_ms
             FROM {self.s.table('conversations')} c LEFT JOIN {self.s.table('agents')} a ON a.agent_id = c.agent_id
             WHERE c.role = 'assistant' AND c.latency_ms IS NOT NULL
-            GROUP BY ALL ORDER BY jour DESC, reponses DESC LIMIT 100""")
+            GROUP BY {day}, coalesce(a.name, c.agent_id) ORDER BY jour DESC, reponses DESC LIMIT 100""")
         return r["rows"]

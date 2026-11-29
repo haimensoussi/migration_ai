@@ -13,10 +13,11 @@ def _run_summary(r: dict) -> dict:
 
 
 def get_job_status(ctx: ToolContext, run_id: int | None = None, job_id: int | None = None) -> dict:
-    api = ctx.workspace.api_client
+    if not run_id and not job_id:
+        raise ToolError("Indiquez run_id ou job_id.")
+    jobs = ctx.jobs          # R8 : JobsProvider (capacité optionnelle, identité de l'utilisateur)
+    if jobs is None:
+        raise ToolError("Lecture des exécutions indisponible chez ce fournisseur (capacité Jobs absente).")
     if run_id:
-        return {"execution": _run_summary(api.do("GET", "/api/2.1/jobs/runs/get", query={"run_id": int(run_id)}))}
-    if job_id:
-        resp = api.do("GET", "/api/2.1/jobs/runs/list", query={"job_id": int(job_id), "limit": 5})
-        return {"job_id": int(job_id), "dernieres_executions": [_run_summary(r) for r in resp.get("runs", [])]}
-    raise ToolError("Indiquez run_id ou job_id.")
+        return {"execution": _run_summary(jobs.get_run(int(run_id)))}
+    return {"job_id": int(job_id), "dernieres_executions": [_run_summary(r) for r in jobs.list_runs(int(job_id), 5)]}

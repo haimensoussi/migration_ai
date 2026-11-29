@@ -32,7 +32,7 @@ def cfg(**kw):
 
 
 def make(replies, events=None):
-    rt = AgentRuntime(ScriptedModel(replies), ToolRegistry([ECHO, DANGER]), ToolContext(None, None),
+    rt = AgentRuntime(ScriptedModel(replies), ToolRegistry([ECHO, DANGER]), ToolContext(),
                       on_tool_event=(events.append if events is not None else None))
     return rt
 
@@ -65,7 +65,7 @@ def test_truncated_tool_call_is_never_executed_nor_pending():
     replies = [{"role": "assistant", "content": "", "tool_calls": [call("c1", "danger", {}), call("c2", "echo", {})]},
                {"role": "assistant", "content": "", "tool_calls": [call("c3", "echo", {"text": "ok"})]},
                {"role": "assistant", "content": "fini"}]
-    rt = AgentRuntime(TruncatingModel(replies), ToolRegistry([ECHO, DANGER]), ToolContext(None, None))
+    rt = AgentRuntime(TruncatingModel(replies), ToolRegistry([ECHO, DANGER]), ToolContext())
     res = rt.run(cfg(), [{"role": "user", "content": "x"}])
     assert res.pending is None and res.final_text == "fini"             # pas de confirmation sur arguments tronqués
     assert [(e.call_id, e.status) for e in res.events] == [("c1", "erreur"), ("c2", "erreur"), ("c3", "succes")]

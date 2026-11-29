@@ -14,6 +14,7 @@ from dataclasses import dataclass, field, replace
 
 from backend import tool_builder as tb
 from backend.agent_runtime import ToolEvent, _parse_args
+from backend.llm_calls import call_model
 from backend.tool_registry import ToolContext, ToolError, ToolRegistry, ToolSpec
 
 EXPLORATION_TOOLS = ("list_tables", "describe_table", "execute_sql")
@@ -122,7 +123,7 @@ class ToolDesigner:
                  max_steps: int = MAX_STEPS):
         self.model, self.registry, self.owner = model, registry, owner
         self.ctx = replace(ctx, allowed_tables=[], max_rows=min(ctx.max_rows, EXPLORE_ROWS))
-        self.check_sql = ctx.sql
+        self.check_sql = ctx.data            # R8/R9 : vérifications sur le DataProvider de l'utilisateur
         self.model_endpoint, self.max_steps = model_endpoint, max_steps
 
     def design(self, request: str, scope: str | None = None) -> ToolDesignResult:
@@ -160,10 +161,8 @@ class ToolDesigner:
                 messages.append({"role": "user", "content": "Il te reste 2 étapes : appelle propose_tool maintenant "
                                  "avec ce que tu as trouvé (feasible = false si les données nécessaires sont introuvables)."})
                 warned = True
-            resp = self.model.chat(self.model_endpoint, messages, tools=payload, temperature=0.1, max_tokens=4096)
-            for k, v in (resp.get("usage") or {}).items():
-                if isinstance(v, (int, float)):
-                    usage[k] = usage.get(k, 0) + v
+            resp = call_model(self.model, self.model_endpoint, messages, tools=payload, temperature=0.1,
+                              max_tokens=4096, usage=usage)          # R7 : contrat LLMProvider
             msg = resp["message"]
             messages.append(msg)
             calls = msg.get("tool_calls") or []

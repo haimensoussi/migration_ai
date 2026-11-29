@@ -28,7 +28,7 @@ class Sql:
 
 
 def ctx(sql=None, allowed=None):
-    return ToolContext(sql=sql or Sql(), workspace=None, user_email="a@sncf.fr", allowed_tables=allowed or [])
+    return ToolContext(data=sql or Sql(), user_email="a@sncf.fr", allowed_tables=allowed or [])
 
 
 def unzip(res):

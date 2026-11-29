@@ -7,6 +7,7 @@ import pytest
 
 from backend import hakim
 from backend import transformation as T
+from backend.providers.dialect import DATABRICKS
 from backend.tool_registry import ToolContext, ToolError, ToolRegistry
 from tools.hakim_tools import Platform
 
@@ -30,7 +31,8 @@ STATS = {"data_gares": {"n__": "100", "nn_0": "100", "d_0": "100", "nn_1": "100"
 
 
 class Sql:
-    """SqlClient factice de l'utilisateur : agrégats par table, journal des requêtes."""
+    """DataProvider factice de l'utilisateur (dialecte Databricks) : agrégats par table, journal des requêtes."""
+    dialect = DATABRICKS
 
     def __init__(self, fail: str = ""):
         self.queries, self.fail, self.done = [], fail, []
@@ -48,6 +50,12 @@ class Sql:
 
     def execute(self, statement, params=None):   # journal copilot_actions (compte de l'App)
         self.done.append((statement, params))
+
+    def list_tables(self, catalog, schema, details=False):   # R6 : métadonnées via le contrat DataProvider
+        return lister(catalog, schema)
+
+    def column_tags(self, full_name):
+        return {}
 
 
 def lister(c, s):
@@ -218,7 +226,7 @@ def _ctx(svc, user=ME, admin=False, sql=None):
     ws = types.SimpleNamespace(tables=types.SimpleNamespace(list=lambda catalog_name, schema_name: lister(catalog_name,
                                                                                                           schema_name)))
     plat = Platform(repo, None, user, admin, transformation=svc)
-    return ToolContext(sql=sql, workspace=ws, user_email=user, platform=plat), sql
+    return ToolContext(data=sql, user_email=user, platform=plat), sql
 
 
 def test_hakim_flow_steps_1_to_3(svc):

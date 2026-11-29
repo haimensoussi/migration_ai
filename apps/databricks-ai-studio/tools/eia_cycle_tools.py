@@ -13,6 +13,7 @@ from backend.eia import store as st
 from backend.eia import team_config as tc
 from backend.eia.adapters import SqlKpiSource
 from backend.tool_registry import ToolContext, ToolError, ToolSpec
+from tools.common import reader, writer
 
 
 def _team(team_id: str, ctx: ToolContext | None = None) -> tc.TeamConfig:
@@ -26,7 +27,7 @@ def _team(team_id: str, ctx: ToolContext | None = None) -> tc.TeamConfig:
 
 def _repo(ctx: ToolContext) -> st.EiaRepository:
     settings = app_config.load_settings()
-    return st.EiaRepository(st.SqlEiaStore(ctx.sql, settings.table))
+    return st.EiaRepository(st.SqlEiaStore(writer(ctx), settings.table))
 
 
 def eia_apercu_cycle(ctx: ToolContext, team_id: str) -> dict:
@@ -37,25 +38,25 @@ def eia_apercu_cycle(ctx: ToolContext, team_id: str) -> dict:
     # sans empêcher les constats et recommandations métier. Toutes les écritures restent en mémoire.
     memory.people = real.people
     memory.workload_hours = real.workload_hours
-    out = engine.run_cycle(cfg, SqlKpiSource(ctx.sql), memory, actor=ctx.user_email or "agent:eia")
+    out = engine.run_cycle(cfg, SqlKpiSource(reader(ctx)), memory, actor=ctx.user_email or "agent:eia")
     out.update(persistant=False, avertissement="Aperçu : identifiants temporaires, aucune écriture SQL ni notification")
     return out
 
 
 def eia_cycle(ctx: ToolContext, team_id: str) -> dict:
     engine._human(ctx.user_email)
-    out = engine.run_cycle(_team(team_id, ctx), SqlKpiSource(ctx.sql), _repo(ctx), actor=ctx.user_email)
+    out = engine.run_cycle(_team(team_id, ctx), SqlKpiSource(reader(ctx)), _repo(ctx), actor=ctx.user_email)
     out["persistant"] = True
     return out
 
 
 def eia_preparer_mission(ctx: ToolContext, team_id: str, recommendation_id: str) -> dict:
     return engine.prepare_mission(_team(team_id, ctx), _repo(ctx), recommendation_id, ctx.user_email,
-                                  source=SqlKpiSource(ctx.sql))
+                                  source=SqlKpiSource(reader(ctx)))
 
 
 def eia_bilan_mission(ctx: ToolContext, team_id: str, mission_id: str) -> dict:
-    return engine.learn_mission(_team(team_id, ctx), _repo(ctx), SqlKpiSource(ctx.sql), mission_id)
+    return engine.learn_mission(_team(team_id, ctx), _repo(ctx), SqlKpiSource(reader(ctx)), mission_id)
 
 
 def eia_suivi_mission(ctx: ToolContext, team_id: str, mission_id: str, objet: str, statut: str,

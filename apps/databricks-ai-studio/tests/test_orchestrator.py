@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from backend.providers.databricks_data import DatabricksDataProvider
 from backend.agent_designer import AgentDesigner
 from backend.agent_runtime import AgentConfig
 from backend.orchestrator import ASK_AGENT, Orchestrator, is_supervisor, plain_tools, sub_agent_ids
@@ -46,7 +47,7 @@ AGENTS = {"dq": ({"description": "Qualité des données"}, DQ), "sql": ({"descri
 
 def make(model, max_delegations=4):
     logged = []
-    orch = Orchestrator(model, ToolRegistry(BUILTIN_TOOLS), lambda: ToolContext(sql=FakeSql(), workspace=None),
+    orch = Orchestrator(model, ToolRegistry(BUILTIN_TOOLS), lambda: ToolContext(data=DatabricksDataProvider(FakeSql())),
                         AGENTS.get, on_sub_event=lambda aid, ev: logged.append((aid, ev.tool_id, ev.status)),
                         max_delegations=max_delegations)
     return orch, logged
@@ -124,7 +125,7 @@ def test_confirmation_tools_never_run_by_delegation():
                 {"role": "assistant", "content": "Validation requise côté Agent Action."}],
         "Agent Action": [{"role": "assistant", "content": "", "tool_calls": [call("d", "danger", {})]}]})
     orch = Orchestrator(model, ToolRegistry(BUILTIN_TOOLS + [confirm]),
-                        lambda: ToolContext(sql=FakeSql(), workspace=None), agents.get)
+                        lambda: ToolContext(data=DatabricksDataProvider(FakeSql())), agents.get)
     rt, run_cfg, _ = orch.prepare(cfg("sup", "Superviseur", ["agent:act"]))
     res = rt.run(run_cfg, [{"role": "user", "content": "go"}])
     out = res.events[0].result
@@ -136,7 +137,7 @@ def test_helpers_and_tool_without_delegate():
     assert sub_agent_ids(["agent:a", "x"]) == ["a"] and plain_tools(["agent:a", "x"]) == ["x"]
     assert is_supervisor(cfg("s", "S", ["agent:a"])) and not is_supervisor(cfg("s", "S", ["x"]))
     with pytest.raises(ToolError):
-        ask_agent(ToolContext(sql=None, workspace=None), "a", "q")
+        ask_agent(ToolContext(), "a", "q")
 
 
 def test_improve_keeps_delegated_agents():
@@ -147,7 +148,7 @@ def test_improve_keeps_delegated_agents():
     class M:
         def chat(self, *a, **k):
             return {"message": {"role": "assistant", "content": "", "tool_calls": [call("p", "propose_agent", p)]}}
-    d = AgentDesigner(M(), ToolRegistry(BUILTIN_TOOLS), ToolContext(sql=FakeSql(), workspace=None), "m")
+    d = AgentDesigner(M(), ToolRegistry(BUILTIN_TOOLS), ToolContext(data=DatabricksDataProvider(FakeSql())), "m")
     res = d.improve({"name": "Sup", "instructions": "x", "model_endpoint": "m",
                      "tool_ids": ["describe_table", "agent:dq", "agent:sql"]})
     assert res.draft["tool_ids"] == ["describe_table", "agent:dq", "agent:sql"]
@@ -181,7 +182,7 @@ def test_time_budget_stops_new_exchanges():
     sup = cfg("sup", "Superviseur", ["agent:sql"])
     model = Model({"sup": [{"role": "assistant", "content": "", "tool_calls": [call("a", ASK_AGENT, {"agent": "SQL Assistant", "question": "q"})]},
                            {"role": "assistant", "content": "fin"}], "SQL Assistant": []})
-    orch = Orchestrator(model, ToolRegistry(BUILTIN_TOOLS), lambda: ToolContext(sql=FakeSql(), workspace=None),
+    orch = Orchestrator(model, ToolRegistry(BUILTIN_TOOLS), lambda: ToolContext(data=DatabricksDataProvider(FakeSql())),
                         AGENTS.get, max_seconds=-1)
     rt, run_cfg, _ = orch.prepare(sup)
     res = rt.run(run_cfg, [{"role": "user", "content": "go"}])
@@ -213,7 +214,7 @@ def test_partner_map_is_propagated_but_hidden_from_supervisor_model():
             seen.append([m.get("content") for m in messages if m["role"] == "tool"])
         return orig(endpoint, messages, tools, temperature, max_tokens)
     model.chat = spy
-    orch = Orchestrator(model, ToolRegistry(TOOLS), lambda: ToolContext(sql=GeoSql(), workspace=None), agents.get)
+    orch = Orchestrator(model, ToolRegistry(TOOLS), lambda: ToolContext(data=DatabricksDataProvider(GeoSql())), agents.get)
     rt, run_cfg, _ = orch.prepare(sup)
     res = rt.run(run_cfg, [{"role": "user", "content": "go"}])
     out = res.events[0].result

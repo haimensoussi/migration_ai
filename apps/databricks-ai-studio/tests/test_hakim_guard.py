@@ -37,7 +37,7 @@ def cfg():
 
 
 def runtime(replies):
-    return AgentRuntime(ScriptedModel(replies), ToolRegistry([ECHO, CREER]), ToolContext(None, None),
+    return AgentRuntime(ScriptedModel(replies), ToolRegistry([ECHO, CREER]), ToolContext(),
                         before_confirm=lambda t, a, m: g.presentation_issue(t, a, m, DRAFTS))
 
 
@@ -73,7 +73,7 @@ def test_runtime_blocks_then_proposes_fiche():
 def test_runtime_without_guard_unchanged():
     rt = AgentRuntime(ScriptedModel([{"role": "assistant", "content": "",
                                       "tool_calls": [call("c1", "creer_outil", {"brouillon_id": "b1"})]}]),
-                      ToolRegistry([ECHO, CREER]), ToolContext(None, None))
+                      ToolRegistry([ECHO, CREER]), ToolContext())
     assert rt.run(cfg(), [{"role": "user", "content": "x"}]).pending["call"]["id"] == "c1"
 
 

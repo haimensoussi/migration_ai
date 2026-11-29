@@ -13,6 +13,7 @@ import time
 from dataclasses import dataclass, field
 
 from backend.agent_runtime import ToolEvent, _parse_args
+from backend.llm_calls import call_model
 from backend.tool_registry import ToolContext, ToolError, ToolRegistry, ToolSpec
 
 CATEGORIES = ["Général", "Qualité des données", "Analyse", "FinOps", "Documents", "Gouvernance", "Exploitation", "Orchestration"]
@@ -143,10 +144,8 @@ class AgentDesigner:
         payload = [s.to_openai() for s in explore.values()] + [PROPOSE_AGENT]
         nudged = False
         for _ in range(self.max_steps):
-            resp = self.model.chat(self.model_endpoint, messages, tools=payload, temperature=0.2, max_tokens=4096)
-            for k, v in (resp.get("usage") or {}).items():
-                if isinstance(v, (int, float)):
-                    usage[k] = usage.get(k, 0) + v
+            resp = call_model(self.model, self.model_endpoint, messages, tools=payload, temperature=0.2,
+                              max_tokens=4096, usage=usage)          # R7 : contrat LLMProvider
             msg = resp["message"]
             messages.append(msg)
             calls = msg.get("tool_calls") or []

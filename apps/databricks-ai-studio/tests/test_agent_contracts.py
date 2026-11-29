@@ -80,13 +80,16 @@ def test_save_versions_only_on_change():
     assert "'a_valider'" in stmt and "cat.sch.agent_contracts" in stmt   # toute version repart à valider
 
 
-def test_kpi_refresh_sql_is_bounded_and_atomic():
-    q = ac.kpi_refresh_sql("c.s.kpi", "c.s.conv", "c.s.calls", 35)
-    assert q.strip().startswith("INSERT INTO c.s.kpi REPLACE WHERE jour >= date_sub(current_date(), 34)")
-    assert "FULL OUTER JOIN" in q and "c.s.conv" in q and "c.s.calls" in q
-    for bad in (0, -1, 5000, "1; DROP TABLE x"):
+def test_kpi_window_is_bounded_and_read_only():
+    # R6 : lecture des agrégats (paramètre :debut) ; l'écriture passe par DataProvider.replace_where
+    q = ac.kpi_window_query("c.s.conv", "c.s.calls")
+    assert q.strip().startswith("WITH conv AS") and "INSERT" not in q and "REPLACE" not in q
+    assert "FULL OUTER JOIN" in q and "c.s.conv" in q and "c.s.calls" in q and "CAST(:debut AS DATE)" in q
+    assert "GROUP BY ALL" not in q
+    assert ac.kpi_window_start(35, dt.date(2026, 11, 28)) == dt.date(2026, 10, 25)
+    for bad in (0, -1, 5000, "1; DROP TABLE x", True):
         with pytest.raises(ValueError):
-            ac.kpi_refresh_sql("k", "c", "t", bad)
+            ac.kpi_window_start(bad)
 
 
 def test_summarize_kpi():

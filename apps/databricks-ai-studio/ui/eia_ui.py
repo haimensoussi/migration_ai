@@ -21,7 +21,7 @@ def context():
         st.error(f"Identité utilisateur indisponible : {e}")
         st.stop()
     from backend.eia import team_builder as tb
-    repo = es.EiaRepository(es.SqlEiaStore(sql, state.settings().table))
+    repo = es.EiaRepository(es.SqlEiaStore(state.user_providers().data, state.settings().table))   # R5 : utilisateur
     teams = tb.teams(repo)        # versionnées + mises en service par le Team Builder
     if not teams:
         st.info("Aucune équipe EIA configurée.")

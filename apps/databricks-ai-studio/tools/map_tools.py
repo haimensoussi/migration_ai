@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 
 from backend.tool_registry import ToolContext, ToolError
+from tools.common import reader
 from tools.sql_tools import checked_statement
 
 MAX_POINTS = 5000
@@ -37,7 +38,7 @@ def render_map(ctx: ToolContext, query: str, title: str = "", layer: str = "poin
                limit: int = MAX_POINTS) -> dict:
     statement = checked_statement(ctx, query)
     n = max(1, min(int(limit), MAX_POINTS))
-    r = ctx.sql.query(statement, row_limit=n)
+    r = reader(ctx).query(statement, row_limit=n)
     rows = r.get("rows") or []
     columns = list(r.get("columns") or (list(rows[0].keys()) if rows else []))
     if rows and not columns:

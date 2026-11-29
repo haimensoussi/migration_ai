@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DISCOVERY · Digital Twin Studio · maquette</title><style>
+:root{--g:#76B900;--gd:#4E7D00;--gl:#EEF7DC;--ink:#1B1F23;--mut:#5F6B76;--line:#E3E7EB;--bg:#FFFFFF;--pan:#FAFBF9;--warn:#F2B700;--or:#F07D00;--red:#D8232A}
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:13px}
+header{display:flex;align-items:center;gap:18px;padding:10px 18px;border-bottom:3px solid var(--g);background:#fff;position:sticky;top:0;z-index:5}
+.brand{font-weight:800;letter-spacing:.5px;font-size:17px}.brand b{color:var(--g)}.brand small{display:block;font-weight:500;color:var(--mut);font-size:11px;letter-spacing:0}
+nav{display:flex;gap:4px;margin-left:12px}nav button{border:0;background:transparent;padding:8px 14px;border-radius:18px;cursor:pointer;font-weight:600;color:var(--mut);font-size:13px}
+nav button.on{background:var(--g);color:#fff}nav button:hover:not(.on){background:var(--gl);color:var(--gd)}
+.hdr-right{margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--mut);font-size:12px}.pill{padding:3px 10px;border-radius:12px;background:var(--gl);color:var(--gd);font-weight:600}
+.view{display:none;padding:14px 18px}.view.on{display:block}
+.studio{display:grid;grid-template-columns:330px 1fr 300px;gap:12px;height:calc(100vh - 92px);min-height:640px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}.card h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--gd)}
+.col{display:flex;flex-direction:column;gap:10px;min-height:0}
+#chat{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px}
+.msg{padding:8px 10px;border-radius:10px;line-height:1.45;max-width:96%}.msg.u{align-self:flex-end;background:var(--g);color:#fff}.msg.h{background:var(--pan);border:1px solid var(--line)}
+.msg .who{font-weight:700;font-size:11px;color:var(--gd);margin-bottom:2px}.msg.u .who{color:#fff}
+.steps{margin:4px 0 0;padding:0;list-style:none}.steps li{padding:3px 0 3px 20px;position:relative;color:var(--mut)}
+.steps li:before{content:"";position:absolute;left:2px;top:7px;width:10px;height:10px;border-radius:50%;border:2px solid #C9D1D8}
+.steps li.run{color:var(--ink);font-weight:600}.steps li.run:before{border-color:var(--g);border-top-color:transparent;animation:sp 0.8s linear infinite}
+.steps li.ok{color:var(--ink)}.steps li.ok:before{background:var(--g);border-color:var(--g)}
+@keyframes sp{to{transform:rotate(360deg)}}
+.composer{display:flex;gap:6px}.composer textarea{flex:1;resize:none;height:58px;border:1px solid var(--line);border-radius:8px;padding:7px;font:inherit}
+.btn{border:1px solid var(--g);background:var(--g);color:#fff;border-radius:8px;padding:7px 12px;font-weight:600;cursor:pointer;font-size:12px}
+.btn.ghost{background:#fff;color:var(--gd)}.btn:disabled{opacity:.5;cursor:default}
+#log{height:150px;overflow:auto;font-family:Consolas,Menlo,monospace;font-size:11px;background:#F6F8F5;border-radius:8px;padding:6px;border:1px solid var(--line)}
+#log div{white-space:pre-wrap;border-bottom:1px dashed #E1E6DD;padding:2px 0}#log .ag{color:var(--gd);font-weight:700}
+.scene-wrap{position:relative;flex:1;min-height:0;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(#FFFFFF,#F1F5EC)}
+canvas{display:block;width:100%;height:100%;cursor:grab}
+.overlay{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}.chip{background:#fffe;border:1px solid var(--line);border-radius:14px;padding:4px 10px;font-weight:600;cursor:pointer;font-size:12px}
+.chip.on{background:var(--g);border-color:var(--g);color:#fff}
+.legend{position:absolute;right:10px;top:10px;background:#fffe;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:11px}
+.legend span{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 8px;vertical-align:-1px}
+.hint{position:absolute;left:10px;bottom:8px;font-size:11px;color:var(--mut);background:#fffc;padding:2px 6px;border-radius:6px}
+.timebar{display:flex;align-items:center;gap:10px}.timebar input[type=range]{flex:1;accent-color:var(--g)}
+.clock{font-size:20px;font-weight:800;min-width:64px}
+.kbar{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.k{background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.k .l{font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}.k .v{font-size:18px;font-weight:800}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.prop{display:grid;grid-template-columns:110px 1fr;gap:3px 8px;font-size:12px}.prop div:nth-child(odd){color:var(--mut)}
+pre.json{background:#F6F8F5;border:1px solid var(--line);border-radius:8px;padding:6px;font-size:10.5px;max-height:150px;overflow:auto;margin:6px 0 0}
+label.f{display:block;margin:6px 0 2px;color:var(--mut);font-size:11.5px}input[type=range].s{width:100%;accent-color:var(--g)}select{width:100%;padding:4px;border:1px solid var(--line);border-radius:6px}
+table.t{border-collapse:collapse;width:100%;font-size:12px}table.t th{background:var(--g);color:#fff;text-align:left;padding:6px;font-weight:600}table.t td{padding:5px 6px;border-bottom:1px solid var(--line)}
+table.t tr.best td{background:var(--gl);font-weight:700}table.t td.n{text-align:right}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.reco{border-left:5px solid var(--g)}.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;background:var(--gl);color:var(--gd)}
+.badge.new{background:#FFF4D6;color:#8A6100}.badge.ex{background:var(--gl);color:var(--gd)}
+.org{display:flex;flex-direction:column;align-items:center;gap:14px}.orow{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.node{border:1px solid var(--line);border-top:4px solid var(--g);border-radius:10px;padding:9px 11px;width:230px;background:#fff}.node h4{margin:0 0 3px;font-size:13.5px}
+.node .r{color:var(--mut);font-size:11.5px;margin-bottom:5px}.node ul{margin:4px 0 0 16px;padding:0;font-size:11.5px}.node.hk{border-top-color:var(--gd);width:330px;background:var(--gl)}
+.node.u{border-top-color:#9AA5AE;width:200px}.grp{border:1px dashed #C9D5BC;border-radius:12px;padding:10px;position:relative}.grp>.gt{position:absolute;top:-10px;left:14px;background:#fff;padding:0 6px;font-weight:700;color:var(--gd);font-size:12px}
+.conn{width:2px;height:16px;background:var(--g)}
+.layer{border:1px solid var(--line);border-left:6px solid var(--g);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fff}.layer b{color:var(--gd)}
+.layer .bx{display:inline-block;border:1px solid #D6E8B8;background:var(--gl);border-radius:6px;padding:3px 8px;margin:3px 4px 0 0;font-size:11.5px}
+.layer .bx.nv{background:#F3F3F3;border-color:#DDD;color:#666}
+#journal div{padding:4px 0;border-bottom:1px solid var(--line);font-size:12px}#journal .tm{color:var(--mut);font-family:Consolas,monospace;margin-right:6px}
+.twin{border:2px solid var(--g);border-radius:12px;padding:10px;min-height:230px}.twin h3{margin-top:0}
+.flow{display:flex;flex-direction:column;justify-content:center;gap:8px}.arrow{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--pan);font-size:12px}
+.arrow b{color:var(--gd)}
+.foot{color:var(--mut);font-size:11px;padding:6px 18px 12px}
+.toast{position:fixed;right:18px;bottom:18px;background:var(--ink);color:#fff;padding:10px 14px;border-radius:8px;display:none;max-width:360px;z-index:9}
+</style></head><body>
+<header>
+  <div class="brand">DISCOVERY <b>Digital Twin Studio</b><small>Physical Digital Twin piloté par HAKIM · maquette d'étude</small></div>
+  <nav id="nav">
+    <button data-v="studio" class="on">Studio 3D</button><button data-v="compare">Comparer</button><button data-v="agents">Agents</button>
+    <button data-v="sync">Synchronisation</button><button data-v="archi">Architecture</button>
+  </nav>
+  <div class="hdr-right"><span class="pill">Gare d'Argenteuil · ARW · UIC 87381848</span><span>Moteur générique · sans GPU</span></div>
+</header>
+
+<section id="v-studio" class="view on"><div class="studio">
+  <div class="col">
+    <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
+      <h3>HAKIM</h3>
+      <div id="chat"></div>
+      <div class="composer" style="margin-top:8px">
+        <textarea id="prompt">Simule un retard de 10 minutes du train de 08:02 direction Paris pendant l'heure de pointe, compare plusieurs solutions et recommande la meilleure.</textarea>
+        <button class="btn" id="send">Envoyer</button>
+      </div>
+      <div style="font-size:11px;color:var(--mut);margin-top:4px">Commandes libres : « retard 15 », « report 25 », « unité multiple », « filtrage 0,9 », « compare », « reset ».</div>
+    </div>
+    <div class="card"><h3>Journal des commandes agents</h3><div id="log"></div></div>
+  </div>
+
+  <div class="col">
+    <div class="scene-wrap">
+      <canvas id="cv"></canvas>
+      <div class="overlay" id="chips"></div>
+      <div class="legend">Densité voyageurs (pers./m²)<br><span style="background:#76B900"></span>&lt; 0,7<span style="background:#F2B700"></span>0,7–1,0<span style="background:#F07D00"></span>1,0–1,5<span style="background:#D8232A"></span>≥ 1,5</div>
+      <div class="hint">Glisser : rotation · Molette : zoom · Clic : sélectionner un objet · 1 point = 8 voyageurs</div>
+    </div>
+    <div class="card">
+      <div class="timebar">
+        <button class="btn" id="play">Pause</button>
+        <div class="clock" id="clock">07:00</div>
+        <input type="range" id="time" min="0" max="119" step="0.05" value="0">
+        <select id="speed" style="width:90px"><option value="0.6">x 0,5</option><option value="1.2" selected>x 1</option><option value="3">x 2,5</option><option value="6">x 5</option></select>
+      </div>
+      <div class="kbar" style="margin-top:8px">
+        <div class="k"><div class="l">Scénario</div><div class="v" id="k-sc" style="font-size:14px">S0</div></div>
+        <div class="k"><div class="l">Quai A (Paris)</div><div class="v" id="k-a">0</div></div>
+        <div class="k"><div class="l">Quai B</div><div class="v" id="k-b">0</div></div>
+        <div class="k"><div class="l">Hall</div><div class="v" id="k-h">0</div></div>
+        <div class="k"><div class="l">Laissés à quai (cumul)</div><div class="v" id="k-l">0</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col" style="overflow:auto">
+    <div class="card"><h3>Inspecteur</h3><div id="insp"><div style="color:var(--mut)">Cliquer un objet de la scène.</div></div></div>
+    <div class="card"><h3>Paramètres du scénario</h3>
+      <label class="f">Retard du train A0802 : <b id="lv-d">10</b> min</label><input class="s" type="range" id="p-d" min="0" max="20" value="10">
+      <label class="f">Information voyageurs et report : <b id="lv-r">0</b> %</label><input class="s" type="range" id="p-r" min="0" max="40" step="5" value="0">
+      <label class="f"><input type="checkbox" id="p-um"> Train suivant en unité multiple (+800 places)</label>
+      <label class="f">Filtrage d'accès au quai A (seuil pers./m²)</label>
+      <select id="p-s"><option value="">Aucun</option><option>0.8</option><option>0.9</option><option>1.0</option><option>1.2</option></select>
+      <div style="display:flex;gap:6px;margin-top:10px"><button class="btn" id="p-run">Simuler</button><button class="btn ghost" id="p-opt">Optimiser</button></div>
+      <div id="p-res" style="margin-top:8px;font-size:12px"></div>
+    </div>
+    <div class="card"><h3>Couches</h3>
+      <label class="f"><input type="checkbox" id="ly-p" checked> Voyageurs</label>
+      <label class="f"><input type="checkbox" id="ly-h" checked> Carte de densité au sol</label>
+      <label class="f"><input type="checkbox" id="ly-e" checked> Équipements</label>
+      <label class="f"><input type="checkbox" id="ly-l" checked> Étiquettes</label>
+    </div>
+  </div>
+</div></section>
+
+<section id="v-compare" class="view">
+  <div class="grid2">
+    <div class="card"><h3>Comparaison des scénarios (même série d'arrivées, graine 7)</h3><div id="cmp-table"></div>
+      <div style="font-size:11px;color:var(--mut);margin-top:6px">Score = 3 × minutes en alerte (quai A + hall) + laissés à quai / 100 + heures d'attente supplémentaires / 10 + coût relatif. Pondérations, seuils et coûts : hypothèses à valider. Plus le score est bas, mieux c'est.</div></div>
+    <div class="card reco"><h3>Recommandation HAKIM</h3><div id="reco"></div>
+      <div style="display:flex;gap:6px;margin-top:10px"><button class="btn" id="to-dec">Soumettre au Centre de décisions</button><button class="btn ghost" id="play-best">Rejouer en 3D</button></div></div>
+  </div>
+  <div class="grid2" style="margin-top:12px">
+    <div class="card"><h3>Densité du quai A dans le temps</h3><div id="ch-line"></div></div>
+    <div class="card"><h3>Indicateurs clés</h3><div id="ch-bars"></div></div>
+  </div>
+  <div class="card" style="margin-top:12px"><h3>Optimisation (grille de 24 combinaisons calculée dans le navigateur)</h3><div id="opt-table"></div></div>
+</section>
+
+<section id="v-agents" class="view"><div class="card"><h3>Organigramme des agents, compétences et outils</h3><div class="org" id="org"></div></div></section>
+
+<section id="v-sync" class="view">
+  <div class="grid3">
+    <div class="twin"><h3>Enterprise Digital Twin</h3><div id="edt"></div></div>
+    <div class="flow" id="flows"></div>
+    <div class="twin"><h3>Physical Digital Twin</h3><div id="pdt"></div></div>
+  </div>
+  <div class="grid2" style="margin-top:12px">
+    <div class="card"><h3>Table de correspondance twin_links</h3><div id="links"></div></div>
+    <div class="card"><h3>Journal de synchronisation</h3><div id="journal"></div></div>
+  </div>
+</section>
+
+<section id="v-archi" class="view"><div class="grid2">
+  <div class="card"><h3>Architecture en couches (cible MVP)</h3><div id="layers"></div></div>
+  <div class="card"><h3>Démarche par lots</h3><div id="lots"></div>
+    <h3 style="margin-top:14px">Sans NVIDIA / avec NVIDIA</h3><div id="nv"></div></div>
+</div></section>
+
+<div class="foot">Maquette d'étude, non connectée à la plateforme. Données réelles : gare d'Argenteuil (trigramme ARW, UIC 87381848, 16 785 837 voyageurs en 2025, coordonnées 48,94686 / 2,25727, tables data_gares_de_voyageurs et data_frequentation_gares). Plan de gare, horaires, capacités, seuils et coûts : hypothèses à valider. Le moteur de simulation de cette page est le même que le prototype Python de l'étude (résultats identiques, vérifiés).</div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const D = {"T0":420,"T":120,"H":{"entrants_jour":23000,"part_pointe_2h":0.28,"part_paris":0.75,"cap_residuelle_A":800,"cap_residuelle_B":900,"cap_retard_A":450,"surface_quai":945,"surface_hall":600,"seuil_alerte":1.0,"seuil_critique":1.5,"transit":2},"ARR":{"flux_paris":[6,10,8,4,8,6,20,17,19,12,15,14,24,19,14,21,25,27,14,9,27,28,30,32,32,39,30,32,36,29,28,37,49,50,52,45,50,63,57,43,61,63,53,53,50,53,57,61,55,66,60,76,63,83,71,75,68,75,55,77,73,70,73,62,72,79,71,68,77,78,71,61,62,75,73,60,67,52,42,42,52,54,47,55,55,50,41,43,36,35,39,32,43,38,26,36,28,36,21,36,32,29,33,27,21,23,16,17,20,12,8,15,13,10,14,13,4,11,7,13],"flux_province":[3,1,2,5,6,2,4,1,4,2,2,8,5,4,10,7,6,9,9,4,8,6,10,9,7,8,6,11,9,13,14,7,19,14,16,14,13,10,22,16,22,16,20,13,23,15,20,25,15,21,26,23,24,15,18,32,27,22,21,25,31,23,18,26,22,24,26,22,22,23,21,20,20,24,21,26,19,24,25,16,16,17,18,13,26,21,17,12,27,16,13,14,17,18,15,22,15,11,10,17,9,8,13,10,12,9,4,8,7,6,12,7,7,5,6,5,4,6,3,8]}};
+
+// ===== Moteur de simulation générique DISCOVERY (prototype maquette) =====
+// Concepts génériques : zones (surface), sources de flux, transporteurs planifiés, politiques. Aucun concept ferroviaire dans le noyau.
+function simulate(s, arr){
+  const T=s.horizon_min, pol=s.policies||{}; const zones={}; s.zones.forEach(z=>zones[z.id]={id:z.id,area:z.area,q:[]});
+  const series={}; Object.keys(zones).forEach(k=>series[k]=[]);
+  const events=[]; let waitsW=0, waitsN=0, left_total=0, arrived=0, boarded=0, diverted=0;
+  const occ=z=>z.q.reduce((a,c)=>a+c[1],0);
+  for(let t=0;t<T;t++){
+    for(const src of s.sources){
+      let n=arr[src.id][t]; arrived+=n; const rep=pol.report;
+      if(rep && src.target===rep.zone && rep.from<=t && t<rep.to){ const d=Math.floor(n*rep.share+0.5); diverted+=d; n-=d; }
+      zones[src.via].q.push([t,n,src.target]);
+    }
+    const hall=zones.hall, moved={}, keep=[];
+    for(const c of hall.q){
+      const tgt=zones[c[2]], o=occ(tgt), f=pol.filtrage; let capFlow=1e9;
+      if(f && c[2]===f.zone && o/tgt.area>f.seuil) capFlow=Math.trunc(f.debit_min);
+      let allowed=Math.min(c[1], Math.max(0, capFlow-(moved[c[2]]||0)));
+      if(t-c[0]<s.transit_min) allowed=0;
+      if(allowed){ tgt.q.push([c[0],allowed,c[2]]); moved[c[2]]=(moved[c[2]]||0)+allowed; }
+      if(c[1]-allowed>0) keep.push([c[0],c[1]-allowed,c[2]]);
+    }
+    hall.q=keep;
+    for(const m of s.movers){
+      if(m.t===t){
+        const z=zones[m.zone], cap=m.capacity; let b=0; const nq=[];
+        for(const c of z.q){ const take=Math.min(c[1],cap-b); if(take){waitsW+=(t-c[0])*take; waitsN+=take; b+=take;} if(c[1]-take) nq.push([c[0],c[1]-take,c[2]]); }
+        z.q=nq; const left=occ(z); boarded+=b;
+        events.push({t, id:m.id, zone:m.zone, cap, boarded:b, left, delay:m.delay||0, um:!!m.um}); left_total+=left;
+      }
+    }
+    for(const k in zones) series[k].push(occ(zones[k]));
+  }
+  let remaining=0; for(const k in zones) remaining+=occ(zones[k]);
+  const za={}; for(const k in zones) za[k]=zones[k].area;
+  return {series, events, arrived, boarded, diverted, remaining, wait_mean: waitsN? waitsW/waitsN:0, left_total, zones:za};
+}
+// ===== Sector data (hors noyau) : gare, hypothèses à valider =====
+function baseSpec(D){
+  const H=D.H, movers=[];
+  const hh=t=>{const m=D.T0+t; return String(Math.floor(m/60)).padStart(2,'0')+String(m%60).padStart(2,'0');};
+  for(let t=2;t<D.T;t+=10) movers.push({id:'A'+hh(t), t, zone:'quai_A', capacity:H.cap_residuelle_A});
+  for(let t=7;t<D.T;t+=15) movers.push({id:'B'+hh(t), t, zone:'quai_B', capacity:H.cap_residuelle_B});
+  return {horizon_min:D.T, transit_min:H.transit, zones:[{id:'hall',area:H.surface_hall},{id:'quai_A',area:H.surface_quai},{id:'quai_B',area:H.surface_quai}],
+    sources:[{id:'flux_paris',via:'hall',target:'quai_A'},{id:'flux_province',via:'hall',target:'quai_B'}], movers, policies:{}};
+}
+function specCfg(D, c){
+  const s=baseSpec(D), H=D.H, delay=(c.delay===undefined?10:c.delay);
+  if(delay){
+    s.movers.forEach(m=>{ if(m.id==='A0802'){ m.t+=delay; m.delay=delay; m.capacity=H.cap_retard_A; } });
+    let A=s.movers.filter(m=>m.zone==='quai_A').sort((a,b)=>a.t-b.t);
+    for(let i=1;i<A.length;i++) if(A[i].t<A[i-1].t+2 && !A[i].delay) A[i].t=A[i-1].t+2;
+    A=A.sort((a,b)=>a.t-b.t);
+    for(let i=1;i<A.length;i++) if(A[i].t<A[i-1].t+2) A[i].t=A[i-1].t+2;
+  }
+  if(c.report) s.policies.report={zone:'quai_A',share:c.report,from:62,to:90};
+  if(c.um){ const nx=s.movers.filter(m=>m.zone==='quai_A' && m.t>=72 && !m.delay).sort((a,b)=>a.t-b.t); if(nx.length){nx[0].capacity+=800; nx[0].um=true;} }
+  if(c.seuil) s.policies.filtrage={zone:'quai_A',seuil:c.seuil,debit_min:25};
+  return s;
+}
+function costOf(c){ return (c.report?2:0)+((c.report||0)>=0.25?1:0)+(c.um?6:0)+(c.seuil?3:0); }
+function wtot(r){ const s=a=>a.reduce((x,y)=>x+y,0); return s(r.series.quai_A)+s(r.series.quai_B)+s(r.series.hall); }
+function kpis(D, r, c, baseW){
+  const H=D.H, a=r.series.quai_A.map(v=>v/r.zones.quai_A), h=r.series.hall.map(v=>v/r.zones.hall);
+  const al=a.filter(v=>v>H.seuil_alerte).length + h.filter(v=>v>H.seuil_alerte).length;
+  const extra=(wtot(r)-baseW)/60, cost=costOf(c);
+  const r1=x=>Math.round(x*10)/10, r2=x=>Math.round(x*100)/100;
+  return {densite_max_quai_A:r2(Math.max(...a)), min_alerte:a.filter(v=>v>H.seuil_alerte).length, min_critique:a.filter(v=>v>H.seuil_critique).length,
+    densite_max_hall:r2(Math.max(...h)), laisses_a_quai:r.left_total, attente_moy_min:r1(r.wait_mean), voyageurs_reportes:r.diverted,
+    arrives:r.arrived, embarques:r.boarded, restants_fin:r.remaining, cout_relatif:cost, heures_attente_supp:Math.round(extra),
+    min_alerte_total:al, score:r1(3*al + r.left_total/100 + extra/10 + cost)};
+}
+
+// ====================== Données et état ======================
+const SCN = {S0:{delay:0},S1:{},S2:{report:0.15},S3:{um:true},S4:{seuil:1.0},S5:{report:0.15,um:true},S6:{report:0.25,seuil:0.9}};
+const SCN_NAME = {S0:"Nominal (sans retard)",S1:"Retard 10 min, sans action",S2:"Information voyageurs + report 15 %",S3:"Train suivant en unité multiple",
+  S4:"Filtrage accès quai A (seuil 1,0) + agents",S5:"Information/report 15 % + unité multiple",S6:"Optimisé : report 25 % + filtrage 0,9 + agents",SX:"Scénario personnalisé"};
+const $ = id => document.getElementById(id);
+const RES = {}; let BASEW = 0; let CUR = null; let t = 0, playing = true, selected = null, lastFaces = [];
+function runCfg(c){ return simulate(specCfg(D, c), D.ARR); }
+function initResults(){ const r0 = runCfg(SCN.S0); BASEW = wtot(r0);
+  for(const k in SCN){ const r = runCfg(SCN[k]); RES[k] = {key:k, cfg:SCN[k], r, k:kpis(D, r, SCN[k], BASEW)}; } }
+function setScenario(key, cfg){
+  if(key === "SX"){ const r = runCfg(cfg); RES.SX = {key:"SX", cfg, r, k:kpis(D, r, cfg, BASEW)}; }
+  CUR = RES[key]; $("k-sc").textContent = key; renderChips(); if(selected) inspect(selected);
+}
+const hhmm = m => { const x = D.T0 + Math.floor(m); return String(Math.floor(x/60)).padStart(2,"0") + ":" + String(x%60).padStart(2,"0"); };
+const dens = (zone, tt) => CUR.r.series[zone][Math.min(D.T-1, Math.max(0, Math.floor(tt)))] / CUR.r.zones[zone];
+function dcol(d){ return d < 0.7 ? "#76B900" : d < 1.0 ? "#F2B700" : d < 1.5 ? "#F07D00" : "#D8232A"; }
+const fr = (x, n=0) => Number(x).toLocaleString("fr-FR", {minimumFractionDigits:n, maximumFractionDigits:n});
+
+// ====================== Générateur de scène (données -> graphe de scène) ======================
+// Le générateur ne produit que du JSON (graphe de scène). Le rendu est un composant séparé et remplaçable (Three.js, Omniverse...).
+function generateScene(st){
+  const N = [];
+  const add = (id, type, label, pos, size, color, props={}, edt=null, layer="infra") => N.push({id, type, label, pos, size, color, props, edt, layer});
+  add("sol","terrain","Emprise de la gare",[0,-0.3,5],[300,0.3,64],"#F3F5F0",{},null,"base");
+  [["V1",-13,"Voie 1 · direction Paris"],["V2",-3,"Voie 2 · trains directs"],["V3",3,"Voie 3 · trains directs"],["V4",13,"Voie 4 · direction province"]].forEach(([id,z,l]) => {
+    add("voie:"+id,"voie",l,[0,0,z],[300,0.15,3.2],"#D6D0C4",{longueur_m:300},null,"base");
+    add("rail:"+id+"a","rail","Rail",[0,0.18,z-0.75],[300,0.12,0.15],"#6B6F73",{},null,"base");
+    add("rail:"+id+"b","rail","Rail",[0,0.18,z+0.75],[300,0.12,0.15],"#6B6F73",{},null,"base"); });
+  add("zone:quai_A","quai","Quai A · voie 1 (Paris)",[0,0.5,-8],[225,1,6],"#E6EAE2",{surface_utile_m2:D.H.surface_quai,longueur_m:225,seuil_alerte:D.H.seuil_alerte,seuil_critique:D.H.seuil_critique},{entite:"Gare Argenteuil / Quai A",equipe:"Analyse TER & Gares",kpi:"Confort voyageurs quai (à créer)"});
+  add("zone:quai_B","quai","Quai B · voie 4 (province)",[0,0.5,8],[225,1,6],"#E6EAE2",{surface_utile_m2:D.H.surface_quai,longueur_m:225},{entite:"Gare Argenteuil / Quai B",equipe:"Analyse TER & Gares",kpi:"Confort voyageurs quai (à créer)"});
+  add("zone:hall","hall","Hall voyageurs",[0,0.15,27],[60,0.3,14],"#EDF3E4",{surface_utile_m2:D.H.surface_hall},{entite:"Gare Argenteuil / Hall",equipe:"Analyse TER & Gares",kpi:"Fréquentation 2025 : "+fr(st.voyageurs)});
+  add("mur:fond","mur","Façade",[0,1.4,34],[60,2.8,0.4],"#CFE0B4");add("mur:g","mur","Façade",[-30,1.4,27],[0.4,2.8,14],"#CFE0B4");add("mur:d","mur","Façade",[30,1.4,27],[0.4,2.8,14],"#CFE0B4");
+  add("passerelle","passerelle","Passerelle de correspondance",[0,6.3,6],[8,0.5,28],"#C3DC94",{largeur_m:8,capacite_flux_pers_min:"hypothèse"});
+  add("escalier:A","escalier","Escalier quai A",[0,3.2,-7.6],[5,6.2,2],"#B5CF86",{});
+  add("escalier:B","escalier","Escalier quai B",[0,3.2,7.6],[5,6.2,2],"#B5CF86",{});
+  add("escalator:A","escalator","Escalier mécanique quai A",[9,3.2,-7.6],[2.4,6.2,2],"#8FB85A",{etat:"en service",debit_pers_min:"hypothèse"},{entite:"Équipement EM-A (référentiel à brancher)"},"equip");
+  add("escalator:B","escalator","Escalier mécanique quai B",[9,3.2,7.6],[2.4,6.2,2],"#8FB85A",{etat:"en service"},null,"equip");
+  for(let i=0;i<8;i++) add("valideur:"+(i+1),"valideur","Valideur "+(i+1),[-14+i*4,0.85,21.2],[1,1.1,0.35],"#4E7D00",{etat:"en service"},null,"equip");
+  [-70,0,70].forEach((x,i) => { ["A","B"].forEach(q => { const z = q==="A" ? -9.8 : 9.8;
+    add("ecran:"+q+(i+1),"ecran","Écran d'information quai "+q,[x+20,3.4,z],[2.6,1.1,0.2],"#1B1F23",{contenu:"prochains départs"},null,"equip");
+    add("poteau:"+q+(i+1),"poteau","Support",[x+20,1.9,z],[0.2,2.8,0.2],"#8A9198",{},null,"equip"); }); });
+  [-60,60].forEach((x,i) => ["A","B"].forEach(q => add("abri:"+q+(i+1),"abri","Abri voyageurs quai "+q,[x,3.3,q==="A"?-8:8],[22,0.25,4.5],"#D2E7AE",{},null,"equip")));
+  return {id:"scene:gare_"+st.trigramme, version:1, generee_par:"@scene (gabarit « gare 2 quais » + données)", source:st, nodes:N};
+}
+const STATION = {nom:"Argenteuil", trigramme:"ARW", uic:"87381848", segment:"B", lat:48.94686, lon:2.25727, voyageurs:16785837};
+const SCENE = generateScene(STATION);
+const ZRECT = {quai_A:{x:[-105,105],z:[-10.6,-5.4],y:1.0}, quai_B:{x:[-105,105],z:[5.4,10.6],y:1.0}, hall:{x:[-27,27],z:[22,33],y:0.3}};
+let seed = 12345; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
+const POOL = {}; for(const z in ZRECT){ POOL[z] = []; const R = ZRECT[z];
+  for(let i=0;i<520;i++){ const u = (rnd()+rnd()+rnd())/3; POOL[z].push({x:R.x[0]+u*(R.x[1]-R.x[0]), z:R.z[0]+rnd()*(R.z[1]-R.z[0]), ph:rnd()*6.28}); } }
+
+// ====================== Rendu 3D (canvas, sans dépendance) ======================
+const cv = $("cv"); const ctx = cv.getContext("2d");
+const cam = {th:-0.55, ph:0.62, dist:275, tx:0, ty:0, tz:6, f:900};
+function resize(){ const dpr = window.devicePixelRatio || 1; cv.width = cv.clientWidth*dpr; cv.height = cv.clientHeight*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); cam.f = Math.min(cv.clientWidth, 1400)*1.15; }
+function proj(x,y,z){ const dx=x-cam.tx, dy=y-cam.ty, dz=z-cam.tz; const c=Math.cos(cam.th), s=Math.sin(cam.th);
+  const x1 = dx*c - dz*s, z1 = dx*s + dz*c; const cp=Math.cos(cam.ph), sp=Math.sin(cam.ph);
+  const y2 = dy*cp - z1*sp, z2 = dy*sp + z1*cp; const depth = cam.dist - z2;
+  return depth < 2 ? null : [cv.clientWidth/2 + x1*cam.f/depth, cv.clientHeight/2 - y2*cam.f/depth, depth]; }
+const FACES = [[[0,1,2,3],[0,-1,0]],[[4,5,6,7],[0,1,0]],[[0,1,5,4],[0,0,-1]],[[2,3,7,6],[0,0,1]],[[1,2,6,5],[1,0,0]],[[0,3,7,4],[-1,0,0]]];
+const LIGHT = [0.35,0.85,0.4];
+function shade(hex, k){ const n = parseInt(hex.slice(1),16); const r=(n>>16)&255, g=(n>>8)&255, b=n&255; return "rgb("+Math.round(r*k)+","+Math.round(g*k)+","+Math.round(b*k)+")"; }
+function mix(h1, h2, a){ const p = h => [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]; const A=p(h1),B=p(h2);
+  return "#"+A.map((v,i)=>Math.round(v*(1-a)+B[i]*a).toString(16).padStart(2,"0")).join(""); }
+function boxFaces(id, pos, size, color, out, base){
+  const [cx,cy,cz]=pos, [w,h,d]=size; const P=[]; for(const [sx,sy,sz] of [[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1],[-1,1,-1],[1,1,-1],[1,1,1],[-1,1,1]]){
+    const p = proj(cx+sx*w/2, cy+sy*h/2, cz+sz*d/2); if(!p) return; P.push(p); }
+  for(const [idx, nrm] of FACES){ if(nrm[1] < 0) continue; const pts = idx.map(i=>P[i]);
+    const k = 0.62 + 0.38*Math.max(0, nrm[0]*LIGHT[0]+nrm[1]*LIGHT[1]+nrm[2]*LIGHT[2]);
+    const depth = base ? 1e9 : pts.reduce((a,p)=>a+p[2],0)/4 + (nrm[1]>0 ? 0.01 : 0);
+    out.push({kind:"f", pts, depth, fill:shade(color,k), id}); }
+}
+function trainsAt(tt){ const out = [];
+  for(const e of CUR.r.events){ const dt = tt - e.t; if(dt < -1.6 || dt > 1.6) continue; let x, u;
+    if(dt < -0.5){ u = (dt+1.6)/1.1; x = -330*(1-u)*(1-u); } else if(dt <= 0.4) x = 0; else { u = (dt-0.4)/1.2; x = 330*u*u; }
+    const cars = e.um ? 8 : 5; x += (cars-1)*22.5/2;
+    out.push({e, x, z: e.zone === "quai_A" ? -13 : 13, cars}); }
+  return out; }
+function draw(){
+  const W = cv.clientWidth, Hh = cv.clientHeight; ctx.clearRect(0,0,W,Hh); const items = [];
+  const showE = $("ly-e").checked, showP = $("ly-p").checked, showH = $("ly-h").checked;
+  for(const n of SCENE.nodes){ if(n.layer==="equip" && !showE) continue; let col = n.color;
+    if(showH && n.type in {quai:1,hall:1}){ const z = n.id.split(":")[1]; col = mix(n.color, dcol(dens(z,t)), 0.38); }
+    if(n.props && n.props.etat === "hors service") col = "#B8B8B8";
+    boxFaces(n.id, n.pos, n.size, col, items, n.layer==="base"); }
+  for(const tr of trainsAt(t)){ const body = tr.e.delay ? "#FFE1BF" : (tr.e.um ? "#E7F4D2" : "#FAFAFA"); const cars = tr.cars;
+    for(let c=0;c<cars;c++){ const x = tr.x - c*22.5; boxFaces("train:"+tr.e.id, [x,2.3,tr.z],[21.5,3.6,3],body,items);
+      boxFaces("train:"+tr.e.id, [x,4.2,tr.z],[21.5,0.25,2.6],"#76B900",items); } }
+  const pol = CUR.cfg.seuil; if(pol && showE){ [-30,-10,10,30].forEach((x,i)=>boxFaces("agent:"+(i+1),[x,1.95,-6.2],[0.7,1.9,0.7],"#2F5D00",items)); }
+  if(showP){ const ti = Math.min(D.T-1, Math.floor(t)); for(const z in ZRECT){ const occ = CUR.r.series[z][ti]; const n = Math.min(POOL[z].length, Math.round(occ/8)); const R=ZRECT[z]; const c = dcol(dens(z,t));
+    for(let i=0;i<n;i++){ const q = POOL[z][i]; const jx = Math.sin(t*3+q.ph)*0.35, jz = Math.cos(t*2.3+q.ph)*0.2; const p = proj(q.x+jx, R.y+0.9, q.z+jz); if(p) items.push({kind:"d", p, depth:p[2], fill:c}); } } }
+  items.sort((a,b)=>b.depth-a.depth); lastFaces = [];
+  for(const it of items){ if(it.kind === "f"){ ctx.beginPath(); ctx.moveTo(it.pts[0][0], it.pts[0][1]); for(let i=1;i<4;i++) ctx.lineTo(it.pts[i][0], it.pts[i][1]); ctx.closePath();
+      ctx.fillStyle = it.fill; ctx.fill(); const sel = selected && it.id === selected; ctx.strokeStyle = sel ? "#4E7D00" : "rgba(0,0,0,0.08)"; ctx.lineWidth = sel ? 2.2 : 0.6; ctx.stroke(); lastFaces.push(it); }
+    else { const r = Math.max(1.3, cam.f*0.42/it.p[2]); ctx.beginPath(); ctx.arc(it.p[0], it.p[1], r, 0, 6.283); ctx.fillStyle = it.fill; ctx.fill(); } }
+  if($("ly-l").checked){ ctx.font = "600 12px Segoe UI, Arial"; ctx.textAlign = "center";
+    const lab = (txt, x,y,z, bg) => { const p = proj(x,y,z); if(!p) return; const w = ctx.measureText(txt).width + 10; ctx.fillStyle = bg || "rgba(255,255,255,0.92)"; ctx.fillRect(p[0]-w/2, p[1]-16, w, 18); ctx.fillStyle = bg ? "#fff" : "#1B1F23"; ctx.fillText(txt, p[0], p[1]-3); };
+    lab("Quai A · "+fr(dens("quai_A",t),2)+" p/m²", -90, 3, -8); lab("Quai B · "+fr(dens("quai_B",t),2)+" p/m²", -90, 3, 8); lab("Hall · "+fr(dens("hall",t),2)+" p/m²", 0, 4, 30); lab("Passerelle", 0, 8, 14);
+    for(const tr of trainsAt(t)){ lab(tr.e.id + (tr.e.delay ? " · +"+tr.e.delay+" min" : "") + (tr.e.um ? " · UM" : "") + " · "+tr.e.boarded+" montées", tr.x-40, 7.5, tr.z, tr.e.delay ? "#F07D00" : "#4E7D00"); }
+    if(pol) lab("Filtrage actif · 4 agents", 0, 4.5, -6.2, "#2F5D00"); }
+}
+function hitTest(px, py){ for(let i=lastFaces.length-1;i>=0;i--){ const f = lastFaces[i]; if(f.depth >= 1e9 && !f.id.startsWith("zone")) continue; if(pip(px,py,f.pts)) return f.id; } return null; }
+function pip(x,y,pts){ let c=false; for(let i=0,j=pts.length-1;i<pts.length;j=i++){ const [xi,yi]=pts[i],[xj,yj]=pts[j]; if(((yi>y)!==(yj>y)) && (x < (xj-xi)*(y-yi)/(yj-yi)+xi)) c=!c; } return c; }
+
+// ====================== Inspecteur ======================
+function inspect(id){ selected = id; let html = "", json = null;
+  if(id.startsWith("train:")){ const tid = id.slice(6); const e = CUR.r.events.find(x=>x.id===tid);
+    if(e){ html = row("Type","Transporteur planifié (train)")+row("Identifiant",tid)+row("Départ prévu", hhmm(e.t - e.delay))+row("Départ simulé", hhmm(e.t))+row("Retard", e.delay+" min")
+      +row("Capacité résiduelle", fr(e.cap)+" places"+(e.um?" (unité multiple)":""))+row("Montées", fr(e.boarded))+row("Laissés à quai", fr(e.left))+row("Source","Horaires (hypothèse ; source à brancher)");
+      json = {id, type:"mover", zone:e.zone, t_min:e.t, delay_min:e.delay, capacity:e.cap}; } }
+  else { const n = SCENE.nodes.find(x=>x.id===id) || {id, type:"agent", label:"Agent d'accueil", props:{role:"régulation des flux"}};
+    html = row("Type", n.type) + row("Libellé", n.label||id);
+    for(const k in (n.props||{})) html += row(k.replace(/_/g," "), n.props[k]);
+    if(n.type in {quai:1,hall:1}){ const z = n.id.split(":")[1]; html += row("Occupation", fr(CUR.r.series[z][Math.floor(t)])+" pers.") + row("Densité", '<span class="dot" style="background:'+dcol(dens(z,t))+'"></span>'+fr(dens(z,t),2)+" p/m²"); }
+    if(n.edt) html += row("Jumeau entreprise", Object.values(n.edt).join(" · "));
+    json = n; }
+  $("insp").innerHTML = '<div class="prop">'+html+'</div><pre class="json">'+JSON.stringify(json, null, 1)+'</pre>'
+    + (id==="escalator:A" ? '<button class="btn ghost" style="margin-top:6px" onclick="toggleEsc()">Simuler une panne (scène uniquement)</button>' : "");
+}
+const row = (k,v) => "<div>"+k+"</div><div>"+v+"</div>";
+function toggleEsc(){ const n = SCENE.nodes.find(x=>x.id==="escalator:A"); n.props.etat = n.props.etat==="en service" ? "hors service" : "en service";
+  logCmd("@scene","scene.set_property",{node:"escalator:A", etat:n.props.etat}); syncEvt("Scène → EDT : état équipement EM-A « "+n.props.etat+" » (effet sur le flux non modélisé dans la maquette)"); inspect("escalator:A"); }
+
+// ====================== Interactions ======================
+let drag = null; cv.addEventListener("mousedown", e => { drag = {x:e.clientX, y:e.clientY, th:cam.th, ph:cam.ph, moved:false}; cv.style.cursor="grabbing"; });
+window.addEventListener("mousemove", e => { if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(Math.abs(dx)+Math.abs(dy)>3) drag.moved=true;
+  cam.th = drag.th + dx*0.006; cam.ph = Math.max(0.12, Math.min(1.45, drag.ph + dy*0.005)); });
+window.addEventListener("mouseup", e => { if(drag && !drag.moved){ const r = cv.getBoundingClientRect(); const id = hitTest(e.clientX-r.left, e.clientY-r.top);
+  if(id && !id.startsWith("sol") && !id.startsWith("voie") && !id.startsWith("rail")) inspect(id); } drag = null; cv.style.cursor="grab"; });
+cv.addEventListener("wheel", e => { e.preventDefault(); cam.dist = Math.max(50, Math.min(520, cam.dist*(1+Math.sign(e.deltaY)*0.08))); }, {passive:false});
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Lecture"; };
+$("time").oninput = e => { t = parseFloat(e.target.value); };
+let lastTs = null;
+function loop(ts){ if(lastTs === null) lastTs = ts; const dt = Math.min(0.1, (ts-lastTs)/1000); lastTs = ts;
+  if(playing){ t += dt*parseFloat($("speed").value); if(t > D.T-1) t = 0; $("time").value = t; }
+  $("clock").textContent = hhmm(t); const ti = Math.floor(t);
+  [["k-a","quai_A"],["k-b","quai_B"],["k-h","hall"]].forEach(([el,z]) => { const d = dens(z,t); $(el).innerHTML = '<span class="dot" style="background:'+dcol(d)+'"></span>'+fr(d,2); });
+  $("k-l").textContent = fr(CUR.r.events.filter(e=>e.t<=ti).reduce((a,e)=>a+e.left,0));
+  draw(); requestAnimationFrame(loop); }
+function renderChips(){ $("chips").innerHTML = Object.keys(RES).map(k => '<span class="chip'+(CUR&&CUR.key===k?" on":"")+'" title="'+SCN_NAME[k]+'" onclick="pick(\''+k+'\')">'+k+'</span>').join(""); }
+function pick(k){ setScenario(k); toast(k+" · "+SCN_NAME[k]); }
+["p-d","p-r"].forEach(id => $(id).oninput = () => { $("lv-d").textContent = $("p-d").value; $("lv-r").textContent = $("p-r").value; });
+function readCfg(){ const c = {delay:parseInt($("p-d").value)}; const r = parseInt($("p-r").value)/100; if(r) c.report = r; if($("p-um").checked) c.um = true; if($("p-s").value) c.seuil = parseFloat($("p-s").value); return c; }
+function showRes(key){ const k = RES[key].k; $("p-res").innerHTML = "<b>"+key+"</b> · score "+fr(k.score,1)+" · densité max quai A "+fr(k.densite_max_quai_A,2)+" · "+k.min_alerte_total+" min en alerte · "+fr(k.laisses_a_quai)+" laissés à quai · coût "+k.cout_relatif; }
+$("p-run").onclick = () => { const c = readCfg(); logCmd("@simulation","sim.run",c); setScenario("SX", c); showRes("SX"); t = 55; renderCompare(); };
+$("p-opt").onclick = () => { const g = optimize(); const b = g[0]; logCmd("@optimiseur","optimize.grid",{combinaisons:g.length, meilleur:b.cfg, score:b.k.score}); applyCfg(b.cfg); setScenario("SX", b.cfg); showRes("SX"); t = 55; renderCompare(); };
+function applyCfg(c){ $("p-d").value = c.delay===undefined?10:c.delay; $("p-r").value = Math.round((c.report||0)*100); $("p-um").checked = !!c.um; $("p-s").value = c.seuil ? (c.seuil===1?"1.0":String(c.seuil)) : ""; $("p-d").oninput(); }
+function optimize(){ const out = []; for(const rep of [0,0.15,0.25]) for(const um of [false,true]) for(const se of [null,0.9,1.0,1.2]){
+  const c = {}; if(rep) c.report = rep; if(um) c.um = true; if(se) c.seuil = se; const r = runCfg(c); out.push({cfg:c, k:kpis(D, r, c, BASEW)}); }
+  return out.sort((a,b)=>a.k.score-b.k.score); }
+
+// ====================== HAKIM (scénario scripté + commandes libres) ======================
+const sleep = ms => new Promise(r=>setTimeout(r, ms));
+function say(who, html, cls){ const d = document.createElement("div"); d.className = "msg "+cls; d.innerHTML = '<div class="who">'+who+'</div>'+html; $("chat").appendChild(d); $("chat").scrollTop = 1e6; return d; }
+const stamp = () => new Date().toLocaleTimeString("fr-FR");
+function logCmd(agent, cmd, args){ const d = document.createElement("div"); d.innerHTML = '<span class="ag">'+stamp()+" "+agent+'</span> → '+cmd+" "+JSON.stringify(args); $("log").prepend(d); }
+let busy = false;
+async function runMain(){
+  busy = true; $("send").disabled = true;
+  const plan = [
+    ["Comprendre la demande et la reformuler","HAKIM","intent.parse",{objet:"train A0802",retard_min:10,periode:"07:00-09:00",objectif:"comparer et recommander"}],
+    ["Charger le jumeau de la gare d'Argenteuil","@scene","scene.load",{scene:SCENE.id,noeuds:SCENE.nodes.length,source:"data_gares_de_voyageurs + gabarit"}],
+    ["Retrouver la fréquentation et les hypothèses de pointe","@decouverte","data.query",{table:"dataops_dev.ai_studio.data_frequentation_gares",uic:"87381848",voyageurs_2025:STATION.voyageurs}],
+    ["Créer une branche de scène et appliquer le retard","@scene","scene.branch + scene.set_property",{branche:"sim/retard-A0802",node:"train:A0802",delay_min:10}],
+    ["Construire cinq scénarios de réponse","@simulation","scenario.create",{scenarios:["S1","S2","S3","S4","S5"]}],
+    ["Exécuter et comparer les simulations","@simulation","sim.run + sim.compare",{executions:6,horizon_min:D.T,graine:7}],
+    ["Optimiser la combinaison de leviers","@optimiseur","optimize.grid",{combinaisons:24,objectif:"score multicritère"}],
+    ["Recommander et préparer la décision","@analyste-impact + @gouvernance","decision.draft",{statut:"brouillon",validation:"humaine requise"}]];
+  const m = say("HAKIM", 'Voici mon plan de travail :<ul class="steps" id="pl">'+plan.map((p,i)=>'<li>Étape '+(i+1)+" — "+p[0]+"</li>").join("")+"</ul>", "h");
+  const lis = m.querySelectorAll("li");
+  for(let i=0;i<plan.length;i++){ lis[i].className = "run"; await sleep(650); const [ , ag, cmd, args] = plan[i]; logCmd(ag, cmd, args);
+    if(i===3){ setScenario("S1"); t = 58; } if(i===5){ renderCompare(); } if(i===6){ setScenario("S6"); t = 58; }
+    lis[i].className = "ok"; }
+  const k = RES, best = optimize()[0];
+  say("HAKIM", "Résultats (hypothèses à valider) :<br>• <b>S1 sans action</b> : densité max quai A "+fr(k.S1.k.densite_max_quai_A,2)+" p/m², "+k.S1.k.min_alerte_total+" min en alerte, "+fr(k.S1.k.laisses_a_quai)+" voyageurs laissés à quai (cumul).<br>• Meilleur scénario prédéfini : <b>S2</b> (score "+fr(k.S2.k.score,1)+").<br>• Optimum trouvé : <b>report "+Math.round((best.cfg.report||0)*100)+" %"+(best.cfg.um?" + unité multiple":"")+(best.cfg.seuil?" + filtrage "+fr(best.cfg.seuil,1):"")+"</b>, score "+fr(best.k.score,1)+" ("+best.k.min_alerte_total+" min en alerte, "+fr(best.k.laisses_a_quai)+" laissés).<br>La scène joue S6. Rien n'est exécuté dans le réel : la décision doit être validée dans le Centre de décisions.<br><button class='btn' style='margin-top:6px' onclick=\"go('compare')\">Voir la comparaison</button>", "h");
+  syncEvt("Simulation → EDT : 7 résultats de scénario écrits (twin_sim_results), recommandation au statut brouillon");
+  busy = false; $("send").disabled = false; }
+function freeCmd(txt){ const s = txt.toLowerCase().replace(",", "."); let c = Object.assign({}, CUR.cfg); let ok = false; let m;
+  if((m = s.match(/retard\s*(?:de\s*)?(\d+)/))){ c.delay = Math.min(30, parseInt(m[1])); ok = true; }
+  if((m = s.match(/report\s*(?:de\s*)?(\d+)/))){ c.report = Math.min(0.5, parseInt(m[1])/100); ok = true; }
+  if(/unit[ée] multiple|\bum\b|renfort/.test(s)){ c.um = true; ok = true; }
+  if((m = s.match(/filtrage\s*([\d.]+)/))){ c.seuil = parseFloat(m[1]); ok = true; }
+  if(/compar/.test(s)){ go("compare"); say("HAKIM","Comparaison affichée.","h"); return; }
+  if(/reset|nominal/.test(s)){ setScenario("S0"); say("HAKIM","Retour au scénario nominal S0.","h"); return; }
+  if(!ok){ say("HAKIM","Dans cette maquette je comprends : retard N, report N, unité multiple, filtrage X, compare, reset. En cible, l'intention est interprétée par le modèle et traduite en commandes typées validées par schéma.","h"); return; }
+  logCmd("@scene","scene.set_property",c); logCmd("@simulation","sim.run",c); applyCfg(c); setScenario("SX", c); renderCompare(); const k = RES.SX.k;
+  say("HAKIM","Scénario personnalisé simulé : densité max quai A "+fr(k.densite_max_quai_A,2)+" p/m², "+k.min_alerte_total+" min en alerte, "+fr(k.laisses_a_quai)+" laissés à quai, score "+fr(k.score,1)+".","h"); t = 55; }
+$("send").onclick = () => { const v = $("prompt").value.trim(); if(!v || busy) return; say("Vous", v, "u"); $("prompt").value = "";
+  if(/simul|retard/.test(v.toLowerCase()) && /compar|solution|recommand/.test(v.toLowerCase())) runMain(); else freeCmd(v); };
+
+// ====================== Comparaison ======================
+const SC_COL = {S0:"#9AA5AE",S1:"#D8232A",S2:"#A6D15A",S3:"#F2B700",S4:"#F07D00",S5:"#5E9400",S6:"#2F5D00",SX:"#1B6FB5"};
+function renderCompare(){ const keys = Object.keys(RES); const bestKey = keys.filter(k=>k!=="S0").sort((a,b)=>RES[a].k.score-RES[b].k.score)[0];
+  const cols = [["densite_max_quai_A","Densité max A",2],["min_alerte_total","Min. en alerte",0],["laisses_a_quai","Laissés à quai",0],["heures_attente_supp","H. attente supp.",0],["voyageurs_reportes","Reportés",0],["densite_max_hall","Densité max hall",2],["cout_relatif","Coût relatif",0],["score","Score",1]];
+  $("cmp-table").innerHTML = '<table class="t"><tr><th>Id</th><th>Scénario</th>'+cols.map(c=>"<th>"+c[1]+"</th>").join("")+"</tr>"+keys.map(k=>'<tr class="'+(k===bestKey?"best":"")+'"><td><span class="dot" style="background:'+SC_COL[k]+'"></span>'+k+"</td><td>"+SCN_NAME[k]+"</td>"+cols.map(c=>'<td class="n">'+fr(RES[k].k[c[0]],c[2])+"</td>").join("")+"</tr>").join("")+"</table>";
+  const W=560, Hc=230, px=40, py=16; const mx = Math.max(...keys.map(k=>RES[k].k.densite_max_quai_A))*1.1; const X = i=>px+i*(W-px-10)/(D.T-1), Y = v=>Hc-py-v/mx*(Hc-2*py);
+  let svg = '<svg viewBox="0 0 '+W+' '+Hc+'" width="100%"><rect x="'+px+'" y="'+Y(1.5)+'" width="'+(W-px-10)+'" height="'+(Y(1.0)-Y(1.5))+'" fill="#FFF1E0"/>'
+    +'<line x1="'+px+'" x2="'+(W-10)+'" y1="'+Y(1)+'" y2="'+Y(1)+'" stroke="#F07D00" stroke-dasharray="4 3"/><text x="'+(W-12)+'" y="'+(Y(1)-4)+'" font-size="10" text-anchor="end" fill="#F07D00">seuil alerte 1,0</text>';
+  for(let h=0;h<=D.T;h+=30) svg += '<text x="'+X(Math.min(h,D.T-1))+'" y="'+(Hc-2)+'" font-size="10" text-anchor="middle" fill="#5F6B76">'+hhmm(h)+"</text>";
+  for(const k of keys){ const s = RES[k].r.series.quai_A.map(v=>v/RES[k].r.zones.quai_A); svg += '<polyline fill="none" stroke="'+SC_COL[k]+'" stroke-width="'+(k===bestKey?2.6:1.4)+'" points="'+s.map((v,i)=>X(i).toFixed(1)+","+Y(v).toFixed(1)).join(" ")+'"/>'; }
+  $("ch-line").innerHTML = svg + "</svg>" + keys.map(k=>'<span style="margin-right:10px;font-size:11px"><span class="dot" style="background:'+SC_COL[k]+'"></span>'+k+"</span>").join("");
+  const bars = (key, label) => { const m = Math.max(1, ...keys.map(k=>RES[k].k[key])); return '<div style="margin-bottom:8px"><b style="font-size:12px">'+label+"</b>"+keys.map(k=>'<div style="display:flex;align-items:center;gap:6px;font-size:11px"><span style="width:24px">'+k+'</span><div style="height:11px;border-radius:3px;background:'+SC_COL[k]+';width:'+(RES[k].k[key]/m*75)+'%"></div><span>'+fr(RES[k].k[key], key==="score"?1:0)+"</span></div>").join("")+"</div>"; };
+  $("ch-bars").innerHTML = '<div class="grid2">'+bars("score","Score (bas = mieux)")+bars("laisses_a_quai","Voyageurs laissés à quai")+bars("min_alerte_total","Minutes en alerte")+bars("cout_relatif","Coût relatif (hypothèse)")+"</div>";
+  const g = optimize(); $("opt-table").innerHTML = '<table class="t"><tr><th>Rang</th><th>Report</th><th>Unité multiple</th><th>Filtrage</th><th>Densité max A</th><th>Min. alerte</th><th>Laissés</th><th>Coût</th><th>Score</th></tr>'
+    + g.slice(0,8).map((x,i)=>'<tr class="'+(i===0?"best":"")+'"><td>'+(i+1)+"</td><td>"+Math.round((x.cfg.report||0)*100)+" %</td><td>"+(x.cfg.um?"oui":"non")+"</td><td>"+(x.cfg.seuil?fr(x.cfg.seuil,1):"—")+'</td><td class="n">'+fr(x.k.densite_max_quai_A,2)+'</td><td class="n">'+x.k.min_alerte_total+'</td><td class="n">'+fr(x.k.laisses_a_quai)+'</td><td class="n">'+x.k.cout_relatif+'</td><td class="n">'+fr(x.k.score,1)+"</td></tr>").join("")+"</table>";
+  const b = RES[bestKey].k, s1 = RES.S1.k;
+  $("reco").innerHTML = "<p><b>"+bestKey+" — "+SCN_NAME[bestKey]+"</b></p><p>Par rapport à S1 (retard sans action) : minutes en alerte "+s1.min_alerte_total+" → "+b.min_alerte_total+", voyageurs laissés à quai "+fr(s1.laisses_a_quai)+" → "+fr(b.laisses_a_quai)+", heures d'attente supplémentaires "+s1.heures_attente_supp+" → "+b.heures_attente_supp+", densité max du hall "+fr(s1.densite_max_hall,2)+" → "+fr(b.densite_max_hall,2)+" p/m².</p><p style='color:#5F6B76;font-size:12px'>Points de vigilance : le filtrage déplace la densité vers le hall ; le report suppose une alternative disponible (non modélisée) ; seuils, coûts et pondérations à valider par les métiers. Robustesse vérifiée sur 20 tirages aléatoires dans l'étude (classement inchangé).</p>"; }
+$("to-dec").onclick = () => { toast("Décision D-0001 créée au statut « en attente de validation » dans le Centre de décisions. Aucune action réelle exécutée."); logCmd("@gouvernance","decision.submit",{id:"D-0001",statut:"en_attente",valideur:"responsable de gare (à désigner)"}); syncEvt("Décision D-0001 soumise au Centre de décisions de l'Enterprise Twin (validation humaine)"); };
+$("play-best").onclick = () => { const keys = Object.keys(RES).filter(k=>k!=="S0").sort((a,b)=>RES[a].k.score-RES[b].k.score); setScenario(keys[0]); t = 55; go("studio"); };
+
+// ====================== Agents, synchronisation, architecture ======================
+const AG_SYS = [["@decouverte","AG01 · Découverte des données","existant",["Explorer le catalogue UC","Profiler les tables","Identifier actifs physiques (gares, équipements)"],["list_tables","describe_table","execute_sql (lecture)"]],
+  ["@architecte","AG10 · Enterprise Architect","existant",["Data Mesh / Agent Mesh","Rattacher la scène aux domaines"],["mesh_architect","eia_architectures"]],
+  ["@builder","AG09 · Builder","existant",["Générer brouillons d'agents et d'outils","Fiches Valider / Refuser"],["hakim_write_tools (brouillon)"]],
+  ["@gouvernance","AG08 · Gouvernance","existant",["Contrôler droits et autonomie","Préparer la décision","Tracer copilot_actions"],["policy_engine (à brancher)","decision.submit"]]];
+const AG_PHY = [["@scene","Scene Builder","à créer",["Générer la scène depuis données + gabarits","Créer, déplacer, modifier des objets","Brancher les sources (twin_links)"],["scene.load / create / add / set_property / branch / diff"]],
+  ["@simulation","Scenario Lab","à créer",["Construire des scénarios","Exécuter le moteur générique","Comparer, tester la robustesse"],["scenario.create","sim.run","sim.compare","sim.sweep"]],
+  ["@optimiseur","Optimizer","à créer",["Explorer des leviers sous contraintes","Score multicritère","Front de Pareto"],["optimize.grid","optimize.milp (OR-Tools, V1+)"]],
+  ["@analyste-impact","Impact Analyst","à créer",["Expliquer les écarts","Chiffrer l'impact","Rédiger la recommandation"],["render_chart","generate_report","decision.draft"]],
+  ["@sync","Twin Sync","à créer",["Maintenir les correspondances","Publier résultats vers l'EDT","Détecter dérives données / scène"],["twin.link","twin.publish","twin.drift"]]];
+function card(a){ return '<div class="node"><h4>'+a[0]+' <span class="badge '+(a[2]==="existant"?"ex":"new")+'">'+a[2]+'</span></h4><div class="r">'+a[1]+'</div><b style="font-size:11px">Compétences</b><ul>'+a[3].map(x=>"<li>"+x+"</li>").join("")+'</ul><b style="font-size:11px">Outils</b><ul>'+a[4].map(x=>"<li><code>"+x+"</code></li>").join("")+"</ul></div>"; }
+function renderAgents(){ $("org").innerHTML = '<div class="node u"><h4>Utilisateur</h4><div class="r">Demande en langage naturel, valide les décisions</div></div><div class="conn"></div>'
+  +'<div class="node hk"><h4>HAKIM · orchestrateur</h4><div class="r">Seul agent qui écrit (après confirmation) · plan de travail · délégation 6 échanges / 120 s · audit copilot_actions</div></div><div class="conn"></div>'
+  +'<div class="orow"><div class="grp"><span class="gt">Enterprise Digital Twin · agents système existants</span><div class="orow">'+AG_SYS.map(card).join("")+'</div></div></div>'
+  +'<div class="orow"><div class="grp"><span class="gt">Physical Digital Twin · agents système proposés (lecture / proposition, écriture en branche de simulation seulement)</span><div class="orow">'+AG_PHY.map(card).join("")+"</div></div></div>"; }
+const LINKS = [["Unité « Gare d'Argenteuil »","scene:gare_ARW","1-1","data_gares_de_voyageurs (UIC 87381848)"],["Zone Quai A","zone:quai_A","1-1","plan de gare (absent, hypothèse)"],["Zone Hall","zone:hall","1-1","plan de gare (absent, hypothèse)"],
+  ["KPI Fréquentation 2025","zone:hall.props","n-1","data_frequentation_gares"],["Ressource Train A0802","mover:A0802","1-1","horaires (source à brancher)"],["Équipement EM-A","escalator:A","1-1","référentiel équipements (à identifier)"],
+  ["Équipe Analyse TER & Gares","scene:gare_ARW","n-n","teams (DISCOVERY)"],["Décision D-0001","sim:S6","1-1","Centre de décisions (à créer)"]];
+function renderSync(){ $("edt").innerHTML = "<ul><li>Organisation, unités, équipes (Analyse TER & Gares)</li><li>Agents IA, HAKIM, Agent Mesh</li><li>KPI : fréquentation, régularité, confort (à créer)</li><li>Objectifs, missions, Centre de décisions</li><li>Gouvernance : droits, autonomie N0-N5</li></ul>";
+  $("pdt").innerHTML = "<ul><li>Graphe de scène : zones, équipements, voies</li><li>Ressources mobiles : trains, agents</li><li>Flux : voyageurs (sources, profils)</li><li>Scénarios, branches, exécutions</li><li>Résultats temporels et KPI physiques</li></ul>";
+  $("flows").innerHTML = ['<b>① Données → Scène</b><br>lots Delta / Change Data Feed, @sync','<b>② EDT → Scénario</b><br>objectifs, contraintes, leviers autorisés','<b>③ Simulation → EDT</b><br>KPI, comparaison, recommandation (brouillon)','<b>④ Décision validée → Mission</b><br>Centre de décisions, exécution réelle hors MVP'].map(x=>'<div class="arrow">'+x+"</div>").join("");
+  $("links").innerHTML = '<table class="t"><tr><th>Entité EDT</th><th>Nœud PDT</th><th>Card.</th><th>Source</th></tr>'+LINKS.map(l=>"<tr>"+l.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("")+"</table>"; }
+function syncEvt(txt){ const d = document.createElement("div"); d.innerHTML = '<span class="tm">'+stamp()+"</span>"+txt; $("journal").prepend(d); }
+function renderArchi(){ const L = [["1 · Expérience","Digital Twin Studio (page Streamlit « Jumeaux »)",["Composant 3D (Three.js embarqué)","Timeline / lecture","Inspecteur","Comparateur","HAKIM"]],
+  ["2 · Orchestration","HAKIM + agents système",["Tool registry","Plan de travail","Confirmations","policy_engine (à brancher)","copilot_actions"]],
+  ["3 · Core Physical Twin (Python pur)","indépendant du secteur et de Databricks",["SceneGraph + commandes typées","Scene Generator (gabarits + LLM)","Simulation Kernel (temps discret + événements)","Scenario Manager (branches)","Optimizer","KPI Engine"]],
+  ["4 · Providers","interfaces interchangeables (V0.1)",["DataProvider","LLMProvider","SceneStore (à créer)","SimRunner local / Job (à créer)","RenderProvider (à créer)"]],
+  ["5 · Plateforme","Databricks aujourd'hui",["Delta + Unity Catalog (twin_*)","Foundation Model APIs","Jobs serverless (balayages)","Volumes (glTF)","MLflow (calibrage)"]],
+  ["V3 · NVIDIA (plus tard)","via RenderProvider / SimRunner",["OpenUSD","Omniverse Kit streaming","Isaac Sim / PhysX","Cosmos","GPU Model Serving"]]];
+  $("layers").innerHTML = L.map((l,i)=>'<div class="layer"><b>'+l[0]+'</b> — '+l[1]+"<br>"+l[2].map(x=>'<span class="bx'+(i===5?" nv":"")+'">'+x+"</span>").join("")+"</div>").join("");
+  const LOTS = [["P0","Cadrage, spike rendu 3D dans Streamlit, critères","2 sem."],["P1","Graphe de scène, commandes typées, tables twin_*","3 sem."],["P2","Générateur de scène depuis les données","3 sem."],["P3","Outils agents 3D, HAKIM, audit","3 sem."],["P4","Moteur de simulation générique","4 sem."],["P5","Scénarios, comparaison, optimisation","2 sem."],["P6","Digital Twin Studio (UI)","4 sem."],["P7","Synchronisation EDT, Centre de décisions","2 sem."],["P8","Cas gare, recette, documentation","2 sem."]];
+  $("lots").innerHTML = '<table class="t"><tr><th>Lot</th><th>Contenu</th><th>Durée</th></tr>'+LOTS.map(l=>"<tr><td>"+l.join("</td><td>")+"</td></tr>").join("")+"</table><div style='font-size:11px;color:var(--mut);margin-top:4px'>Détail des charges, coûts et risques : classeur DISCOVERY_AI_3D_Simulation_Study.xlsx. Lots partiellement parallélisables.</div>";
+  $("nv").innerHTML = '<table class="t"><tr><th>Capacité</th><th>Sans NVIDIA (MVP)</th><th>Avec NVIDIA (V3)</th></tr>'+[["Rendu","Navigateur, WebGL, scènes moyennes","Photoréaliste RTX, streaming"],["Physique","Flux, files, cinématique simple","PhysX, robotique, capteurs"],["Format","glTF + JSON de scène","OpenUSD, collaboration live"],["Génération 3D","Gabarits + primitives + LLM","Modèles génératifs 3D sur GPU"],["Échelle","Une gare, quelques milliers d'agents","Sites multiples, très grand nombre d'agents"]].map(r=>"<tr><td>"+r.join("</td><td>")+"</td></tr>").join("")+"</table>"; }
+
+function go(v){ document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.v===v)); document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on", s.id==="v-"+v)); if(v==="studio") setTimeout(resize, 0); }
+document.querySelectorAll("#nav button").forEach(b => b.onclick = () => go(b.dataset.v));
+let toastT = null; function toast(m){ const el = $("toast"); el.textContent = m; el.style.display = "block"; clearTimeout(toastT); toastT = setTimeout(()=>el.style.display="none", 4200); }
+
+// ====================== Démarrage ======================
+initResults(); setScenario("S0"); renderCompare(); renderAgents(); renderSync(); renderArchi();
+say("HAKIM", "Bonjour. La scène de la gare d'Argenteuil a été générée à partir des données DISCOVERY (gare ARW, 16 785 837 voyageurs en 2025) et d'un gabarit « gare 2 quais ». Les dimensions et horaires sont des hypothèses. Envoyez la demande proposée ou une commande libre.", "h");
+syncEvt("Scène scene:gare_ARW v1 générée (" + SCENE.nodes.length + " nœuds) et liée à l'unité « Gare d'Argenteuil »");
+logCmd("@scene","scene.create",{scene:SCENE.id, gabarit:"gare_2_quais", noeuds:SCENE.nodes.length});
+window.addEventListener("resize", resize); resize(); requestAnimationFrame(loop);
+
+</script></body></html>

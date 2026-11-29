@@ -15,6 +15,7 @@ from typing import Any
 from backend import teams as T
 from backend import tool_builder as tb
 from backend.tool_registry import ToolContext, ToolError
+from tools.common import reader
 from tools.hakim_tools import Platform, _find_agent, _p
 
 HAKIM_TOOL_KINDS = ("sql_template", "uc_function", "http_connection")
@@ -204,7 +205,7 @@ def verifier_outil(ctx: ToolContext, brouillon_id: str, arguments_test: dict | N
     d = _draft(p, brouillon_id, "outil")
     draft = d["draft"]
     existing = {s.tool_id: s for s in p.repo.list_tools()}
-    c = tb.check(draft, existing, p.user, sql=ctx.sql)
+    c = tb.check(draft, existing, p.user, sql=reader(ctx))     # DESCRIBE / EXPLAIN avec les droits de l'utilisateur
     if not c.ok:
         d.pop("test", None)
         return {"ok": False, "erreurs": c.errors, "avertissements": c.warnings}
@@ -239,18 +240,20 @@ def tester_appel_http(ctx, p, brouillon_id: str, arguments: dict | None = None, 
 def lister_connexions(ctx: ToolContext) -> dict:
     """Connexions HTTP Unity Catalog visibles avec les droits de l'utilisateur (system_* exclues)."""
     _p(ctx)
+    from backend.providers.catalog import catalog_ops
+    ops = catalog_ops(reader(ctx))      # R8 : SHOW CONNECTIONS dans la couche 4
+    if ops is None:
+        raise ToolError("Liste des connexions indisponible chez ce fournisseur de données.")
     try:
-        rows = ctx.sql.query("SHOW CONNECTIONS", row_limit=200).get("rows") or []
+        conns = ops.list_connections()
     except Exception as e:  # noqa: BLE001
         raise ToolError(f"Liste des connexions inaccessible : {str(e)[:300]}") from e
-    pick = lambda r, *ks: next((r[k] for k in ks if r.get(k) not in (None, "")), None)  # noqa: E731
     out = []
-    for r in rows:
-        name, kind = str(pick(r, "name", "connection_name") or ""), str(pick(r, "connection_type", "type") or "")
+    for r in conns:
+        name, kind = r.get("name") or "", r.get("type") or ""
         if not name or name.lower().startswith("system_") or kind.upper() != "HTTP":
             continue
-        out.append({"connexion": name, "type": kind, "proprietaire": pick(r, "owner"),
-                    "commentaire": pick(r, "comment")})
+        out.append({"connexion": name, "type": kind, "proprietaire": r.get("owner"), "commentaire": r.get("comment")})
     res = {"nombre": len(out), "connexions": out}
     if not out:
         res["note"] = ("Aucune connexion HTTP visible. Sa création (CREATE CONNECTION ... TYPE HTTP) est réservée à un "

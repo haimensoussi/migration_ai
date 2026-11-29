@@ -12,6 +12,13 @@ import json
 import re
 from typing import Any
 
+from backend.providers.dialect import DATABRICKS, SqlDialect, dialect_of
+
+KPI_INT = ("conversations", "utilisateurs", "questions", "reponses", "latence_max_ms", "appels_outils",
+           "appels_succes", "appels_erreur", "appels_refuse")
+KPI_FLOAT = ("latence_moy_ms", "taux_succes_outils", "duree_outil_moy_ms")
+KPI_MAX_ROWS = 5000      # = limite d'écriture atomique du fournisseur : au-delà, refus explicite (jamais de découpage)
+
 DOMAINES = ["Supply Chain", "PTE", "UDR", "Transverse"]
 STATUTS = {"a_valider": "À valider", "valide": "Validé", "refuse": "Refusé"}
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$", re.I)
@@ -134,37 +141,51 @@ def summarize_kpi(rows: list[dict]) -> dict:
             "latence_moy_ms": round(lat / rep) if rep else None}
 
 
-def kpi_refresh_sql(kpi_table: str, conv_table: str, calls_table: str, days: int) -> str:
-    """Recalcul idempotent des N derniers jours (une seule instruction : remplacement atomique de la fenêtre)."""
-    n = int(days)
-    if not 1 <= n <= 3660:
-        raise ValueError("days doit être compris entre 1 et 3660")
-    win = f"date_sub(current_date(), {n - 1})"
+def kpi_window_start(days: int, today: dt.date | None = None) -> dt.date:
+    """Premier jour de la fenêtre glissante de N jours (jour courant UTC inclus)."""
+    if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 3660:
+        raise ValueError("days doit être un entier compris entre 1 et 3660")
+    return (today or dt.datetime.now(dt.timezone.utc).date()) - dt.timedelta(days=days - 1)
+
+
+def kpi_window_query(conv_table: str, calls_table: str, d: SqlDialect = DATABRICKS) -> str:
+    """R6 : agrégats quotidiens par agent depuis :debut (lecture seule, fragments du dialecte, GROUP BY explicite).
+
+    Sémantique identique à l'ancienne instruction de remplacement Databricks (avant R6) : mêmes filtres, mêmes agrégats, jointure complète."""
+    day, start = d.date_of("created_at"), "CAST(:debut AS DATE)"
     return f"""
-INSERT INTO {kpi_table} REPLACE WHERE jour >= {win}
 WITH conv AS (
-  SELECT to_date(created_at) AS jour, agent_id,
+  SELECT {day} AS jour, agent_id,
          count(DISTINCT conversation_id) AS conversations,
          count(DISTINCT user_name) AS utilisateurs,
-         count_if(role = 'user') AS questions,
-         count_if(role = 'assistant' AND latency_ms IS NOT NULL) AS reponses,
+         {d.count_if("role = 'user'")} AS questions,
+         {d.count_if("role = 'assistant' AND latency_ms IS NOT NULL")} AS reponses,
          avg(CASE WHEN role = 'assistant' THEN latency_ms END) AS latence_moy_ms,
          max(CASE WHEN role = 'assistant' THEN latency_ms END) AS latence_max_ms
-  FROM {conv_table} WHERE to_date(created_at) >= {win} GROUP BY ALL),
+  FROM {conv_table} WHERE {day} >= {start} GROUP BY {day}, agent_id),
 calls AS (
-  SELECT to_date(created_at) AS jour, agent_id, count(*) AS appels_outils,
-         count_if(status = 'succes') AS appels_succes, count_if(status = 'erreur') AS appels_erreur,
-         count_if(status = 'refuse') AS appels_refuse, avg(duration_ms) AS duree_outil_moy_ms
-  FROM {calls_table} WHERE to_date(created_at) >= {win} GROUP BY ALL)
+  SELECT {day} AS jour, agent_id, count(*) AS appels_outils,
+         {d.count_if("status = 'succes'")} AS appels_succes, {d.count_if("status = 'erreur'")} AS appels_erreur,
+         {d.count_if("status = 'refuse'")} AS appels_refuse, avg(duration_ms) AS duree_outil_moy_ms
+  FROM {calls_table} WHERE {day} >= {start} GROUP BY {day}, agent_id)
 SELECT coalesce(c.jour, t.jour) AS jour, coalesce(c.agent_id, t.agent_id) AS agent_id,
        coalesce(c.conversations, 0) AS conversations, coalesce(c.utilisateurs, 0) AS utilisateurs,
        coalesce(c.questions, 0) AS questions, coalesce(c.reponses, 0) AS reponses,
-       CAST(c.latence_moy_ms AS DOUBLE) AS latence_moy_ms, CAST(c.latence_max_ms AS BIGINT) AS latence_max_ms,
+       c.latence_moy_ms AS latence_moy_ms, c.latence_max_ms AS latence_max_ms,
        coalesce(t.appels_outils, 0) AS appels_outils, coalesce(t.appels_succes, 0) AS appels_succes,
        coalesce(t.appels_erreur, 0) AS appels_erreur, coalesce(t.appels_refuse, 0) AS appels_refuse,
-       CASE WHEN t.appels_outils > 0 THEN t.appels_succes / t.appels_outils END AS taux_succes_outils,
-       CAST(t.duree_outil_moy_ms AS DOUBLE) AS duree_outil_moy_ms, current_timestamp() AS computed_at
+       CASE WHEN t.appels_outils > 0 THEN 1.0 * t.appels_succes / t.appels_outils END AS taux_succes_outils,
+       t.duree_outil_moy_ms AS duree_outil_moy_ms
 FROM conv c FULL OUTER JOIN calls t ON c.jour = t.jour AND c.agent_id = t.agent_id"""
+
+
+def kpi_typed_rows(rows: list[dict], computed_at: dt.datetime) -> list[dict]:
+    """Valeurs typées (les résultats SQL arrivent en texte) ; toutes les colonnes de agent_kpi_daily (O4)."""
+    def num(v, f):
+        return None if v is None or v == "" else f(float(v)) if f is int else f(v)
+    return [{"jour": str(r["jour"])[:10], "agent_id": r["agent_id"],
+             **{k: num(r.get(k), int) for k in KPI_INT}, **{k: num(r.get(k), float) for k in KPI_FLOAT},
+             "computed_at": computed_at} for r in rows]
 
 
 class ContractRepository:
@@ -183,9 +204,11 @@ class ContractRepository:
         return out
 
     def latest_all(self) -> dict[str, dict]:
+        # R6 : sous-requête standard au lieu du filtre de fenêtrage propre à Databricks
         r = self.sql.query(f"""
-            SELECT * FROM {self.s.table('agent_contracts')}
-            QUALIFY row_number() OVER (PARTITION BY agent_id ORDER BY version DESC) = 1""")
+            SELECT c.* FROM {self.s.table('agent_contracts')} c
+            JOIN (SELECT agent_id, max(version) AS v FROM {self.s.table('agent_contracts')} GROUP BY agent_id) m
+              ON c.agent_id = m.agent_id AND c.version = m.v""")
         return {x["agent_id"]: self._row(x) for x in r["rows"]}
 
     def latest(self, agent_id: str) -> dict | None:
@@ -220,16 +243,26 @@ class ContractRepository:
              "u": user})
         return version
 
-    def refresh_kpi(self, days: int = 35) -> None:
-        self.sql.execute(kpi_refresh_sql(self.s.table("agent_kpi_daily"), self.s.table("conversations"),
-                                         self.s.table("tool_calls"), days))
+    def refresh_kpi(self, days: int = 35) -> int:
+        """Recalcul idempotent des N derniers jours : lecture des agrégats puis UN replace_where de la fenêtre.
+
+        Atomicité : la fenêtre est remplacée en une seule instruction (tout ou rien) ; même borne pour la lecture et
+        le remplacement (:debut). Au-delà de KPI_MAX_ROWS lignes, refus explicite plutôt qu'un découpage."""
+        start = kpi_window_start(int(days))
+        r = self.sql.query(kpi_window_query(self.s.table("conversations"), self.s.table("tool_calls"),
+                                            dialect_of(self.sql)), {"debut": start.isoformat()},
+                           row_limit=KPI_MAX_ROWS + 1)
+        rows = r.get("rows") or []
+        if r.get("truncated") or len(rows) > KPI_MAX_ROWS:
+            raise ValueError(f"Fenêtre de {days} jours : plus de {KPI_MAX_ROWS} lignes, réduire la fenêtre.")
+        return self.sql.replace_where(self.s.full_name("agent_kpi_daily"), {"jour": (">=", start)},
+                                      kpi_typed_rows(rows, dt.datetime.now(dt.timezone.utc)))
 
     def kpi_rows(self, days: int = 30, agent_id: str | None = None) -> list[dict]:
-        n = int(days)
+        start = kpi_window_start(int(days))
         where = "AND agent_id = :a" if agent_id else ""
-        r = self.sql.query(f"SELECT * FROM {self.s.table('agent_kpi_daily')} WHERE jour >= "
-                           f"date_sub(current_date(), {n - 1}) {where} ORDER BY jour",
-                           {"a": agent_id} if agent_id else None)
+        r = self.sql.query(f"SELECT * FROM {self.s.table('agent_kpi_daily')} WHERE jour >= CAST(:debut AS DATE) "
+                           f"{where} ORDER BY jour", {"debut": start.isoformat(), **({"a": agent_id} if agent_id else {})})
         return r["rows"]
 
     def kpi_by_agent(self, days: int = 30) -> dict[str, dict]:

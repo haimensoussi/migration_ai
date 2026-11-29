@@ -18,25 +18,23 @@ st.caption("EIA Transformation Center : du patrimoine de données à l'architect
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def _catalogs(_w, user: str) -> dict:
-    """Catalogues visibles par l'utilisateur, avec leur nature (fédéré = connexion externe Unity Catalog)."""
-    out = {}
-    for c in _w.catalogs.list():
-        kind = getattr(getattr(c, "catalog_type", None), "value", "") or ""
-        conn = getattr(c, "connection_name", None)
-        out[c.name] = {"FOREIGN_CATALOG": "fédéré" + (f" : {conn}" if conn else ""),
-                       "DELTASHARING_CATALOG": "Delta Sharing", "SYSTEM_CATALOG": "système"}.get(kind, "")
-    return out
+def _catalogs(_dp, user: str) -> dict:
+    """Catalogues visibles par l'utilisateur, avec leur nature (fédéré = connexion externe Unity Catalog).
+
+    R8 (N3) : via le DataProvider de l'utilisateur (capacité de catalogue) ; sans capacité, noms seuls."""
+    from backend.providers.catalog import catalog_ops
+    ops = catalog_ops(_dp)
+    return ops.catalog_kinds() if ops is not None else {c: "" for c in _dp.list_catalogs()}
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def _schemas(_w, user: str, catalog: str) -> list:
-    return sorted(s.name for s in _w.schemas.list(catalog_name=catalog) if s.name != "information_schema")
+def _schemas(_dp, user: str, catalog: str) -> list:
+    return sorted(s for s in _dp.list_schemas(catalog) if s != "information_schema")
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def _tables(_w, user: str, catalog: str, schema: str) -> list:
-    return sorted(((t.name, t.comment or "") for t in _w.tables.list(catalog_name=catalog, schema_name=schema)),
+def _tables(_dp, user: str, catalog: str, schema: str) -> list:
+    return sorted(((t["name"], t.get("comment") or "") for t in _dp.list_tables(catalog, schema, details=True)),
                   key=lambda x: x[0])
 
 try:
@@ -149,7 +147,7 @@ with t2:
                    + (f", {len(per['tables'])} table(s)" if per["tables"] else f", tables {per['prefix']}*"))
     else:
         try:
-            cats = _catalogs(w, me)
+            cats = _catalogs(state.user_providers().data, me)
         except Exception as e:  # noqa: BLE001
             error_box("Liste des catalogues impossible", e)
             cats = {}
@@ -158,7 +156,7 @@ with t2:
                            index=names_c.index(per["catalog"]),
                            format_func=lambda c: f"{c} ({cats[c]})" if cats.get(c) else c, key=f"eia_cat_{plan_id}")
         try:
-            schemas = _schemas(w, me, cat)
+            schemas = _schemas(state.user_providers().data, me, cat)
         except Exception as e:  # noqa: BLE001
             error_box("Liste des schémas impossible", e)
             schemas = []
@@ -171,7 +169,7 @@ with t2:
         tables_uc = []
         if sch:
             try:
-                tables_uc = _tables(w, me, cat, sch)
+                tables_uc = _tables(state.user_providers().data, me, cat, sch)
             except Exception as e:  # noqa: BLE001
                 error_box("Liste des tables impossible", e)
         names_t = [n for n, _ in tables_uc]
@@ -189,10 +187,9 @@ with t2:
                      disabled=not sel or len(sel) > T.MAX_TABLES):
             def _run():
                 svc.set_perimeter(plan_id, me, cat, sch, sel)
+                dp = state.user_providers().data      # R6 : métadonnées et profils via le contrat, identité utilisateur
                 svc.set_discovery(plan_id, me, T.discover(
-                    lambda c, sc: list(w.tables.list(catalog_name=c, schema_name=sc)), sql, cat, sch, prefix=None,
-                    tables=sel,
-                    tags=lambda c, sc: (sql.query(T.column_tags_query(c), {"schema": sc}) or {}).get("rows", [])))
+                    T.provider_lister(dp), dp, cat, sch, prefix=None, tables=sel, tags=T.provider_tags(dp)))
             with st.spinner("Lecture de la structure et calcul des statistiques..."):
                 act("Découverte impossible", _run, "Périmètre et découverte enregistrés.")
     if not d:

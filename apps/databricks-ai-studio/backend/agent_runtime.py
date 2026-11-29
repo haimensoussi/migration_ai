@@ -12,6 +12,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from backend.llm_calls import call_model
 from backend.tool_registry import ToolContext, ToolError, ToolRegistry, ToolSpec
 
 MAX_TOOL_RESULT_CHARS = 12000
@@ -69,7 +70,7 @@ def system_prompt(cfg: AgentConfig, tools: dict[str, ToolSpec]) -> str:
 
 
 class AgentRuntime:
-    def __init__(self, model, registry: ToolRegistry, ctx: ToolContext,
+    def __init__(self, model, registry: ToolRegistry, ctx: ToolContext,   # model : LLMProvider (R7)
                  on_tool_event: Callable[[ToolEvent], None] | None = None,
                  before_confirm: Callable[[str, dict, list[dict]], str | None] | None = None):
         self.model, self.registry, self.ctx, self.on_tool_event = model, registry, ctx, on_tool_event
@@ -108,16 +109,13 @@ class AgentRuntime:
                     text = f"Arrêt : nombre maximal d'itérations ({cfg.max_iterations}) atteint."
                     messages.append({"role": "assistant", "content": text})
                     return result(final_text=text)
-                if self.on_text and hasattr(self.model, "chat_stream"):
+                # R7 : appel centralisé sur le contrat LLMProvider (streaming si affichage au fil de l'eau)
+                stream = self.on_text if self.on_text and hasattr(self.model, "chat_stream") else None
+                if stream:
                     self.on_text(None)
-                    resp = self.model.chat_stream(cfg.model_endpoint, messages, tools=payload,
-                                                  temperature=cfg.temperature, on_text=self.on_text)
-                else:
-                    resp = self.model.chat(cfg.model_endpoint, messages, tools=payload, temperature=cfg.temperature)
+                resp = call_model(self.model, cfg.model_endpoint, messages, tools=payload,
+                                  temperature=cfg.temperature, on_text=stream, usage=usage)
                 model_calls += 1
-                for k, v in (resp.get("usage") or {}).items():
-                    if isinstance(v, (int, float)):
-                        usage[k] = usage.get(k, 0) + v
                 msg = resp["message"]
                 messages.append(msg)
                 calls = msg.get("tool_calls") or []

@@ -147,7 +147,7 @@ def ctx(runner=True, pending=None):
     teams = types.SimpleNamespace(list_teams=lambda: TEAMS)
     p = Platform(repo, teams, "u@sncf.fr", False, {}, contracts=lambda: CONTRACTS,
                  team_runner=team_runner if runner else None)
-    return ToolContext(sql=None, workspace=None, user_email="u@sncf.fr", platform=p), rt, seen
+    return ToolContext(user_email="u@sncf.fr", platform=p), rt, seen
 
 
 REG = ToolRegistry(hakim.TOOLS)

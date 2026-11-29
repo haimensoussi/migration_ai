@@ -17,7 +17,7 @@ class Sql:
 
 
 def ctx():
-    return ToolContext(sql=Sql(), workspace=None, user_email="a@sncf.fr", max_rows=200)
+    return ToolContext(data=Sql(), user_email="a@sncf.fr", max_rows=200)
 
 
 def test_published_read_only_spec():

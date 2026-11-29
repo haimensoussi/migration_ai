@@ -9,13 +9,15 @@ from typing import Any
 
 from databricks.sdk import WorkspaceClient
 
-
-class SqlError(RuntimeError):
-    pass
+from backend.providers.errors import DataError, DataTimeout
 
 
-class SqlTimeout(SqlError):
-    pass
+class SqlError(DataError):
+    """Nom historique conservé ; hérite de l'erreur normalisée DataError (toujours un RuntimeError)."""
+
+
+class SqlTimeout(SqlError, DataTimeout):
+    """Nom historique conservé ; est aussi un DataTimeout."""
 
 
 def _param(name: str, value: Any) -> dict:

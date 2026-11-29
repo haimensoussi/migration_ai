@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from backend.sql_guard import SqlGuardError, check_read_only, extract_table_refs
-from backend.tool_registry import ToolContext, ToolError, ToolPermissionError
+from backend.tool_registry import ToolContext, ToolPermissionError
+from tools.common import reader
 
 
 def checked_statement(ctx: ToolContext, query: str) -> str:
@@ -26,6 +27,6 @@ def checked_statement(ctx: ToolContext, query: str) -> str:
 def execute_sql(ctx: ToolContext, query: str, limit: int = 100) -> dict:
     statement = checked_statement(ctx, query)
     n = max(1, min(int(limit), ctx.max_rows))
-    r = ctx.sql.query(statement, row_limit=n)
+    r = reader(ctx).query(statement, row_limit=n)
     return {"colonnes": r["columns"], "lignes": r["rows"], "nombre_lignes": len(r["rows"]),
             "tronque": r["truncated"], "limite": n}

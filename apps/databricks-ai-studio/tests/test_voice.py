@@ -94,14 +94,14 @@ def _fake_tool(ctx, recherche=""):
 def test_run_tool_refuses_non_whitelisted(monkeypatch):
     reg = ToolRegistry([ToolSpec("creer_agent", "x", "c", "d", {"type": "object", "properties": {}}, {},
                                  "tools.x:y", read_only=False, requires_confirmation=True)])
-    ev, out = voice.run_tool(reg, ToolContext(sql=None, workspace=None), "creer_agent", "{}", "c1")
+    ev, out = voice.run_tool(reg, ToolContext(), "creer_agent", "{}", "c1")
     assert ev.status == "erreur" and "non autorisé" in json.loads(out)["erreur"]
 
 
 def test_run_tool_executes_and_strips_ui(monkeypatch):
     from backend import tool_registry
     monkeypatch.setattr(tool_registry, "resolve_executor", lambda p: _fake_tool)
-    ev, out = voice.run_tool(_registry(), ToolContext(sql=None, workspace=None), "lister_agents",
+    ev, out = voice.run_tool(_registry(), ToolContext(), "lister_agents",
                              '{"recherche": "qualité"}', "c2")
     assert ev.status == "succes" and ev.call_id == "c2" and ev.arguments == {"recherche": "qualité"}
     data = json.loads(out)
@@ -111,9 +111,9 @@ def test_run_tool_executes_and_strips_ui(monkeypatch):
 def test_run_tool_bad_json_and_unknown_arg(monkeypatch):
     from backend import tool_registry
     monkeypatch.setattr(tool_registry, "resolve_executor", lambda p: _fake_tool)
-    ev, out = voice.run_tool(_registry(), ToolContext(sql=None, workspace=None), "lister_agents", "{pas json", "c3")
+    ev, out = voice.run_tool(_registry(), ToolContext(), "lister_agents", "{pas json", "c3")
     assert ev.status == "erreur" and "JSON" in out
-    ev, out = voice.run_tool(_registry(), ToolContext(sql=None, workspace=None), "lister_agents", '{"x": 1}', "c4")
+    ev, out = voice.run_tool(_registry(), ToolContext(), "lister_agents", '{"x": 1}', "c4")
     assert ev.status == "erreur" and "inconnus" in out
 
 
@@ -123,7 +123,7 @@ def test_run_tool_technical_error_is_labelled(monkeypatch):
     def boom(ctx, **k):
         raise ValueError("panne")
     monkeypatch.setattr(tool_registry, "resolve_executor", lambda p: boom)
-    ev, out = voice.run_tool(_registry(), ToolContext(sql=None, workspace=None), "lister_agents", "{}", "c5")
+    ev, out = voice.run_tool(_registry(), ToolContext(), "lister_agents", "{}", "c5")
     assert ev.status == "erreur" and "Erreur technique" in ev.error
 
 

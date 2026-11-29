@@ -23,6 +23,7 @@ import zipfile
 from xml.sax.saxutils import escape
 
 from backend.tool_registry import ToolContext, ToolError
+from tools.common import reader
 from tools.sql_tools import checked_statement
 
 MAX_SHEETS = 10
@@ -290,7 +291,7 @@ def export_excel(ctx: ToolContext, titre: str, feuilles: list, limite: int = DEF
             continue
         stmt = checked_statement(ctx, f["requete"])
         try:
-            r = ctx.sql.query(stmt, row_limit=n)
+            r = reader(ctx).query(stmt, row_limit=n)
         except Exception as e:  # noqa: BLE001
             raise ToolError(f"Feuille {i} « {name} » : {str(e)[:400]}") from e
         rows = r.get("rows") or []

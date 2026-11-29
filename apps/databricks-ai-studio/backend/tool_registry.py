@@ -59,16 +59,19 @@ class ToolSpec:
 @dataclass
 class ToolContext:
     """Ressources mises à disposition des outils, toutes sous l'identité de l'utilisateur."""
-    sql: Any                       # SqlClient utilisateur
-    workspace: Any                 # WorkspaceClient utilisateur
     allowed_tables: list[str] = field(default_factory=list)
     max_rows: int = 200
     conversation_id: str = ""      # transmis aux outils externes (ex. sessionId Power Automate)
     user_email: str = ""
     delegate: Any = None           # orchestration : fonction (agent, question) -> résultat, fournie au superviseur
     platform: Any = None           # copilote HakimAI : accès en lecture à la plateforme, filtré par les droits
-    app_sql: Any = None            # SqlClient du service principal (boîte d'échange des flux uniquement)
     agent_id: str = ""             # agent en cours d'exécution (renseigné par le runtime, journalisation)
+    # Fournisseurs assemblés par backend.providers.factory (R3) ; R9 : alias historiques sql / workspace / app_sql
+    # retirés, les outils n'accèdent plus qu'aux contrats.
+    data: Any = None               # DataProvider utilisateur
+    llm: Any = None                # LLMProvider utilisateur
+    app_data: Any = None           # DataProvider du compte de service (boîte d'échange des flux uniquement)
+    jobs: Any = None               # R8 : JobsProvider utilisateur (capacité optionnelle)
 
 
 ALLOWED_EXECUTOR_PREFIX = "tools."

@@ -10,6 +10,8 @@ import re
 
 from backend.sql_guard import SqlGuardError, check_read_only, extract_table_refs
 from backend.tool_registry import ToolContext, ToolError, ToolPermissionError, ToolSpec
+from backend.providers.catalog import catalog_ops
+from tools.common import reader
 
 PARAM_NAME = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 UC_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*$")
@@ -60,7 +62,7 @@ def sql_template(ctx: ToolContext, spec: ToolSpec, **args) -> dict:
     if set(names) != declared:
         raise ToolError("Paramètres de la requête et de l'outil incohérents : outil à corriger.")
     n = _limit(ctx, cfg)
-    return _result(ctx.sql.query(stmt, params={p: args.get(p) for p in names}, row_limit=n), n)
+    return _result(reader(ctx).query(stmt, params={p: args.get(p) for p in names}, row_limit=n), n)
 
 
 sql_template.needs_spec = True
@@ -81,7 +83,7 @@ def uc_function(ctx: ToolContext, spec: ToolSpec, **args) -> dict:
     cfg = spec.config or {}
     stmt = uc_call(cfg)
     n = _limit(ctx, cfg)
-    return _result(ctx.sql.query(stmt, params={p: args.get(p) for p in cfg.get("params") or []}, row_limit=n), n)
+    return _result(reader(ctx).query(stmt, params={p: args.get(p) for p in cfg.get("params") or []}, row_limit=n), n)
 
 
 uc_function.needs_spec = True
@@ -136,20 +138,17 @@ def check_http_config(cfg: dict) -> None:
         raise ToolPermissionError("Une requête GET n'a pas de corps.")
 
 
-def http_parts(cfg: dict, args: dict) -> tuple[str, dict]:
+def http_request_spec(cfg: dict, args: dict) -> dict:
+    """R8 : requête HTTP neutre (HttpRequest) ; l'instruction propre au moteur est construite par le fournisseur."""
     check_http_config(cfg)
     path = TEMPLATE.sub(lambda m: _quote("" if args.get(m.group(1)) is None else str(args.get(m.group(1))), safe=""),
                         cfg["path"])
     body = None if cfg["method"] == "GET" or cfg.get("body") is None else _render(cfg["body"], args)
     query = {k: str(v) for k, v in (_render(cfg.get("query") or {}, args) or {}).items() if v not in (None, "")}
-    stmt = ("SELECT r.status_code AS status_code, r.text AS text FROM (SELECT http_request("
-            f"conn => '{cfg['connection']}', method => '{cfg['method']}', path => :path, json => :json, "
-            "headers => from_json(:headers, 'map<string,string>'), "
-            "params => from_json(:params, 'map<string,string>')) AS r)")
-    params = {"path": path, "json": None if body is None else _json.dumps(body, ensure_ascii=False),
-              "headers": _json.dumps({str(k): str(v) for k, v in (cfg.get("headers") or {}).items()}),
-              "params": _json.dumps(query, ensure_ascii=False)}
-    return stmt, params
+    return {"connection": cfg["connection"], "method": cfg["method"], "path": path,
+            "json": None if body is None else _json.dumps(body, ensure_ascii=False),
+            "headers": _json.dumps({str(k): str(v) for k, v in (cfg.get("headers") or {}).items()}),
+            "params": _json.dumps(query, ensure_ascii=False)}
 
 
 def http_call(ctx: ToolContext, spec: ToolSpec, **args) -> dict:
@@ -157,12 +156,14 @@ def http_call(ctx: ToolContext, spec: ToolSpec, **args) -> dict:
     declared = set((spec.input_schema.get("properties") or {}).keys())
     if set(http_placeholders(cfg)) != declared:
         raise ToolError("Paramètres du connecteur et de l'outil incohérents : outil à corriger.")
-    stmt, params = http_parts(cfg, args)
-    rows = ctx.sql.query(stmt, params=params, row_limit=1)["rows"]
-    if not rows:
+    ops = catalog_ops(reader(ctx))              # R8 : connexion gouvernée via le fournisseur (identité utilisateur)
+    if ops is None:
+        raise ToolError("Connecteur HTTP indisponible chez ce fournisseur de données.")
+    resp = ops.http_request(http_request_spec(cfg, args))
+    if not resp:
         raise ToolError("Erreur technique : aucune réponse du connecteur.")
-    code = int(rows[0].get("status_code") or 0)
-    text = str(rows[0].get("text") or "")
+    code = int(resp.get("status_code") or 0)
+    text = str(resp.get("text") or "")
     limit = max(200, min(int(cfg.get("max_chars") or 4000), MAX_CHARS))
     if code >= 400 or code == 0:
         raise ToolError(f"Erreur technique : le service a répondu HTTP {code} : {text[:300]}")

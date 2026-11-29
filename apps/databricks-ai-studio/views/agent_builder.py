@@ -290,9 +290,8 @@ with st.container(border=True):
         if c3.button("Lister"):
             try:
                 from tools.uc_tools import list_tables
-                from backend.tool_registry import ToolContext
-                w_, sql_, _ = state.user_session()
-                st.session_state["kb_tables"] = [t["table"] for t in list_tables(ToolContext(sql_, w_), cat, sch)["tables"]]
+                ctx_ = state.tool_context(max_rows=200, user_email="")   # mêmes valeurs qu'avant R3
+                st.session_state["kb_tables"] = [t["table"] for t in list_tables(ctx_, cat, sch)["tables"]]
             except Exception as e:  # noqa: BLE001
                 st.error(f"Lecture impossible avec vos droits : {e}")
         options = sorted(set(st.session_state.get("kb_tables", [])) | set(b["knowledge_tables"]))

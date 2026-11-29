@@ -75,7 +75,7 @@ def test_validation_and_dot_escaping():
 
 
 def test_render_tool_through_registry():
-    out = REG.run(SPEC, ToolContext(sql=None, workspace=None), {"type": "processus", "titre": "Démarche", "elements": STEPS})
+    out = REG.run(SPEC, ToolContext(), {"type": "processus", "titre": "Démarche", "elements": STEPS})
     assert out["elements"] == 4 and out["_ui_smartart"]["dot"].count("->") == 3
 
 
@@ -85,9 +85,9 @@ def test_hakim_creer_smartart_is_visual_and_report_lists_it():
     assert "creer_smartart" in hakim.config("m").tool_ids
     plat = Platform(types.SimpleNamespace(), None, "a@sncf.fr")
     with pytest.raises(ToolError, match="HakimAI"):                              # hors HakimAI : refusé
-        ToolRegistry(hakim.TOOLS).run(spec, ToolContext(sql=None, workspace=None),
+        ToolRegistry(hakim.TOOLS).run(spec, ToolContext(),
                                       {"type": "cycle", "titre": "Cycle", "elements": STEPS})
-    ctx = ToolContext(sql=None, workspace=None, platform=plat)
+    ctx = ToolContext(platform=plat)
     r = ToolRegistry(hakim.TOOLS).run(spec, ctx, {"type": "cycle", "titre": "Cycle", "elements": STEPS})
     assert r["visuel_id"] == "V1" and plat.visuals["V1"]["type"] == "smartart" and plat.visuals["V1"]["forme"] == "cycle"
     rep = build_report("R", [{"titre": "Démarche", "visuel_id": "V1"}], plat.visuals, "a@sncf.fr")

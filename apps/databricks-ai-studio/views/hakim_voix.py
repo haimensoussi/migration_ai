@@ -5,7 +5,7 @@ import uuid
 import streamlit as st
 
 from backend import hakim, voice
-from backend.tool_registry import ToolContext, ToolRegistry
+from backend.tool_registry import ToolRegistry
 from tools.hakim_tools import Platform
 from ui import state
 from ui.voice_call import voice_call
@@ -37,8 +37,7 @@ def tool_runtime():
                     conv=v["conv"], drafts={}, designer=state.build_designer,
                     tool_designer=state.build_tool_designer, visuals={}, reports={},
                     transformation=state.transformation_service())
-    ctx = ToolContext(sql=sql, workspace=w, max_rows=state.settings().max_rows, user_email=ident.email,
-                      platform=plat, conversation_id=v["conv"], agent_id=hakim.AGENT_ID)
+    ctx = state.tool_context(platform=plat, conversation_id=v["conv"], agent_id=hakim.AGENT_ID)
     return ToolRegistry(voice.voice_specs(hakim.TOOLS)), ctx, ident.email
 
 

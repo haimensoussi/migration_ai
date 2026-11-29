@@ -30,6 +30,14 @@ def app_client() -> WorkspaceClient:
     return WorkspaceClient()
 
 
+def user_display_name(w: WorkspaceClient) -> str:
+    """R8 (N3) : nom affiché (API current-user) avec le client de l'utilisateur ; "" si indisponible."""
+    try:
+        return (w.current_user.me().display_name or "").strip()
+    except Exception:  # noqa: BLE001 - affichage uniquement
+        return ""
+
+
 def _header(headers: Mapping[str, str], name: str) -> str | None:
     if not headers:
         return None

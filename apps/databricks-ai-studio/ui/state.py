@@ -2,14 +2,15 @@
 from __future__ import annotations
 
 import hashlib
+from types import SimpleNamespace
 
 import streamlit as st
 
 from backend.agent_repository import AgentRepository
 from backend.agent_runtime import AgentRuntime, ToolEvent
 from backend.config import Settings, load_settings
-from backend.model_client import ModelClient
-from backend.security import UserAuthMissing, UserIdentity, app_client, resolve_user
+from backend.providers import factory as provider_factory
+from backend.security import UserAuthMissing, UserIdentity, app_client, resolve_user, user_display_name
 from backend.sql_client import SqlClient
 from backend.tool_registry import ToolContext, ToolRegistry
 
@@ -25,9 +26,19 @@ def _app_w():
 
 
 @st.cache_resource
-def repository() -> AgentRepository:
+def _app_sql() -> SqlClient:
+    """Client SQL du compte de service (couche 4) : utilisé uniquement par app_providers()."""
     s = settings()
-    return AgentRepository(SqlClient(_app_w(), s.warehouse_id, s.sql_timeout_s), s)
+    return SqlClient(_app_w(), s.warehouse_id, s.sql_timeout_s)
+
+
+@st.cache_resource
+def repository() -> AgentRepository:
+    """R5 : persistance de la plateforme sur le DataProvider du compte de service (app_providers().data).
+
+    repository().sql est ce DataProvider : agents, équipes, contrats, publication, transformation, flux, Mesh et
+    journal d'audit passent par le contrat, sous l'identité du compte de service comme avant R5."""
+    return AgentRepository(app_providers().data, settings())
 
 
 def _headers() -> dict:
@@ -50,6 +61,34 @@ def user_session():
     value = (w, SqlClient(w, s.warehouse_id, s.sql_timeout_s), ident)
     st.session_state["_user_session"] = (key, value)
     return value
+
+
+def user_providers() -> provider_factory.ProviderBundle:
+    """Fournisseurs de l'utilisateur (R3), assemblés par la Provider Factory sur les MÊMES clients que user_session :
+    même jeton, même identité, mêmes permissions Unity Catalog. Reconstruits si le jeton (donc le SqlClient) change."""
+    w, sql, ident = user_session()
+    cached = st.session_state.get("_user_providers")
+    if cached and cached[0] is sql:
+        return cached[1]
+    bundle = provider_factory.build(settings(), SimpleNamespace(workspace=w, sql=sql), ident.email)
+    st.session_state["_user_providers"] = (sql, bundle)
+    return bundle
+
+
+@st.cache_resource
+def app_providers() -> provider_factory.ProviderBundle:
+    """Compte de service de l'App (tables de configuration) : données seules, sur _app_sql()."""
+    return provider_factory.build(settings(), SimpleNamespace(workspace=_app_w(), sql=_app_sql()), "app",
+                                  with_llm=False)
+
+
+def tool_context(**overrides) -> ToolContext:
+    """Point unique de construction du ToolContext utilisateur : clients historiques + fournisseurs (même identité)."""
+    w, sql, ident = user_session()
+    p = user_providers()
+    kw = dict(max_rows=settings().max_rows, user_email=ident.email, data=p.data, llm=p.llm, jobs=p.jobs)
+    kw.update(overrides)
+    return ToolContext(**kw)
 
 
 def current_user() -> UserIdentity:
@@ -76,20 +115,30 @@ def registry() -> ToolRegistry:
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def _chat_endpoints(_w, key: str):
-    return ModelClient(_w).list_chat_endpoints()
+def _chat_endpoints(_llm, key: str):
+    return _llm.list_models()          # R7 : contrat LLMProvider (identité de l'utilisateur)
 
 
 def chat_endpoints() -> list[str]:
+    ident = user_session()[2]
+    return [e["name"] for e in _chat_endpoints(user_llm(), ident.email)]
+
+
+def display_name() -> str:
+    """R8 (N3) : nom affiché de l'utilisateur, lu par la couche d'hébergement (backend.security) avec son jeton."""
     w, _, ident = user_session()
-    return [e["name"] for e in _chat_endpoints(w, ident.email)]
+    return user_display_name(w) or ident.email
+
+
+def user_llm():
+    """R7 : LLMProvider de l'utilisateur (Provider Factory, même jeton que user_session ; droits CAN_QUERY)."""
+    return user_providers().llm
 
 
 def build_runtime(on_tool_event=None, conversation_id: str = "") -> AgentRuntime:
     w, sql, ident = user_session()
-    ctx = ToolContext(sql=sql, workspace=w, max_rows=settings().max_rows,
-                      conversation_id=conversation_id, user_email=ident.email, app_sql=repository().sql)
-    return AgentRuntime(ModelClient(w), registry(), ctx, on_tool_event=on_tool_event)
+    ctx = tool_context(conversation_id=conversation_id, app_data=app_providers().data)
+    return AgentRuntime(user_llm(), registry(), ctx, on_tool_event=on_tool_event)
 
 
 def build_runtime_for(cfg, on_tool_event=None, conversation_id: str = "", on_sub_event=None):
@@ -102,8 +151,8 @@ def build_runtime_for(cfg, on_tool_event=None, conversation_id: str = "", on_sub
     repo = repository()
 
     def ctx_factory():
-        return ToolContext(sql=sql, workspace=w, max_rows=s.max_rows, conversation_id=conversation_id,
-                           user_email=ident.email, app_sql=repo.sql)
+        return tool_context(max_rows=s.max_rows, conversation_id=conversation_id,
+                            app_data=app_providers().data)
 
     def load(aid):
         a = repo.get_agent(aid)
@@ -116,7 +165,7 @@ def build_runtime_for(cfg, on_tool_event=None, conversation_id: str = "", on_sub
         from ui.discovery_icons import with_presentation
         return a, replace(c, instructions=with_presentation(c.instructions))
 
-    orch = Orchestrator(ModelClient(w), registry(), ctx_factory, load, on_sub_event=on_sub_event)
+    orch = Orchestrator(user_llm(), registry(), ctx_factory, load, on_sub_event=on_sub_event)
     return orch.prepare(cfg, on_tool_event)
 
 
@@ -153,16 +202,16 @@ def build_designer():
     """Copilote de conception, sous l'identité de l'utilisateur (exploration avec ses droits)."""
     from backend.agent_designer import AgentDesigner
     w, sql, ident = user_session()
-    ctx = ToolContext(sql=sql, workspace=w, max_rows=settings().max_rows, user_email=ident.email)
-    return AgentDesigner(ModelClient(w), registry(), ctx, settings().default_model)
+    ctx = tool_context()
+    return AgentDesigner(user_llm(), registry(), ctx, settings().default_model)
 
 
 def build_tool_designer():
     """Copilote d'outils, sous l'identité de l'utilisateur (exploration et vérifications avec ses droits)."""
     from backend.tool_designer import ToolDesigner
     w, sql, ident = user_session()
-    ctx = ToolContext(sql=sql, workspace=w, max_rows=settings().max_rows, user_email=ident.email)
-    return ToolDesigner(ModelClient(w), registry(), ctx, settings().default_model, ident.email)
+    ctx = tool_context()
+    return ToolDesigner(user_llm(), registry(), ctx, settings().default_model, ident.email)
 
 
 def refresh_data():
@@ -222,4 +271,5 @@ def agent_kpis(days: int = 30) -> dict:
 
 
 __all__ = ["settings", "repository", "user_session", "current_user", "registry", "chat_endpoints",
-           "build_runtime", "refresh_data", "agents", "ToolEvent", "UserAuthMissing", "transformation_service"]
+           "build_runtime", "refresh_data", "agents", "ToolEvent", "UserAuthMissing", "transformation_service",
+           "user_providers", "app_providers", "tool_context"]

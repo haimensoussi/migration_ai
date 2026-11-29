@@ -4,6 +4,7 @@ import types
 
 import pytest
 
+from backend.providers.databricks_data import DatabricksDataProvider
 from backend import hakim
 from backend import tool_builder as tb
 from backend.tool_registry import ToolContext, ToolError, ToolRegistry, ToolSpec
@@ -69,7 +70,7 @@ def ctx(user=ME, admin=False):
     repo = Repo()
     teams = types.SimpleNamespace(list_teams=lambda: [])
     plat = Platform(repo, teams, user, admin, {}, conv="c1", tool_designer=ToolDesigner)
-    return ToolContext(sql=None, workspace=None, user_email=user, platform=plat), repo
+    return ToolContext(user_email=user, platform=plat), repo
 
 
 def run(c, tid, **a):
@@ -223,11 +224,11 @@ def test_lister_connexions_filters_http_and_system():
     c, _ = ctx()
     rows = [{"name": "suivi_http", "connection_type": "HTTP", "owner": "x"},
             {"name": "system_ai", "connection_type": "HTTP"}, {"name": "pg", "connection_type": "POSTGRESQL"}]
-    c = ToolContext(sql=types.SimpleNamespace(query=lambda s, **k: {"rows": rows}), workspace=None,
+    c = ToolContext(data=DatabricksDataProvider(types.SimpleNamespace(query=lambda s, *a, **k: {"rows": rows})),
                     user_email=ME, platform=c.platform)
     r = run(c, "lister_connexions")
     assert [x["connexion"] for x in r["connexions"]] == ["suivi_http"]
-    c2 = ToolContext(sql=types.SimpleNamespace(query=lambda s, **k: {"rows": []}), workspace=None, user_email=ME,
+    c2 = ToolContext(data=DatabricksDataProvider(types.SimpleNamespace(query=lambda s, *a, **k: {"rows": []})), user_email=ME,
                      platform=c.platform)
     assert "administrateur du metastore" in run(c2, "lister_connexions")["note"]
 

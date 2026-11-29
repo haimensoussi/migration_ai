@@ -14,6 +14,7 @@ from backend.eia import staffing as sf
 from backend.eia import store as st
 from backend.eia import team_config as tc
 from backend.tool_registry import ToolContext, ToolError, ToolSpec
+from tools.common import writer
 
 
 def _today() -> dt.date:
@@ -22,7 +23,7 @@ def _today() -> dt.date:
 
 def _repo(ctx: ToolContext) -> st.EiaRepository:
     s = app_config.load_settings()
-    return st.EiaRepository(st.SqlEiaStore(ctx.sql, s.table))
+    return st.EiaRepository(st.SqlEiaStore(writer(ctx), s.table))
 
 
 def _team(team_id: str) -> tc.TeamConfig:

@@ -145,7 +145,7 @@ def _env(monkeypatch):
 
 
 def ctx(sql, allowed=None):
-    return ToolContext(sql=sql, workspace=None, allowed_tables=allowed or [])
+    return ToolContext(data=sql, allowed_tables=allowed or [])
 
 
 def test_eia_kpi_runs_the_configured_query_and_returns_evidence():

@@ -222,7 +222,7 @@ def test_preview_via_registry_does_not_write_real_repo(monkeypatch):
     monkeypatch.setattr(tools, "_repo", lambda ctx: r)
     monkeypatch.setattr(tools, "SqlKpiSource", lambda sql: Source())
     reg = ToolRegistry(tools.EIA_CYCLE_TOOLS)
-    ctx = ToolContext(sql=None, workspace=None, user_email=USER)
+    ctx = ToolContext(user_email=USER)
     out = reg.run(reg.specs["eia_apercu_cycle"], ctx, {"team_id": "test"})
     assert out["persistant"] is False and out["missions_apercu"]
     assert r.s.data == before
@@ -234,7 +234,7 @@ def test_tracking_tool_rejects_closure_with_open_tasks(monkeypatch):
     mid = draft(r, out)["mission_id"]
     monkeypatch.setattr(tools, "_team", lambda team_id, ctx=None: cfg())
     monkeypatch.setattr(tools, "_repo", lambda ctx: r)
-    ctx = ToolContext(sql=None, workspace=None, user_email=USER)
+    ctx = ToolContext(user_email=USER)
     with pytest.raises(ToolError):
         tools.eia_suivi_mission(ctx, "test", mid, "mission", "terminee")
 
@@ -258,14 +258,14 @@ def test_runtime_requires_separate_confirmation(tool_id, monkeypatch):
     reg = ToolRegistry(EIA_CYCLE_TOOLS)
     called = []
     monkeypatch.setattr(reg, "run", lambda *args, **kwargs: called.append(True) or {"ok": True})
-    rt = AgentRuntime(Model(), reg, ToolContext(sql=None, workspace=None, user_email=USER))
+    rt = AgentRuntime(Model(), reg, ToolContext(user_email=USER))
     config = hakim.config("test")
     first = rt.run(config, [{"role": "user", "content": "Proposition"}])
     assert first.pending["tool"] == tool_id and called == []
     rejected = rt.resume(config, first.messages, {"decision": False})
     assert rejected.events[0].status == "refuse" and called == []
     # Une confirmation d'un outil ne vaut pas confirmation de l'outil suivant.
-    rt = AgentRuntime(Model(), reg, ToolContext(sql=None, workspace=None, user_email=USER))
+    rt = AgentRuntime(Model(), reg, ToolContext(user_email=USER))
     pending = rt.run(config, [{"role": "user", "content": "Proposition"}])
     approved = rt.resume(config, pending.messages, {"decision": True})
     assert approved.events[0].status == "succes" and called == [True]

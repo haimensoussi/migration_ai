@@ -29,7 +29,7 @@ class Sql:
 def _ctx(svc, store, sql, required=True):
     repo = types.SimpleNamespace(sql=sql, s=types.SimpleNamespace(table=lambda n: f"t.{n}"))
     plat = Platform(repo, None, ME, False, transformation=svc, work_plan=store, plan_required=required)
-    return ToolContext(sql=sql, workspace=None, user_email=ME, platform=plat)
+    return ToolContext(data=sql, user_email=ME, platform=plat)
 
 
 @pytest.fixture

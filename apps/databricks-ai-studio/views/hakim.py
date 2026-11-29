@@ -7,8 +7,7 @@ import streamlit as st
 from backend import hakim, hakim_guard
 from backend import hakim_plan as HP
 from backend.agent_runtime import AgentRuntime
-from backend.model_client import ModelClient
-from backend.tool_registry import ToolContext, ToolRegistry
+from backend.tool_registry import ToolRegistry
 from tools.hakim_tools import Platform
 from tools.hakim_write_tools import audit
 from ui import state
@@ -81,9 +80,9 @@ def runtime():
                     tool_designer=state.build_tool_designer, visuals=s["visuals"], reports=s["reports"],
                     transformation=state.transformation_service(), work_plan=s["work_plan"], plan_required=True,
                     contracts=state.contracts, team_runner=team_runner)
-    ctx = ToolContext(sql=sql, workspace=w, max_rows=cfg_s.max_rows, user_email=ident.email, platform=plat)
+    ctx = state.tool_context(max_rows=cfg_s.max_rows, platform=plat)
     guard = lambda tid, args, msgs: hakim_guard.presentation_issue(tid, args, msgs, s["drafts"])  # noqa: E731
-    return (AgentRuntime(ModelClient(w), ToolRegistry(hakim.TOOLS), ctx, before_confirm=guard),
+    return (AgentRuntime(state.user_llm(), ToolRegistry(hakim.TOOLS), ctx, before_confirm=guard),   # R7
             hakim.config(cfg_s.default_model), plat)
 
 

@@ -32,7 +32,7 @@ class Sql:
 
 
 def ctx(app_sql=None, user="a@sncf.fr"):
-    return ToolContext(sql=None, workspace=None, user_email=user, conversation_id="c1", app_sql=app_sql,
+    return ToolContext(user_email=user, conversation_id="c1", app_data=app_sql,
                        agent_id="ag1")
 
 

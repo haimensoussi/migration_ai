@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from backend.providers.databricks_data import DatabricksDataProvider
 from backend.agent_designer import AgentDesigner, CATEGORIES
 from backend.tool_registry import ToolContext, ToolError, ToolRegistry
 from tools.catalog import BUILTIN_TOOLS
@@ -32,7 +33,7 @@ class Model:
 
 
 def designer(replies):
-    ctx = ToolContext(sql=FakeSql(), workspace=None, allowed_tables=["x.y.z"])
+    ctx = ToolContext(data=DatabricksDataProvider(FakeSql()), allowed_tables=["x.y.z"])
     return AgentDesigner(Model(replies), ToolRegistry(BUILTIN_TOOLS), ctx, "m-default")
 
 
@@ -113,7 +114,7 @@ def test_improve_sends_config_and_errors_to_model():
             return super().chat(endpoint, messages, tools, temperature, max_tokens)
     p = {**PROPOSAL, "knowledge_tables": [], "changes": []}
     d = AgentDesigner(Spy([{"role": "assistant", "content": "", "tool_calls": [call("p", "propose_agent", p)]}]),
-                      ToolRegistry(BUILTIN_TOOLS), ToolContext(FakeSql(), None), "m")
+                      ToolRegistry(BUILTIN_TOOLS), ToolContext(data=DatabricksDataProvider(FakeSql())), "m")
     res = d.improve({"name": "X", "instructions": "Tu es X, assistant de test.", "model_endpoint": "m"}, "",
                     [{"tool_id": "execute_sql", "error": "TABLE_OR_VIEW_NOT_FOUND"}])
     user_msg = d.model.last[1]["content"]

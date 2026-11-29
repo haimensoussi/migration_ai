@@ -43,7 +43,7 @@ GOOD = {"feasible": True, "name": "Gares par département", "category": "Donnée
 def designer(replies, sql=None):
     sql = sql or Sql()
     return ToolDesigner(Model(replies), ToolRegistry(BUILTIN_TOOLS),
-                        ToolContext(sql=sql, workspace=None, max_rows=200), "m", "u@sncf.fr"), sql
+                        ToolContext(data=sql, max_rows=200), "m", "u@sncf.fr"), sql
 
 
 def test_explore_then_propose_valid_tool():

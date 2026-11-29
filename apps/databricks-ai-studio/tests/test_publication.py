@@ -51,17 +51,20 @@ class FakeSql:
             for r in self.reqs:
                 if r["agent_id"] == p["a"] and r["status"] == pub.PENDING:
                     r.update(status=p["s"], decided_by=p["u"], decision_note=p["n"])
-        elif "INSERT INTO t.domain_owners REPLACE WHERE" in q:
-            self.owners = [o for o in self.owners if o[0] != p["d"]] + \
-                [(p["d"], v) for k, v in p.items() if k.startswith("e")]
-        elif q.startswith("DELETE FROM t.domain_owners"):
-            self.owners = [o for o in self.owners if o[0] != p["d"]]
         else:
             raise AssertionError(q)
 
+    def replace_where(self, table, match, rows):     # R6 : remplacement atomique via le contrat DataProvider
+        assert table == "t.domain_owners" and set(match) == {"domaine"}
+        assert all(set(r) == {"domaine", "email", "added_by", "added_at"} and r["domaine"] == match["domaine"]
+                   and r["added_at"].tzinfo is not None for r in rows)
+        self.owners = [o for o in self.owners if o[0] != match["domaine"]] + \
+            [(r["domaine"], r["email"]) for r in rows]
+        return len(rows)
+
 
 def service(contract=CONTRACT, admins=(ADMIN,)):
-    s = SimpleNamespace(table=lambda n: f"t.{n}", team_admins=admins, tool_admins=())
+    s = SimpleNamespace(table=lambda n: f"t.{n}", full_name=lambda n: f"t.{n}", team_admins=admins, tool_admins=())
     svc = pub.PublicationService(FakeSql(), s)
     svc.contracts = SimpleNamespace(latest=lambda aid: dict(contract) if contract else None)
     return svc
