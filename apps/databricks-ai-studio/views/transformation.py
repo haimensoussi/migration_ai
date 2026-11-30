@@ -114,17 +114,34 @@ if b2.button("Générer une équipe EIA (Team Builder)", use_container_width=Tru
              help="Réutilise la découverte de ce plan : architecture d'équipe, contrôles AG08 et recette"):
     st.switch_page("views/team_builder.py")
 
-t_disc, t_mesh, t_eia, t_dep = st.tabs([f"{n} · {s['libelle']}" for n, s in enumerate(stages, 1)])
-t1 = t2 = t3 = t4 = t_disc          # cadrage, découverte, domaines et objectifs, AI Opportunities
-t5 = t_gap = t_eia                  # cible TO-BE et écarts, après l'architecture EIA
-t6 = t7 = t_dep                     # feuille de route et suivi, après le déploiement
+# V1 L5 (FB04, TC1) : exactement quatre onglets ; chaque onglet porte ses portes de validation (Centre de décisions)
+from backend import provenance as PV  # noqa: E402
+from backend import transformation_center as TC  # noqa: E402
+from ui import transformation_center_ui as TCU  # noqa: E402
+
+tc_states, tc_center = TCU.states(plan, stages)
+t_disc, t_mesh, t_eia, t_dep = st.tabs([f"{s['index']} · {s['label']}" + (" (validé)" if s["valide"] else "")
+                                        for s in tc_states])
+t1 = t2 = t_disc                    # 1 cadrage, 2 découverte
+t3 = t4 = t_mesh                    # 3 domaines et objectifs, 4 opportunités IA
+t5 = t_gap = t_eia                  # 5 cible TO-BE, Business Skills et écarts
+t6 = t7 = t_dep                     # 6 feuille de route, 7 génération et suivi
+_item_prov = [PV.for_item(i) for i in items]
+_mixed = PV.label([s for p in _item_prov for s in p["sources"]], [h for p in _item_prov for h in p["hypotheses"]])
 with t_disc:
+    TCU.header(tc_states[0], plan, me, owner, tc_center, tc_states, PV.for_discovery(plan.get("discovery")))
+    TCU.share_discovery(plan, me, owner)
     EA.insights_section(plan)
 with t_mesh:
+    TCU.header(tc_states[1], plan, me, owner, tc_center, tc_states, _mixed if items else None)
     EA.mesh_tab(plan, me, owner, sql)
 with t_eia:
+    TCU.header(tc_states[2], plan, me, owner, tc_center, tc_states)
     EA.eia_tab(plan, me, owner, sql)
+    with st.expander("Business Skills et Find Skills", expanded=False):
+        TCU.skills_section("tc")
 with t_dep:
+    TCU.header(tc_states[3], plan, me, owner, tc_center, tc_states)
     EA.deploy_tab(plan, me, owner, sql)
 
 with t1:

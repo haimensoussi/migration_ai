@@ -92,7 +92,7 @@ class DecisionCenter:
     # -- proposition --------------------------------------------------------------------------------------------
     def propose(self, *, title: str, write_class: str, requested_by: str, kind: str = "ACTION", tool_id: str = "",
                 args: Mapping | None = None, fiche: Mapping | None = None, agent_id: str = "", workspace_key: str = "",
-                conversation_id: str = "", origin: str = "") -> dict:
+                conversation_id: str = "", origin: str = "", second_regard: bool | None = None) -> dict:
         if write_class not in ("M1", "M2", "M3"):
             raise ProviderConfigError("Seules les actions M1, M2 et M3 passent par le Centre de décisions (WC2).")
         if not requested_by:
@@ -109,7 +109,8 @@ class DecisionCenter:
             "write_class": write_class, "tool_id": tool_id, "args_hash": h,
             "payload_json": json.dumps(args or {}, ensure_ascii=False, default=str)[:20000],
             "fiche_json": json.dumps(dict(fiche or {}), ensure_ascii=False, default=str)[:20000],
-            "status": "en_attente", "second_regard": write_class == "M3", "requested_by": requested_by,
+            "status": "en_attente", "requested_by": requested_by,
+            "second_regard": write_class == "M3" if second_regard is None else bool(second_regard or write_class == "M3"),
             "agent_id": agent_id, "workspace_key": workspace_key, "conversation_id": conversation_id,
             "origin": origin, "created_at": now, "due_at": now + dt.timedelta(days=DUE_DAYS[write_class])})
 
@@ -177,6 +178,8 @@ class DecisionCenter:
         keys = set(workspace_keys) if workspace_keys is not None else None
         out = []
         for r in self._rows("WHERE status IN ('en_attente', 'variante', 'validee')"):
+            if r.get("status") == "validee" and str(r.get("tool_id") or "").startswith("porte:"):
+                continue                                             # porte validée : rien à exécuter
             mine = (r.get("requested_by") or "").lower() == (user or "").lower()
             if not (mine or may_validate):
                 continue

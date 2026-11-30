@@ -12,7 +12,8 @@ REG = ToolRegistry(hakim.TOOLS)
 WRITES = {"creer_agent", "modifier_agent", "creer_outil", "tester_appel_http", "creer_equipe", "modifier_equipe",
           "soumettre_publication",
           "archiver", "eia_cycle", "eia_preparer_mission", "eia_suivi_mission",
-          "eia_team_builder_enregistrer", "eia_team_builder_decision"}
+          "eia_team_builder_enregistrer", "eia_team_builder_decision",
+          "soumettre_porte"}   # V1 L5 : soumission d'une porte au Centre de décisions
 
 
 class Sql:

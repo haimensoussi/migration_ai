@@ -26,6 +26,7 @@ EXPLICIT: dict[str, str] = {
     "hakim_plan_travail": "M1", "transformation_creer_plan": "M1", "transformation_cadrage": "M1",
     "transformation_decouvrir": "M1", "transformation_proposer": "M1", "transformation_feuille_route": "M1",
     "transformation_relier": "M1", "eia_cycle": "M1", "eia_suivi_mission": "M1",
+    "soumettre_porte": "M1",
     # M2 : configuration métier
     "creer_agent": "M2", "modifier_agent": "M2", "creer_outil": "M2", "creer_equipe": "M2", "modifier_equipe": "M2",
     "soumettre_publication": "M2", "archiver": "M2", "eia_team_builder_enregistrer": "M2",

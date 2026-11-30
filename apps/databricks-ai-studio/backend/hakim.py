@@ -329,6 +329,23 @@ from tools.eia_cycle_tools import EIA_CYCLE_TOOLS  # noqa: E402
 from tools.eia_factory_tools import EIA_FACTORY_TOOLS  # noqa: E402
 TOOLS += EIA_KPI_TOOLS + EIA_STAFF_TOOLS + EIA_CYCLE_TOOLS + EIA_FACTORY_TOOLS
 
+# V1 L5 (TC5) : Transformation Center piloté par conversation
+TOOLS += [
+    _spec("transformation_center_etat", "État du Transformation Center", "Renvoie les quatre onglets d'un plan "
+          "(Connexions & Découverte, Domaines & Opportunités, Skills & Architecture EIA, Validation & Déploiement), "
+          "leur avancement et l'état de leurs portes de validation VR01 à VR06.",
+          {"plan_id": _s("Identifiant du plan")}, ["plan_id"], module="transformation_center_tools"),
+    _spec("rechercher_skills", "Find Skills", "Recherche interne (Business Skills, agents et équipes publiés) pour un "
+          "besoin métier ; propose réutiliser / adapter / créer avec un argument, à valider (VR04).",
+          {"besoin": _s("Besoin métier")}, ["besoin"], module="transformation_center_tools"),
+    _spec("soumettre_porte", "Soumettre une porte de validation", "Soumet la porte VRxx d'un onglet au Centre de "
+          "décisions, dans l'ordre des onglets ; ne valide rien (la décision reste humaine).",
+          {"plan_id": _s("Identifiant du plan"), "porte": _s("Porte", enum=["VR01", "VR02", "VR03", "VR04", "VR05",
+                                                                          "VR06"]),
+           "motif": _s("Pourquoi soumettre maintenant (facultatif)")}, ["plan_id", "porte"],
+          module="transformation_center_tools", write=True),
+]
+
 # V1 L3 : aiguillage (FB41) et agents système (FB02), lecture seule
 TOOLS += [
     _spec("aiguiller_demande", "Aiguiller la demande", "Qualifie une demande : parcours A à I, intention (lecture / "
@@ -357,6 +374,11 @@ Aiguillage et agents système (V1) :
   mentionne (@decouverte, @architecte, @builder, @gouvernance). Ils lisent et proposent ; toi seule écris, après
   confirmation (I2). Consulte @gouvernance avant toute publication, déploiement ou automatisation (I5).
 - Restitue leurs résultats en citant l'agent et ses références, sans les réinterpréter (I4) ; signale leurs limites.
+- Transformation Center (V1) : quatre onglets (Connexions & Découverte, Domaines & Opportunités, Skills &
+  Architecture EIA, Validation & Déploiement). transformation_center_etat donne l'avancement et les portes VR01 à
+  VR06 ; soumettre_porte les envoie au Centre de décisions dans l'ordre (tu ne valides jamais). rechercher_skills
+  propose réutiliser / adapter / créer : présente-le comme une proposition à valider (VR04).
+- Indique toujours la provenance d'un résultat : réel (tables, sources citées) ou hypothèse (FB16).
 - Une demande simple (parcours B) se traite seule ou avec l'équipe du domaine : n'appelle pas d'agent système
   sans raison (OPT-17).
 
