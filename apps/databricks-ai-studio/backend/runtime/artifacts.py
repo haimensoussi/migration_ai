@@ -13,7 +13,7 @@ from typing import Any, Callable, Iterable
 
 from backend.providers.errors import DataNotFound, DataPermissionError, ProviderConfigError
 
-KINDS = ("decouverte", "table", "carte", "graphique", "rapport", "skill")
+KINDS = ("decouverte", "table", "carte", "graphique", "rapport", "skill", "blueprint")
 VISIBILITY = ("prive", "workspace", "entreprise")
 MAX_PAYLOAD = 40000
 

@@ -19,6 +19,8 @@ SYNC_NOTES = {"version": ", outils du chef mis à jour",
 
 
 class TeamRepository:
+    require_test = False            # V1 L6 (TB2) : activé par l'App ; test multi-agents réussi avant publication
+
     def __init__(self, agents: AgentRepository, publication=None):
         """publication : PublicationService (resoumission du chef publié dont les outils changent)."""
         self.agents, self.sql, self.s = agents, agents.sql, agents.s
@@ -80,6 +82,10 @@ class TeamRepository:
         if errs:
             raise ValueError(" ".join(errs))
         status = "brouillon" if current is None else (current["status"] if self.is_admin(user) else "brouillon")
+        if self.require_test and status == "publie" and current is not None:
+            from backend.team_design import fingerprint
+            if fingerprint(t) != fingerprint(current):
+                status = "brouillon"          # TB2 : composition modifiée = nouveau test avant republication
         if status == "publie":
             perr = T.publish_errors(t, agents)
             if perr:
@@ -183,6 +189,11 @@ class TeamRepository:
             perr = T.publish_errors(T.normalize(team), self.agents.list_agents())
             if perr:
                 raise ValueError(" ".join(perr))
+            if self.require_test:
+                from backend.runtime.team_testing import publish_ready
+                ok, why = publish_ready(self.test_history(team_id), team)
+                if not ok:
+                    raise ValueError(why)
         elif not self._can_edit(team, user):
             raise PermissionError("Seuls le créateur de l'équipe et les administrateurs peuvent changer son statut.")
         self.sql.execute(f"UPDATE {self.s.table('teams')} SET status = :s, updated_at = current_timestamp() "
@@ -191,6 +202,20 @@ class TeamRepository:
         self._log(team_id, user, action, {"publie": "Équipe publiée", "brouillon": "Retour en brouillon",
                                           "archive": "Équipe archivée (agents conservés)"}[status],
                   {**T.normalize(team), "status": status})
+
+    def test_history(self, team_id: str) -> list[dict]:
+        return self.sql.query(f"SELECT changed_at, changed_by, action, detail, snapshot FROM {self.s.table('team_history')} "
+                              "WHERE team_id = :t AND action = 'test' ORDER BY changed_at DESC LIMIT 20",
+                              {"t": team_id})["rows"]
+
+    def record_test(self, team_id: str, user: str, report: dict) -> None:
+        """OPT-09 : rapport de test multi-agents historisé (empreinte de composition, résultat)."""
+        team = next((x for x in self.list_teams(include_archived=False) if x["team_id"] == team_id), None)
+        if team is None or not self._can_edit(team, user):
+            raise PermissionError("Seuls le créateur de l'équipe et les administrateurs enregistrent ses tests.")
+        self._log(team_id, user, "test", f"Test multi-agents : {report.get('synthese', '')}",
+                  {"empreinte": report.get("empreinte"), "reussi": bool(report.get("reussi")),
+                   "scenarios": [{"question": s["question"], "reussi": s["reussi"]} for s in report.get("scenarios", [])]})
 
     def _log(self, tid: str, user: str, action: str, detail: str, snap: dict) -> None:
         self.sql.execute(f"INSERT INTO {self.s.table('team_history')} (team_id, changed_at, changed_by, action, detail, "

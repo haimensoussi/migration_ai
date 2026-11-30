@@ -193,8 +193,11 @@ def build_runtime_for(cfg, on_tool_event=None, conversation_id: str = "", on_sub
 
 
 def team_repository():
+    import os as _os
     from backend.team_repository import TeamRepository
-    return TeamRepository(repository(), publication_service())
+    r = TeamRepository(repository(), publication_service())
+    r.require_test = _os.environ.get("AI_STUDIO_TEAM_TEST_REQUIRED", "true").lower() != "false"   # V1 L6 TB2
+    return r
 
 
 def teams(force: bool = False) -> list[dict]:

@@ -212,5 +212,8 @@ with tab_mine:
             st.rerun()
         if team["status"] == "publie" and not is_admin:
             st.caption("Toute modification repasse l'équipe en brouillon jusqu'à sa republication par un administrateur.")
+        with st.expander("Test multi-agents (obligatoire avant publication)", expanded=False):
+            from ui import team_builder_modes as TBM
+            TBM.test_panel(tid, user.email)
         with st.expander("Historique des modifications"):
             st.dataframe(trepo.history(tid), use_container_width=True, hide_index=True)

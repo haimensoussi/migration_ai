@@ -31,6 +31,21 @@ except Exception as e:  # noqa: BLE001
     st.stop()
 ui.flash()
 scope = app_config.data_scope()
+
+# V1 L6 (FB29-FB33) : trois modes, même brouillon, même organigramme et même test (TB1, TB2)
+from ui import team_builder_modes as TBM  # noqa: E402
+
+_mode = TBM.mode_selector()
+if _mode == "manuel":
+    TBM.manual_form(me)
+    TBM.editor(me)
+    st.stop()
+if _mode == "modele":
+    TBM.blueprint_form(me)
+    TBM.editor(me)
+    st.stop()
+TBM.objective_form(me)          # mode IA : depuis un objectif (rapide) ou depuis la source (onglets ci-dessous)
+TBM.editor(me)
 K_DISC, K_OUT = "tb_discovery", "tb_out"
 
 

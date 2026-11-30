@@ -122,7 +122,15 @@ class Orchestrator:
         rounds: dict[str, int] = {}
         t0 = time.monotonic()
 
+        from backend.runtime.dedup import TaskDeduplicator, task_key
+        dedup = TaskDeduplicator()                # OPT-16 : même sous-question au même agent = un seul traitement
+
         def delegate(agent: str, question: str) -> dict:
+            k = task_key(agent, question)
+            seen = dedup.get(k)
+            if seen is not None:
+                return {**seen, "deduplique": True,
+                        "message_dedoublonnage": "Question identique déjà traitée dans cette demande : réponse réutilisée."}
             if count["n"] >= self.max_delegations:
                 raise ToolError(f"Limite de {self.max_delegations} échanges atteinte pour cette demande.")
             if time.monotonic() - t0 > self.max_seconds:
@@ -150,6 +158,7 @@ class Orchestrator:
                    "outils": outils, "latence_ms": res.latency_ms, "echange": rounds[agent]}
             if self.task_context is not None:
                 self.task_context.add(agent, res.final_text or "")
+            dedup.put(k, out)
             maps = [e for e in res.events if e.tool_id == "render_map" and e.status == "succes" and isinstance(e.result, dict)]
             if maps:   # cartes du partenaire : résumé pour le modèle, données complètes pour l'affichage (_ui)
                 out["cartes"] = [{"titre": m.result.get("titre"), "nombre_points": m.result.get("nombre_points")} for m in maps]
