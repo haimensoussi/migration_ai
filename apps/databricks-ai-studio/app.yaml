@@ -65,5 +65,9 @@ env:
   # Périmètre du Storage Provider (Volumes UC) ; nécessite le scope files de l'App (B05)
   - name: AI_STUDIO_STORAGE_ROOTS
     value: "/Volumes/dataops_dev/ai_studio/documents/"
+  # V1 L7a Knowledge Center : index Vector Search Delta Sync sur dataops_dev.ai_studio.kc_chunks (clé chunk_id,
+  # texte content, colonnes doc_id, collection_id, file_name, location). Vide : recherche plein texte.
+  # - name: AI_STUDIO_KC_INDEX
+  #   value: "dataops_dev.ai_studio.kc_chunks_index"
   - name: STREAMLIT_BROWSER_GATHER_USAGE_STATS
     value: "false"

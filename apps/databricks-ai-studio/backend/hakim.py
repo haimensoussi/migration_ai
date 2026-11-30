@@ -329,6 +329,23 @@ from tools.eia_cycle_tools import EIA_CYCLE_TOOLS  # noqa: E402
 from tools.eia_factory_tools import EIA_FACTORY_TOOLS  # noqa: E402
 TOOLS += EIA_KPI_TOOLS + EIA_STAFF_TOOLS + EIA_CYCLE_TOOLS + EIA_FACTORY_TOOLS
 
+# V1 L7a (FB39, FB63) : Knowledge Center, lecture seule, réponses citées
+TOOLS += [
+    _spec("lister_collections", "Collections documentaires", "Liste les collections du Knowledge Center visibles "
+          "par l'utilisateur et leurs documents (statut d'indexation).", module="knowledge_tools"),
+    _spec("rechercher_documents", "Recherche documentaire citée", "Recherche dans les documents indexés (PDF, Word, "
+          "PowerPoint, Excel) des collections accessibles ; renvoie des extraits avec leur citation [document, page].",
+          {"question": _s("Question ou mots-clés"), "collections": {**_LIST, "description": "Identifiants de "
+                                                                    "collection (facultatif : toutes les visibles)"},
+           "k": {"type": "integer", "description": "Nombre d'extraits (1 à 10)"}}, ["question"],
+          module="knowledge_tools"),
+    _spec("analyser_documents", "Analyse documentaire", "Prépare le résumé d'un document ou la comparaison de "
+          "plusieurs documents à partir de leurs extraits cités.",
+          {"documents": {**_LIST, "description": "Identifiants de document (D-...)"},
+           "mode": _s("resume ou comparaison", enum=["resume", "comparaison"])}, ["documents"],
+          module="knowledge_tools"),
+]
+
 # V1 L5 (TC5) : Transformation Center piloté par conversation
 TOOLS += [
     _spec("transformation_center_etat", "État du Transformation Center", "Renvoie les quatre onglets d'un plan "
@@ -378,6 +395,9 @@ Aiguillage et agents système (V1) :
   Architecture EIA, Validation & Déploiement). transformation_center_etat donne l'avancement et les portes VR01 à
   VR06 ; soumettre_porte les envoie au Centre de décisions dans l'ordre (tu ne valides jamais). rechercher_skills
   propose réutiliser / adapter / créer : présente-le comme une proposition à valider (VR04).
+- Documents (Knowledge Center) : pour une question sur des documents, appelle rechercher_documents, puis réponds
+  uniquement à partir des extraits en citant [document, page] après chaque information ; sans extrait pertinent,
+  dis-le. Résumé ou comparaison : analyser_documents, chaque point cité.
 - Indique toujours la provenance d'un résultat : réel (tables, sources citées) ou hypothèse (FB16).
 - Une demande simple (parcours B) se traite seule ou avec l'équipe du domaine : n'appelle pas d'agent système
   sans raison (OPT-17).

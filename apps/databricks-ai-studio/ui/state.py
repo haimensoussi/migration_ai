@@ -390,3 +390,43 @@ def may_validate(email: str) -> bool:
     except Exception:  # noqa: BLE001
         pass
     return any({"platform_admin", "domain_admin", "domain_validator"} & set(a.roles) for a in workspace_accesses())
+
+
+# -- V1 L7a : Knowledge Center -----------------------------------------------------------------------------------
+KC_INDEX_COLUMNS = ["chunk_id", "content", "doc_id", "collection_id", "file_name", "location"]
+
+
+def workspace_keys() -> list[str]:
+    out = []
+    for a in workspace_accesses():
+        k = getattr(getattr(a, "workspace", None), "key", None)
+        if k:
+            out.append(k)
+    return out
+
+
+def knowledge_admin(email: str) -> bool:
+    import os as _os
+    raw = _os.environ.get("AI_STUDIO_KC_ADMINS") or _os.environ.get("AI_STUDIO_TEAM_ADMINS", "")
+    return email.lower() in {x.strip().lower() for x in raw.split(",") if x.strip()}
+
+
+def knowledge_center():
+    """Tables kc_* : compte de service ; ai_parse_document, Volume et Vector Search : identité de l'utilisateur (KC6)."""
+    import os as _os
+    from backend.knowledge.center import KnowledgeCenter
+    from backend.providers.databricks_factory import _roots
+    w, sql, ident = user_session()
+    host = SimpleNamespace(workspace=w, sql=sql)
+    try:
+        storage = provider_factory.build_one("storage", "databricks", provider_settings(), host, ident.email)
+    except Exception:  # noqa: BLE001 - dépôt indisponible : recherche toujours possible
+        storage = None
+    index = _os.environ.get("AI_STUDIO_KC_INDEX", "").strip()
+    vector = None
+    if index:
+        from backend.providers.databricks_vector import DatabricksVectorStore
+        vector = DatabricksVectorStore(w.vector_search_indexes, columns=KC_INDEX_COLUMNS)
+    return KnowledgeCenter(app_providers().data, settings().full_name, storage=storage,
+                           parser_data=user_providers().data, vector_store=vector, index=index,
+                           root=_roots(provider_settings())[0])

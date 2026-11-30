@@ -102,6 +102,10 @@ def runtime():
         return (AgentRuntime(state.user_llm(), ToolRegistry(specs), ctx),
                 SA.config(agent, cfg_s.default_model, hakim.TOOLS))
     plat.system_runner = system_runner
+    try:                                         # V1 L7a : Knowledge Center (droits de l'utilisateur)
+        plat.knowledge = (state.knowledge_center(), state.workspace_keys(), state.knowledge_admin(ident.email))
+    except Exception:  # noqa: BLE001 - outils documentaires indisponibles, le reste fonctionne
+        plat.knowledge = None
     guard = lambda tid, args, msgs: hakim_guard.presentation_issue(tid, args, msgs, s["drafts"])  # noqa: E731
     return (AgentRuntime(state.user_llm(), ToolRegistry(hakim.TOOLS), ctx, before_confirm=guard),   # R7
             hakim.config(cfg_s.default_model), plat)

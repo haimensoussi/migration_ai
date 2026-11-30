@@ -9,6 +9,7 @@ SPACES: list[tuple[str, list[tuple[str, str, str]]]] = [
     ("Transformer", [("views/transformation.py", "Transformation", ":material/route:")]),
     ("Construire", [("views/team_builder.py", "Team Builder", ":material/group_add:"),
                     ("views/business_skills.py", "Business Skills", ":material/psychology:"),
+                    ("views/knowledge_center.py", "Knowledge Center", ":material/library_books:"),
                     ("views/equipes.py", "Équipes", ":material/groups:"),
                     ("views/agent_builder.py", "Agent Builder", ":material/construction:"),
                     ("views/mes_agents.py", "Mes agents", ":material/work:"),
