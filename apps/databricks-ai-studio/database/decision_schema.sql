@@ -1,0 +1,27 @@
+-- V1 L4 (FB09) : Centre de décisions unique (une ligne par décision, historisée par mise à jour de statut).
+CREATE TABLE IF NOT EXISTS dataops_dev.ai_studio.decisions (
+  decision_id STRING NOT NULL COMMENT 'Identifiant (D-...)',
+  kind STRING COMMENT 'Objet de décision : VR01..VR13 ou ACTION (appel d''outil)',
+  title STRING COMMENT 'Quoi : intitulé de la décision',
+  write_class STRING COMMENT 'Classe d''écriture : M1 | M2 | M3',
+  tool_id STRING COMMENT 'Outil concerné (décision d''action)',
+  args_hash STRING COMMENT 'Empreinte des arguments : rattache l''exécution à la décision validée',
+  payload_json STRING COMMENT 'Arguments de l''action (JSON)',
+  fiche_json STRING COMMENT 'Fiche RV2 : pourquoi, preuves, hypothèses, risques, réversibilité, autonomie',
+  status STRING COMMENT 'en_attente | validee | refusee | variante | executee | cloturee',
+  second_regard BOOLEAN COMMENT 'Vrai si le demandeur ne peut pas valider (RV3)',
+  requested_by STRING COMMENT 'Demandeur (identité humaine)',
+  agent_id STRING COMMENT 'Agent à l''origine de la proposition',
+  workspace_key STRING COMMENT 'Workspace actif (type:id)',
+  conversation_id STRING COMMENT 'Conversation d''origine',
+  origin STRING COMMENT 'Écran d''origine',
+  decided_by STRING COMMENT 'Valideur (identité humaine, RV5)',
+  decision_comment STRING COMMENT 'Motif, commentaire ou variante demandée',
+  result_json STRING COMMENT 'Résultat de l''exécution (résumé)',
+  created_at TIMESTAMP COMMENT 'Instant UTC de la proposition',
+  due_at TIMESTAMP COMMENT 'Échéance de décision (RV4)',
+  decided_at TIMESTAMP COMMENT 'Instant UTC de la décision',
+  executed_at TIMESTAMP COMMENT 'Instant UTC de l''exécution',
+  updated_at TIMESTAMP COMMENT 'Dernière modification',
+  CONSTRAINT decisions_pk PRIMARY KEY (decision_id)
+) COMMENT 'Centre de décisions DISCOVERY (grain : 1 ligne par décision)';

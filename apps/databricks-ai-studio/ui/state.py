@@ -106,6 +106,8 @@ def tool_context(**overrides) -> ToolContext:
     p = user_providers()
     kw = dict(max_rows=settings().max_rows, user_email=ident.email, data=p.data, llm=p.llm, jobs=p.jobs)
     kw.update(overrides)
+    if "governance" not in kw:
+        kw["governance"] = governance(ident.email)        # V1 L4 : politique, classes d'écriture, Centre de décisions
     return ToolContext(**kw)
 
 
@@ -341,3 +343,47 @@ def user_profile() -> str:
     from backend.workspaces import WorkspaceService
     real = WorkspaceService.profile(workspace_accesses(), _os.environ.get("AI_STUDIO_DEFAULT_PROFILE", "technique"))
     return "metier" if real == "metier" or st.session_state.get("profile_view") == "metier" else "technique"
+
+
+# -- V1 L4 : gouvernance et Centre de décisions ---------------------------------------------------------------
+def decision_center():
+    from backend.decisions import DecisionCenter
+    return DecisionCenter(app_providers().data, settings().full_name)
+
+
+def policy_gate():
+    """PolicyGate de la session (mode AI_STUDIO_POLICY_MODE : off | audit (défaut) | enforce)."""
+    import os as _os
+    from backend.policy_engine import MODES, PolicyGate, SqlPolicyStore
+    mode = _os.environ.get("AI_STUDIO_POLICY_MODE", "audit").strip().lower()
+    mode = mode if mode in MODES else "audit"
+    gate = st.session_state.get("_policy_gate")
+    if gate is None or gate.mode != mode:
+        gate = PolicyGate(SqlPolicyStore(app_providers().data, settings().full_name), mode=mode)
+        st.session_state["_policy_gate"] = gate
+    return gate
+
+
+def governance(email: str):
+    from backend.governance import Governance
+    try:
+        center = decision_center()
+    except Exception:  # noqa: BLE001 - sans Centre, les actions M3 sont bloquées (fermeture sûre)
+        center = None
+    try:
+        gate = policy_gate()
+    except Exception:  # noqa: BLE001
+        gate = None
+    a = active_workspace() if "_ws_access" in st.session_state else None
+    return Governance(principal=email, gate=gate, center=center,
+                      workspace_key=a.workspace.key if a else "", origin=st.session_state.get("_page_title", ""))
+
+
+def may_validate(email: str) -> bool:
+    """Valideur : administrateur de la plateforme, ou rôle domain_admin / domain_validator / platform_admin."""
+    try:
+        if team_repository().is_admin(email):
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    return any({"platform_admin", "domain_admin", "domain_validator"} & set(a.roles) for a in workspace_accesses())

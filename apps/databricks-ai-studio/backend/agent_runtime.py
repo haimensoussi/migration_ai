@@ -165,10 +165,26 @@ class AgentRuntime:
                         self._record(ToolEvent(call["id"], call["function"]["name"], _parse_args(call), "erreur",
                                                error=TRUNCATED_CALL), messages, events)
                     continue
+            gov = getattr(self.ctx, "governance", None)          # V1 L4 : classes, politique, Centre de décisions
             for call in calls:
                 spec = tools.get(call["function"]["name"])
-                if spec and spec.requires_confirmation:
+                validated = None
+                if spec and (gov.needs_confirmation(spec) if gov else spec.requires_confirmation):
                     decision = approvals.get(call["id"])
+                    if gov and gov.classify(spec) == "M3":           # second regard : décision validée requise
+                        try:
+                            state, validated = gov.sensitive(spec, _parse_args(call), cfg.agent_id,
+                                                             self.ctx.conversation_id)
+                        except ToolError as e:
+                            self._record(ToolEvent(call["id"], spec.tool_id, _parse_args(call), "erreur",
+                                                   error=str(e)), messages, events)
+                            continue
+                        if state == "soumis":
+                            self._record(ToolEvent(call["id"], spec.tool_id, _parse_args(call), "soumis", error=(
+                                f"Action sensible (M3) soumise au Centre de décisions : décision "
+                                f"{validated['decision_id']}, second regard requis. Rien n'a été exécuté ; "
+                                "l'utilisateur relancera la demande une fois la décision validée.")), messages, events)
+                            continue
                     if decision is None:
                         issue = (self.before_confirm(spec.tool_id, _parse_args(call), messages)
                                  if self.before_confirm else None)
@@ -182,9 +198,14 @@ class AgentRuntime:
                         ev = ToolEvent(call["id"], spec.tool_id, _parse_args(call), "refuse",
                                        error="Exécution refusée par l'utilisateur.")
                         self._record(ev, messages, events)
+                        if gov:
+                            gov.record(spec, _parse_args(call), False, agent_id=cfg.agent_id,
+                                       conversation_id=self.ctx.conversation_id)
                         continue
                 ev = self._execute(call, tools)
                 self._record(ev, messages, events)
+                if gov and spec and ev.status == "succes":
+                    gov.record(spec, ev.arguments, True, ev.result, validated, cfg.agent_id, self.ctx.conversation_id)
 
     def _execute(self, call: dict, tools: dict[str, ToolSpec]) -> ToolEvent:
         name, t0 = call["function"]["name"], time.monotonic()
@@ -194,6 +215,9 @@ class AgentRuntime:
             spec = tools.get(name)
             if spec is None:
                 raise ToolError(f"Outil « {name} » non autorisé pour cet agent.")
+            gov = getattr(self.ctx, "governance", None)
+            if gov is not None:                                  # V1 L4 FB19 : politique avant chaque appel
+                gov.check(spec, self.ctx.agent_id, self.ctx.conversation_id)
             try:
                 out = self.registry.run(spec, self.ctx, args)
             except Exception:

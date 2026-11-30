@@ -20,6 +20,7 @@ except Exception:  # noqa: BLE001
 pages = build_pages(lambda f, title, icon, default: st.Page(f, title=title, icon=icon, default=default), profile)
 position = nav_position(st.__version__)
 pg = st.navigation(pages, position=position) if position == "top" else st.navigation(pages)
+st.session_state["_page_title"] = pg.title   # V1 L4 : écran d'origine des décisions
 render_header()
 hakim_panel.render(pg.title)   # V1 L3 FB01 : panneau HakimAI contextuel (hors pages HakimAI)
 pg.run()

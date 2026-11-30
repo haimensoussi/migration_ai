@@ -72,6 +72,7 @@ class ToolContext:
     llm: Any = None                # LLMProvider utilisateur
     app_data: Any = None           # DataProvider du compte de service (boîte d'échange des flux uniquement)
     jobs: Any = None               # R8 : JobsProvider utilisateur (capacité optionnelle)
+    governance: Any = None         # V1 L4 : backend.governance.Governance (politique, classes, Centre de décisions)
 
 
 ALLOWED_EXECUTOR_PREFIX = "tools."
