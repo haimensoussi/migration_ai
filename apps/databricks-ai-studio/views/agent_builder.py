@@ -321,6 +321,7 @@ with st.container(border=True):
         b["workspace_key"] = st.selectbox("Workspace de rattachement", _ws,
                                           index=_ws.index(b.get("workspace_key")) if b.get("workspace_key") in _ws else 0,
                                           format_func=lambda x: x or "Aucun (agent d'entreprise)")
+        b["_kc_hidden"] = [c for c in b.get("kc_collections") or [] if c not in _cols]
         b["kc_collections"] = st.multiselect("Collections documentaires", list(_cols),
                                              [c for c in b.get("kc_collections") or [] if c in _cols],
                                              format_func=_cols.get,
@@ -447,8 +448,9 @@ def save(status: str, submit: bool = False):
                 _keys = state.workspace_keys()
                 _vis = [c["collection_id"] for c in state.knowledge_center().visible(
                     user.email, _keys, state.knowledge_admin(user.email))]
-                state.agent_extensions().save(b["agent_id"], b.get("workspace_key", ""), b.get("kc_collections") or [],
-                                              user.email, _vis, _keys)
+                _hid = b.get("_kc_hidden") or []        # collections attachées hors de vos droits : conservées
+                state.agent_extensions().save(b["agent_id"], b.get("workspace_key", ""),
+                                              (b.get("kc_collections") or []) + _hid, user.email, _vis + _hid, _keys)
             except Exception as e:  # noqa: BLE001
                 st.warning(f"Agent enregistré, mais pas son rattachement Workspace / collections : {e}")
         state.refresh_data()

@@ -96,6 +96,7 @@ def editor(me: str) -> None:
             if col.button(lab, key=f"tb_{lab}", use_container_width=True):
                 d["equipe"] = fn(team)
                 st.rerun()
+        _collections_panel(sel, a, me)             # V1 L7b (FB40) : collections attachées à l'agent
         if cols[4].button("Demander à HAKIM", key="tb_ask", use_container_width=True):
             st.session_state["hakim_prefill"] = (f"Dans l'équipe « {team['name']} », explique le rôle de "
                                                  f"{_label(by, sel)} et propose une amélioration (sans rien modifier).")
@@ -191,3 +192,35 @@ def test_panel(team_id: str, me: str) -> None:
         (st.success if ok else st.info)(why)
     except Exception:  # noqa: BLE001
         pass
+
+
+def _collections_panel(agent_id: str, agent: dict, me: str) -> None:
+    """FB40 : collections du Knowledge Center attachées à l'agent sélectionné (droits de l'utilisateur, RK07)."""
+    from backend.knowledge.access import KNOWLEDGE_TOOL
+    with st.expander("Collections documentaires de l'agent"):
+        try:
+            keys, admin = state.workspace_keys(), state.knowledge_admin(me)
+            vis = {c["collection_id"]: c["name"] for c in state.knowledge_center().visible(me, keys, admin)}
+            ext = state.agent_extensions()
+            cur = ext.get(agent_id)
+        except Exception as e:  # noqa: BLE001
+            st.caption(f"Knowledge Center indisponible : {e}")
+            return
+        owner = (agent.get("owner") or "").lower()
+        hidden = [c for c in cur["collections"] if c not in vis]
+        if hidden:
+            st.caption(f"{len(hidden)} collection(s) attachée(s) non accessible(s) avec vos droits : l'agent ne vous "
+                       "en servira aucun extrait.")
+        new = st.multiselect("Collections", list(vis), [c for c in cur["collections"] if c in vis],
+                             format_func=vis.get, key=f"tb_kc_{agent_id}", disabled=owner not in ("", me.lower()) and not admin)
+        if KNOWLEDGE_TOOL not in (agent.get("tool_ids") or []):
+            st.caption("L'agent n'a pas l'outil « Rechercher dans les documents » : ajoutez-le dans Agent Builder "
+                       "pour qu'il exploite ces collections.")
+        if st.button("Enregistrer les collections", key=f"tb_kc_save_{agent_id}"):
+            try:
+                ext.save(agent_id, cur.get("workspace_key", ""), sorted(set(new) | set(hidden)), me, list(vis) + hidden,
+                         keys + ([cur["workspace_key"]] if cur.get("workspace_key") else []),
+                         agent_owner=agent.get("owner", ""), admin=admin)
+                st.success("Collections enregistrées.")
+            except Exception as e:  # noqa: BLE001
+                st.error(str(e))

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from backend.providers.errors import DataPermissionError, ProviderConfigError
 from backend.tool_registry import ToolContext, ToolError
+from backend.knowledge.access import balise
 from tools.hakim_tools import _p
 
 
@@ -30,7 +31,7 @@ def lister_collections(ctx: ToolContext) -> dict:
 def rechercher_documents(ctx: ToolContext, question: str, collections: list | None = None, k: int = 5) -> dict:
     p, kc, keys, admin = _kc(ctx)
     try:
-        return kc.search(question, p.user, keys, admin, collections or None, k=max(1, min(int(k or 5), 10)))
+        return balise(kc.search(question, p.user, keys, admin, collections or None, k=max(1, min(int(k or 5), 10))))
     except (DataPermissionError, ProviderConfigError) as e:
         raise ToolError(str(e)) from e
 

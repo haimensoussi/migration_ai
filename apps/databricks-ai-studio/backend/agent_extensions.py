@@ -61,7 +61,10 @@ class AgentExtensions:
         return out
 
     def save(self, agent_id: str, workspace_key: str, collections: Sequence[str], user: str,
-             visible_collections: Sequence[str], user_workspaces: Sequence[str]) -> dict:
+             visible_collections: Sequence[str], user_workspaces: Sequence[str], agent_owner: str = "",
+             admin: bool = False) -> dict:
+        if agent_owner and agent_owner.lower() != (user or "").lower() and not admin:
+            raise PermissionError("Seul le propriétaire de l'agent (ou un administrateur) modifie ses collections.")
         if workspace_key and workspace_key not in set(user_workspaces):
             raise PermissionError("Rattachement refusé : vous n'êtes pas membre de ce Workspace.")
         bad = [c for c in collections if c not in set(visible_collections)]

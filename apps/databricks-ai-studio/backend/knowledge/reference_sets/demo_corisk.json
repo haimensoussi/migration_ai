@@ -1,0 +1,107 @@
+{
+ "nom": "demo_corisk",
+ "description": "Jeu de référence sur le document fictif CORISK DEMO-001 (4 pages, aucune donnée réelle). Questions et réponses tirées du texte extrait par ai_parse_document le 01/12/2026.",
+ "document_source": "/Volumes/dataops_dev/knowledge/corisk_documents/DEMO-001/projet_demo_001_fictif.pdf",
+ "cas": [
+  {
+   "question": "Quel est le budget prévisionnel du projet DEMO-001 ?",
+   "document": "projet_demo_001_fictif.pdf",
+   "localisation": "page 1",
+   "mots": [
+    "24 millions"
+   ]
+  },
+  {
+   "question": "Quelle est la durée prévue du projet ?",
+   "document": "projet_demo_001_fictif.pdf",
+   "localisation": "page 1",
+   "mots": [
+    "18 mois"
+   ]
+  },
+  {
+   "question": "Sur combien de kilomètres porte le renouvellement de voie ?",
+   "document": "projet_demo_001_fictif.pdf",
+   "localisation": "page 1",
+   "mots": [
+    "12 km"
+   ]
+  },
+  {
+   "question": "Combien de nuits de travaux sont prévues au planning ?",
+   "document": "projet_demo_001_fictif.pdf",
+   "localisation": "page 2",
+   "mots": [
+    "90 nuits"
+   ]
+  },
+  {
+   "question": "Quelle est la durée des fenêtres de travaux de nuit ?",
+   "document": "projet_demo_001_fictif.pdf",
+   "localisation": "page 2",
+   "mots": [
+    "5 heures"
+   ]
+  },
+  {
+   "question": "Combien de nuits de réserve sont disponibles ?",
+   "document": "projet_demo_001_fictif.pdf",
+   "localisation": "page 2",
+   "mots": [
+    "12 nuits"
+   ]
+  },
+  {
+   "question": "Quel retard le fournisseur de rails a-t-il annoncé ?",
+   "document": "projet_demo_001_fictif.pdf",
+   "localisation": "page 3",
+   "mots": [
+    "4 à 6 semaines"
+   ]
+  },
+  {
+   "question": "Existe-t-il un fournisseur de secours pour les rails ?",
+   "document": "projet_demo_001_fictif.pdf",
+   "localisation": "page 3",
+   "mots": [
+    "secours"
+   ]
+  },
+  {
+   "question": "Combien de conducteurs d'engins habilités sont disponibles ?",
+   "document": "projet_demo_001_fictif.pdf",
+   "localisation": "page 3",
+   "mots": [
+    "Deux conducteurs"
+   ]
+  },
+  {
+   "question": "Sur quelle longueur la voie longe-t-elle une zone humide protégée ?",
+   "document": "projet_demo_001_fictif.pdf",
+   "localisation": "page 4",
+   "mots": [
+    "1,5 km"
+   ]
+  },
+  {
+   "question": "Quelle période est exclue par l'arrêté pour la nidification ?",
+   "document": "projet_demo_001_fictif.pdf",
+   "localisation": "page 4",
+   "mots": [
+    "mars à juillet"
+   ]
+  },
+  {
+   "question": "Quelle information manque concernant l'étude acoustique ?",
+   "document": "projet_demo_001_fictif.pdf",
+   "localisation": "page 4",
+   "mots": [
+    "étude acoustique"
+   ]
+  },
+  {
+   "question": "Quel est le cours de l'action SNCF en bourse ?",
+   "sans_reponse": true
+  }
+ ]
+}

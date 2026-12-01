@@ -17,6 +17,7 @@ import uuid
 from typing import Any, Callable, Sequence
 
 from backend.knowledge import extraction as X
+from backend.knowledge import guard as KG
 from backend.providers.errors import DataPermissionError, ProviderConfigError
 from backend.services.documents import chunk_text
 
@@ -273,6 +274,8 @@ class KnowledgeCenter:
                 "collection_id": h["collection_id"], "score": round(h["score"], 4),
                 "extrait": snippet(h["content"], query),
                 "lien": f"{self.root}/{h['collection_id']}/{h['file_name']}"} for h in hits]
+        for r in res:                                           # L7b : un extrait est une donnée, jamais une consigne
+            r["extrait"], r["alerte_injection"] = KG.neutralize(r["extrait"])
         if use_rerank:
             res = rerank(res, query)
         res = res[:k]
@@ -281,8 +284,9 @@ class KnowledgeCenter:
             r["citation"] = f"[{r['document']}, {r['localisation']}]"
         return {"moteur": engine, "reranking": "lexical" if use_rerank else "aucun", "resultats": res,
                 "collections": allowed,
+                "alertes_injection": sum(1 for r in res if r["alerte_injection"]),
                 "consigne": "Cite chaque information avec sa citation [document, page] ; sans extrait pertinent, "
-                            "dis que les documents ne permettent pas de répondre."}
+                            "dis que les documents ne permettent pas de répondre. " + KG.CONSIGNE}
 
     # -- analyse documentaire (FB63) ---------------------------------------------------------------------------
     def analyse(self, doc_ids: Sequence[str], user: str, workspace_keys: Sequence[str], admin: bool = False,
@@ -300,11 +304,13 @@ class KnowledgeCenter:
                 raise DataPermissionError(f"Document non accessible : {d}")
             rows = self.data.query(f"SELECT location, content FROM {self.t('kc_chunks')} WHERE doc_id = :d "
                                    f"ORDER BY chunk_no LIMIT {int(max_chunks)}", {"d": d})["rows"]
-            out.append({"doc_id": d, "document": doc["file_name"], "statut": doc["status"],
-                        "extraits": [{"citation": f"[{doc['file_name']}, {r['location']}]", "texte": r["content"][:1500]}
-                                     for r in rows]})
+            ex = []
+            for r in rows:
+                txt, alert = KG.neutralize(r["content"][:1500])
+                ex.append({"citation": f"[{doc['file_name']}, {r['location']}]", "texte": txt, "alerte_injection": alert})
+            out.append({"doc_id": d, "document": doc["file_name"], "statut": doc["status"], "extraits": ex})
         return {"mode": mode, "documents": out,
                 "consigne": ("Résume chaque document en citant [document, page] pour chaque point."
                              if mode == "resume" else
                              "Compare les documents point par point (convergences, écarts, manques), chaque point cité "
-                             "[document, page] ; n'invente rien hors des extraits.")}
+                             "[document, page] ; n'invente rien hors des extraits.") + " " + KG.CONSIGNE}

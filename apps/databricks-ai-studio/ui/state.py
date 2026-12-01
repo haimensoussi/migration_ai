@@ -108,6 +108,8 @@ def tool_context(**overrides) -> ToolContext:
     kw.update(overrides)
     if "governance" not in kw:
         kw["governance"] = governance(ident.email)        # V1 L4 : politique, classes d'écriture, Centre de décisions
+    if "knowledge" not in kw:
+        kw["knowledge"] = lambda: knowledge_access(ident.email)   # V1 L7b : construit au premier appel seulement
     return ToolContext(**kw)
 
 
@@ -461,3 +463,16 @@ def saved_blueprints(email: str) -> list[dict]:
         return [{**a, "payload": _j.loads(a.get("payload_json") or "{}")} for a in rows]
     except Exception:  # noqa: BLE001
         return []
+
+
+# -- V1 L7b : accès documentaire des agents, évaluation ------------------------------------------------------------
+def knowledge_access(email: str):
+    from backend.knowledge.access import KnowledgeAccess
+    ext = agent_extensions()
+    return KnowledgeAccess(knowledge_center(), email, workspace_keys(), knowledge_admin(email),
+                           lambda agent_id: ext.get(agent_id).get("collections", []))
+
+
+def evaluation_log():
+    from backend.knowledge.evaluation import EvaluationLog
+    return EvaluationLog(app_providers().data, settings().full_name)

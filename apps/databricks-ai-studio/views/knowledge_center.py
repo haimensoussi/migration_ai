@@ -26,7 +26,8 @@ VIS = {"prive": "Privée", "workspace": "Workspace", "entreprise": "Entreprise"}
 STATUS = {"depose": "Déposé", "indexe": "Indexé", "erreur": "Erreur", "supprime": "Supprimé"}
 by_id = {c["collection_id"]: c for c in cols}
 
-t_col, t_docs, t_search, t_an = st.tabs(["Collections", "Documents", "Recherche citée", "Analyse documentaire"])
+t_col, t_docs, t_search, t_an, t_eval, t_agent = st.tabs(["Collections", "Documents", "Recherche citée",
+                                                          "Analyse documentaire", "Évaluation", "Knowledge Agent"])
 
 with t_col:
     if cols:
@@ -130,3 +131,66 @@ with t_an:
         st.session_state["hakim_prefill"] = (f"{'Résume' if mode == 'resume' else 'Compare'} les documents {names} "
                                              f"({', '.join(chosen)}) avec analyser_documents, chaque point cité.")
         st.switch_page("views/hakim.py")
+
+
+# -- V1 L7b : évaluation sur jeu de référence, Knowledge Agent -------------------------------------------------
+from backend.knowledge import access as KA  # noqa: E402
+from backend.knowledge import evaluation as KE  # noqa: E402
+
+with t_eval:
+    st.caption("Mesure la qualité de la recherche sur un jeu de référence (question, document et page attendus) : "
+               "rang du bon passage, citation exacte, couverture, et absence de fuite hors droits. Seuils proposés "
+               f"(à valider par le Data Office) : {KE.PROPOSED_THRESHOLDS}.")
+    sets = KE.available_sets()
+    e1, e2, e3 = st.columns([2, 3, 1])
+    sname = e1.selectbox("Jeu de référence", sets, key="kc_eval_set")
+    ecols = e2.multiselect("Collections évaluées", list(by_id), format_func=lambda x: by_id[x]["name"], key="kc_eval_cols")
+    k = e3.number_input("k", 1, 10, 5, key="kc_eval_k")
+    if sname:
+        ref = KE.load_set(sname)
+        st.caption(f"{ref['description']} · {len(ref['cas'])} cas")
+    if st.button("Lancer l'évaluation", type="primary", disabled=not (sname and ecols)):
+        with st.spinner("Évaluation en cours…"):
+            rep = KE.run(lambda q: kc.search(q, me, keys, admin, ecols, k=int(k)), ref["cas"], k=int(k))
+            try:
+                rid = state.evaluation_log().record(sname, ecols, me, rep, "vector" if kc.index else "plein_texte")
+                st.success(f"Évaluation {rid} enregistrée.")
+            except Exception as e:  # noqa: BLE001
+                st.warning(f"Évaluation non enregistrée : {e}")
+        m = rep["metriques"]
+        c = st.columns(5)
+        for col, (lab, key) in zip(c, [("hit@1", "hit_at_1"), (f"hit@{m['k']}", "hit_at_k"), ("MRR", "mrr"),
+                                       ("Couverture", "couverture_mots"), ("Fuites", "fuites")]):
+            col.metric(lab, m[key])
+        (st.success if m["conforme_aux_seuils_proposes"] else st.warning)(
+            "Conforme aux seuils proposés" if m["conforme_aux_seuils_proposes"] else "En dessous des seuils proposés")
+        st.dataframe(pd.DataFrame(rep["cas"]), hide_index=True, use_container_width=True)
+    try:
+        hist = state.evaluation_log().history()
+        if hist:
+            st.markdown("**Historique**")
+            st.dataframe(pd.DataFrame(hist), hide_index=True, use_container_width=True)
+    except Exception:  # noqa: BLE001
+        pass
+
+with t_agent:
+    st.caption("Crée en brouillon un agent documentaire relié à vos collections : un seul outil en lecture, réponses "
+               "citées [document, page], extraits traités comme des données (anti-injection). Il ne voit jamais plus "
+               "que l'utilisateur qui l'interroge. Publication : circuit de validation habituel.")
+    a1, a2 = st.columns(2)
+    aname = a1.text_input("Prénom de l'agent", "Agent documentaire", max_chars=80, key="kc_ag_name")
+    acols = a2.multiselect("Collections", list(by_id), format_func=lambda x: by_id[x]["name"], key="kc_ag_cols")
+    if st.button("Créer le Knowledge Agent (brouillon)", type="primary", disabled=not acols):
+        try:
+            from backend import personas as _pp
+            meta, cfg = KA.preset(aname, [by_id[c]["name"] for c in acols], state.settings().default_model,
+                                  handle=_pp.suggest_handle(aname))
+            aid = state.repository().create_agent(meta, cfg, me, "brouillon")
+            aw = state.active_workspace()
+            state.agent_extensions().save(aid, aw.workspace.key if aw else "", acols, me,
+                                          [c["collection_id"] for c in cols], keys)
+            state.refresh_data()
+            st.success(f"Agent {aname} créé en brouillon ({aid}). Testez-le dans Chat & Test, puis soumettez-le "
+                       "depuis Agent Builder.")
+        except Exception as e:  # noqa: BLE001
+            st.error(f"Création impossible : {e}")

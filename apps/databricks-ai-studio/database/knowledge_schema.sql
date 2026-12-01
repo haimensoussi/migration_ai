@@ -12,3 +12,8 @@ CREATE TABLE IF NOT EXISTS dataops_dev.ai_studio.kc_chunks (
   chunk_id STRING NOT NULL, doc_id STRING NOT NULL, collection_id STRING NOT NULL, file_name STRING NOT NULL,
   location STRING, chunk_no INT NOT NULL, content STRING NOT NULL, updated_at TIMESTAMP NOT NULL)
   TBLPROPERTIES (delta.enableChangeDataFeed = true);
+
+-- V1 L7b : évaluations du jeu de référence RAG (métriques et détail par cas).
+CREATE TABLE IF NOT EXISTS dataops_dev.ai_studio.kc_evaluations (
+  run_id STRING NOT NULL, set_name STRING NOT NULL, collections STRING, engine STRING, metrics STRING, cases STRING,
+  run_by STRING NOT NULL, run_at TIMESTAMP NOT NULL);
