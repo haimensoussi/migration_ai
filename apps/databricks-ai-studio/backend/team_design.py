@@ -133,6 +133,26 @@ def from_blueprint(blueprint_id: str, agents: list[dict], name: str = "", filier
                                          ["Correspondance rôle -> agent à vérifier"] if members else []))
 
 
+def from_roles(name: str, description: str, roles: list[dict], agents: list[dict], filiere: str = "Transverse",
+               owner: str = "", source: str = "") -> TeamDraft:
+    """Rôles génériques (Sector Pack, modèle partagé) -> brouillon : chaque rôle relié à l'agent publié le plus proche."""
+    pub = [a for a in _published(agents) if not TM.is_coordinator(a)]
+    used, members, mapped, gaps = set(), [], {}, []
+    for r in roles:
+        a, s = _match(f"{r.get('role', '')} {r.get('fonctions', '')}", pub, used)
+        if a is not None and s >= 0.2:
+            used.add(a["agent_id"])
+            members.append(a["agent_id"])
+            mapped[a["agent_id"]] = r.get("role", "")
+        else:
+            gaps.append(f"{r.get('role', '?')} : aucun agent publié, à créer (Agent Builder)")
+    lead, _ = _match(name, [a for a in _published(agents) if TM.is_coordinator(a)], set())
+    t = {**_base(name, description, filiere, owner), "members": members,
+         "lead_agent_id": lead["agent_id"] if lead else None}
+    return TeamDraft("modele", TM.normalize(t), mapped, gaps=gaps, source=source,
+                     provenance=PV.label([source], ["Correspondance rôle -> agent à vérifier"] if members else []))
+
+
 def to_blueprint(team: dict, agents: list[dict], roles: dict | None = None) -> dict:
     """TB4 : une équipe réussie devient un modèle réutilisable (rôles et outils types, sans données)."""
     by = {a["agent_id"]: a for a in agents}

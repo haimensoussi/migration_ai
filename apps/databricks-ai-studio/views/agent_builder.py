@@ -300,7 +300,40 @@ with st.container(border=True):
         if st.button("Ajouter") and manual.count(".") == 2:
             b["knowledge_tables"] = sorted(set(b["knowledge_tables"]) | {manual.strip()})
             st.rerun()
+        # V1 L8 (FB60) : Workspace de rattachement et collections du Knowledge Center (droits de l'auteur)
+        st.markdown("**Workspace et documents**")
+        if "_ext_loaded" not in b:
+            b["_ext_loaded"] = True
+            try:
+                _ext = state.agent_extensions().get(b["agent_id"]) if b.get("agent_id") else {}
+            except Exception:  # noqa: BLE001
+                _ext = {}
+            b["workspace_key"] = _ext.get("workspace_key", "")
+            b["kc_collections"] = _ext.get("collections", [])
+        try:
+            _keys = state.workspace_keys()
+            _kc = state.knowledge_center()
+            _cols = {c["collection_id"]: c["name"] for c in _kc.visible(user.email, _keys,
+                                                                       state.knowledge_admin(user.email))}
+        except Exception:  # noqa: BLE001
+            _keys, _cols = [], {}
+        _ws = [""] + _keys
+        b["workspace_key"] = st.selectbox("Workspace de rattachement", _ws,
+                                          index=_ws.index(b.get("workspace_key")) if b.get("workspace_key") in _ws else 0,
+                                          format_func=lambda x: x or "Aucun (agent d'entreprise)")
+        b["kc_collections"] = st.multiselect("Collections documentaires", list(_cols),
+                                             [c for c in b.get("kc_collections") or [] if c in _cols],
+                                             format_func=_cols.get,
+                                             help="Seules vos collections accessibles sont proposées ; leur usage "
+                                                  "en conversation arrive avec le lot L7b.")
     elif step == 5:
+        from backend import agent_extensions as AX
+        _rows = AX.classes(b["tool_ids"], {t.tool_id: t for t in state.cached_tools()})
+        _sum = AX.summary(_rows)
+        with st.expander(f"Classes d'écriture des outils : niveau maximal {_sum['classe_max']} — {_sum['libelle']}"):
+            st.dataframe(_rows, hide_index=True, use_container_width=True)
+            if _sum["validation_humaine"]:
+                st.caption("Au moins un outil M3 : chaque action engageante passera par le Centre de décisions.")
         c = contracts_mod.normalize(b.get("contract"), b["knowledge_tables"])
         st.write("La fiche contrat décrit l'agent comme un produit : pour qui, sur quelles données, avec quelles "
                  "limites et sous quelle responsabilité métier. Elle est versionnée et repasse « à valider » à "
@@ -409,6 +442,15 @@ def save(status: str, submit: bool = False):
                 b["join_team"] = ""
             except Exception as e:  # noqa: BLE001
                 st.warning(f"Agent enregistré, mais l'ajout à l'équipe a échoué : {e}")
+        if b.get("workspace_key") or b.get("kc_collections"):
+            try:
+                _keys = state.workspace_keys()
+                _vis = [c["collection_id"] for c in state.knowledge_center().visible(
+                    user.email, _keys, state.knowledge_admin(user.email))]
+                state.agent_extensions().save(b["agent_id"], b.get("workspace_key", ""), b.get("kc_collections") or [],
+                                              user.email, _vis, _keys)
+            except Exception as e:  # noqa: BLE001
+                st.warning(f"Agent enregistré, mais pas son rattachement Workspace / collections : {e}")
         state.refresh_data()
     except Exception as e:  # noqa: BLE001
         st.error(f"Enregistrement impossible : {e}")

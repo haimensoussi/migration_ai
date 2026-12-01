@@ -430,3 +430,34 @@ def knowledge_center():
     return KnowledgeCenter(app_providers().data, settings().full_name, storage=storage,
                            parser_data=user_providers().data, vector_store=vector, index=index,
                            root=_roots(provider_settings())[0])
+
+
+# -- V1 L8 : Agent Builder (rattachement), Marketplace, Sector Packs ---------------------------------------------
+def agent_extensions():
+    from backend.agent_extensions import AgentExtensions
+    return AgentExtensions(app_providers().data, settings().full_name)
+
+
+def reuse_log():
+    from backend.marketplace import ReuseLog
+    return ReuseLog(app_providers().data, settings().full_name)
+
+
+def sector_packs() -> list:
+    """Packs enregistrés via le contrat (FB46) ; pack factice actif sauf AI_STUDIO_DEMO_PACK=false."""
+    import os as _os
+    from backend import sector_packs as SP
+    if _os.environ.get("AI_STUDIO_DEMO_PACK", "true").lower() != "false" and "demo_pack" not in SP.REGISTRY.packs:
+        from backend.packs.demo_pack import PACK
+        SP.register(PACK)
+    return SP.packs()
+
+
+def saved_blueprints(email: str) -> list[dict]:
+    try:
+        from backend.runtime.artifacts import ArtifactStore
+        import json as _j
+        rows = ArtifactStore(app_providers().data, settings().full_name).list(email, workspace_keys(), kind="blueprint")
+        return [{**a, "payload": _j.loads(a.get("payload_json") or "{}")} for a in rows]
+    except Exception:  # noqa: BLE001
+        return []
