@@ -17,12 +17,14 @@ class RuntimeOptions:
     keep_last: int = 6
     meter: bool = True              # OPT-07/08
     audit: bool = True              # OPT-18
+    parallel: int = 0               # OPT-04 (V1 L11) : lectures indépendantes en parallèle, 0 = désactivé
 
     @classmethod
     def from_env(cls) -> "RuntimeOptions":
         e = os.environ.get
         return cls(enabled=_flag(e("AI_STUDIO_RUNTIME_OPT", "true")), tool_k=int(e("AI_STUDIO_TOOL_K", "12")),
-                   context_budget=int(e("AI_STUDIO_CONTEXT_BUDGET", "24000")))
+                   context_budget=int(e("AI_STUDIO_CONTEXT_BUDGET", "24000")),
+                   parallel=max(0, min(int(e("AI_STUDIO_PARALLEL_TOOLS", "0") or 0), 8)))
 
     @classmethod
     def off(cls) -> "RuntimeOptions":

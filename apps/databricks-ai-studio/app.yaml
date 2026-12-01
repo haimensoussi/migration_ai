@@ -69,5 +69,12 @@ env:
   # texte content, colonnes doc_id, collection_id, file_name, location). Vide : recherche plein texte.
   # - name: AI_STUDIO_KC_INDEX
   #   value: "dataops_dev.ai_studio.kc_chunks_index"
+  # V1 L9 (FB62) : jobs Databricks déclenchables par l'Action Center après validation (identifiants séparés par des
+  # virgules). Vide = aucun job déclenchable.
+  # - name: AI_STUDIO_JOB_ALLOWLIST
+  #   value: ""
+  # V1 L11 (OPT-04) : lectures indépendantes en parallèle (2 à 8). Désactivé : aucun gain mesuré (RK11 -> V1.1).
+  # - name: AI_STUDIO_PARALLEL_TOOLS
+  #   value: "0"
   - name: STREAMLIT_BROWSER_GATHER_USAGE_STATS
     value: "false"

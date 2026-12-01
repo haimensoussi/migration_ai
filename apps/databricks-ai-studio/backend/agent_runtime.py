@@ -166,6 +166,13 @@ class AgentRuntime:
                                                error=TRUNCATED_CALL), messages, events)
                     continue
             gov = getattr(self.ctx, "governance", None)          # V1 L4 : classes, politique, Centre de décisions
+            if self._parallel_ok(calls, tools, gov):              # OPT-04 : lectures indépendantes en parallèle
+                for ev in self._execute_parallel(calls, tools):
+                    self._record(ev, messages, events)
+                    sp = tools.get(ev.tool_id)
+                    if gov and sp and ev.status == "succes":
+                        gov.record(sp, ev.arguments, True, ev.result, None, cfg.agent_id, self.ctx.conversation_id)
+                continue
             for call in calls:
                 spec = tools.get(call["function"]["name"])
                 validated = None
@@ -206,6 +213,28 @@ class AgentRuntime:
                 self._record(ev, messages, events)
                 if gov and spec and ev.status == "succes":
                     gov.record(spec, ev.arguments, True, ev.result, validated, cfg.agent_id, self.ctx.conversation_id)
+
+    def _parallel_ok(self, calls: list[dict], tools: dict[str, ToolSpec], gov) -> bool:
+        """OPT-04 : seulement si activé, 2 appels ou plus, tous en lecture seule, sans confirmation ni second regard."""
+        n = getattr(getattr(self, "options", None), "parallel", 0) or 0
+        if n < 2 or len(calls) < 2:
+            return False
+        for c in calls:
+            spec = tools.get(c["function"]["name"])
+            if spec is None or not spec.read_only:
+                return False
+            if gov and (gov.needs_confirmation(spec) or gov.classify(spec) not in ("L", "T")):
+                return False
+            if not gov and spec.requires_confirmation:
+                return False
+        return True
+
+    def _execute_parallel(self, calls: list[dict], tools: dict[str, ToolSpec]) -> list[ToolEvent]:
+        from concurrent.futures import ThreadPoolExecutor
+        wrap = getattr(self, "thread_wrapper", None) or (lambda f: f)   # ex. contexte Streamlit (injecté par l'UI)
+        with ThreadPoolExecutor(max_workers=min(self.options.parallel, len(calls))) as ex:
+            futs = [ex.submit(wrap(lambda c=c: self._execute(c, tools))) for c in calls]
+            return [f.result() for f in futs]                    # ordre d'origine conservé
 
     def _execute(self, call: dict, tools: dict[str, ToolSpec]) -> ToolEvent:
         name, t0 = call["function"]["name"], time.monotonic()
