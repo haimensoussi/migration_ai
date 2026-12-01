@@ -26,6 +26,7 @@ SPACES: list[tuple[str, list[tuple[str, str, str]]]] = [
                  ("views/validation.py", "Validation", ":material/verified:")]),
     ("Jumeaux", [("views/agent_mesh.py", "Agent Mesh", ":material/hub:")]),
     ("Gouverner", [("views/assessment.py", "Assessment Center", ":material/fact_check:"),
+                   ("views/learning.py", "Apprentissage", ":material/school:"),
                    ("views/monitoring.py", "Monitoring", ":material/monitoring:"),
                    ("views/parametres.py", "Paramètres", ":material/settings:"),
                    ("views/providers.py", "Providers", ":material/settings_input_component:")]),

@@ -506,3 +506,9 @@ def sql_result_cache(email: str, client):
     from backend.cockpit import ResultCache
     store = st.session_state.setdefault("_cockpit_cache", {})
     return ResultCache(client, email, ttl=300, store=store)
+
+
+# -- V1 L10 : Learning Center (FB18) ------------------------------------------------------------------------------
+def learning_center():
+    from backend.learning import LearningCenter
+    return LearningCenter(app_providers().data, settings().full_name)

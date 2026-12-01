@@ -106,6 +106,11 @@ def runtime():
         plat.knowledge = (state.knowledge_center(), state.workspace_keys(), state.knowledge_admin(ident.email))
     except Exception:  # noqa: BLE001 - outils documentaires indisponibles, le reste fonctionne
         plat.knowledge = None
+    try:                                         # V1 L10 : mémoire validée (Learning Center)
+        _aw = state.active_workspace()
+        plat.learning = (state.learning_center(), state.workspace_keys(), _aw.workspace.key if _aw else "")
+    except Exception:  # noqa: BLE001
+        plat.learning = None
     guard = lambda tid, args, msgs: hakim_guard.presentation_issue(tid, args, msgs, s["drafts"])  # noqa: E731
     return (AgentRuntime(state.user_llm(), ToolRegistry(hakim.TOOLS), ctx, before_confirm=guard),   # R7
             hakim.config(cfg_s.default_model), plat)

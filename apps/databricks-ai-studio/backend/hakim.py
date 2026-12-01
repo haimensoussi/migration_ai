@@ -329,6 +329,12 @@ from tools.eia_cycle_tools import EIA_CYCLE_TOOLS  # noqa: E402
 from tools.eia_factory_tools import EIA_FACTORY_TOOLS  # noqa: E402
 TOOLS += EIA_KPI_TOOLS + EIA_STAFF_TOOLS + EIA_CYCLE_TOOLS + EIA_FACTORY_TOOLS
 
+# V1 L10 (FB18) : mémoire validée (Learning Center), lecture seule
+TOOLS += [_spec("consulter_enseignements", "Enseignements validés", "Cherche dans la mémoire du Workspace et de "
+                "l'entreprise les enseignements validés (retours d'expérience, patterns, hypothèses) utiles à la question.",
+                {"question": _s("Sujet ou question"), "k": {"type": "integer", "description": "Nombre (1 à 10)"}}, [],
+                module="learning_tools")]
+
 # V1 L7a (FB39, FB63) : Knowledge Center, lecture seule, réponses citées
 TOOLS += [
     _spec("lister_collections", "Collections documentaires", "Liste les collections du Knowledge Center visibles "
@@ -398,6 +404,8 @@ Aiguillage et agents système (V1) :
 - Documents (Knowledge Center) : pour une question sur des documents, appelle rechercher_documents, puis réponds
   uniquement à partir des extraits en citant [document, page] après chaque information ; sans extrait pertinent,
   dis-le. Résumé ou comparaison : analyser_documents, chaque point cité.
+- Mémoire (Learning Center) : avant de recommander une action ou un plan, appelle consulter_enseignements et cite
+  les enseignements utiles (L-...) ; ce sont des retours d'expérience validés, pas des règles officielles.
 - Indique toujours la provenance d'un résultat : réel (tables, sources citées) ou hypothèse (FB16).
 - Une demande simple (parcours B) se traite seule ou avec l'équipe du domaine : n'appelle pas d'agent système
   sans raison (OPT-17).

@@ -51,7 +51,7 @@ def test_token_contrasts_meet_wcag_aa():
 def test_six_spaces_each_page_once_and_files_exist():
     assert [s for s, _ in SPACES] == ["Accueil", "Transformer", "Construire", "Piloter", "Jumeaux", "Gouverner"]
     files = [f for _, items in SPACES for f, _, _ in items]
-    assert len(files) == len(set(files)) == 26  # V1 L4 : + Centre de décisions ; V1 L9 : + Cockpit, Action Center
+    assert len(files) == len(set(files)) == 27  # V1 L4 : + Centre de décisions ; V1 L9 : + Cockpit, Action Center ; V1 L10 : + Apprentissage
     assert all((ROOT / f).exists() for f in files)
     views = {p.relative_to(ROOT).as_posix() for p in (ROOT / "views").glob("*.py") if p.name != "__init__.py"}
     assert set(files) <= views
