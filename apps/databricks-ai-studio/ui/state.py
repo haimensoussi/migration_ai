@@ -476,3 +476,33 @@ def knowledge_access(email: str):
 def evaluation_log():
     from backend.knowledge.evaluation import EvaluationLog
     return EvaluationLog(app_providers().data, settings().full_name)
+
+
+# -- V1 L9 : Action Center (FB17, FB62), Cockpit (FB10) ------------------------------------------------------------
+def action_center(email: str):
+    import os as _os
+    from backend import action_center as AC
+    allow = {int(x) for x in _os.environ.get("AI_STUDIO_JOB_ALLOWLIST", "").replace(";", ",").split(",")
+             if x.strip().isdigit()}
+    try:
+        jobs = user_providers().jobs
+    except Exception:  # noqa: BLE001
+        jobs = None
+
+    def _submit_flux(flux_id: str, args: dict, user: str) -> dict:
+        from tools.flow_tools import submit
+        spec = next((t for t in cached_tools() if t.tool_id == flux_id), None)
+        if spec is None or spec.category != "Flux" or spec.status != "publie":
+            raise ValueError(f"Flux non publié : {flux_id}")
+        return submit(app_providers().data, spec, args, user, "action-center", "")
+
+    return AC.ActionCenter(app_providers().data, settings().full_name, decision_center(),
+                           {"tache": AC.internal_executor, "notification": AC.internal_executor,
+                            "flux": AC.flux_executor(_submit_flux), "job": AC.job_executor(jobs, allow)})
+
+
+def sql_result_cache(email: str, client):
+    """OPT-05 : cache de session (5 min) des résultats SQL identiques du cockpit."""
+    from backend.cockpit import ResultCache
+    store = st.session_state.setdefault("_cockpit_cache", {})
+    return ResultCache(client, email, ttl=300, store=store)

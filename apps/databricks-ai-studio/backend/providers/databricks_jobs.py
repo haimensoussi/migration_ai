@@ -20,3 +20,11 @@ class DatabricksJobsProvider:
     def list_runs(self, job_id: int, limit: int = 5) -> list[dict]:
         resp = self._api.do("GET", "/api/2.1/jobs/runs/list", query={"job_id": int(job_id), "limit": int(limit)})
         return list(resp.get("runs", []) or [])
+
+    def run_now(self, job_id: int, parameters: dict | None = None) -> dict:
+        """V1 L9 (FB62) : déclenchement après validation (liste blanche contrôlée par l'Action Center)."""
+        body = {"job_id": int(job_id)}
+        if parameters:
+            body["job_parameters"] = {str(k): str(v) for k, v in parameters.items()}
+        r = self._api.do("POST", "/api/2.1/jobs/run-now", body=body)
+        return {"run_id": r.get("run_id"), "job_id": int(job_id)}
