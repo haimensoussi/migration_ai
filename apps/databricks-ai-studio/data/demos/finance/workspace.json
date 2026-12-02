@@ -1,0 +1,15 @@
+{
+  "cle": "finance",
+  "nom": "Finance Intelligence",
+  "domaine": "Finance",
+  "description": "Démonstration V1.1 : pilotage du chiffre d'affaires, des objectifs et de la rentabilité produit.",
+  "objectifs": ["Suivre le chiffre d'affaires par rapport aux objectifs", "Identifier les produits et clients les plus contributeurs"],
+  "sources": [
+    "dataops_dev.ai_studio.data_sales_orders",
+    "dataops_dev.ai_studio.data_sales_order_items",
+    "dataops_dev.ai_studio.data_sales_targets",
+    "dataops_dev.ai_studio.data_products",
+    "dataops_dev.ai_studio.data_customers"
+  ],
+  "statut_sources": "à valider"
+}

@@ -1,0 +1,13 @@
+{
+  "cle": "hr",
+  "nom": "HR Intelligence",
+  "domaine": "RH",
+  "description": "Démonstration V1.1 : compétences, affectations et capacité des équipes.",
+  "objectifs": ["Suivre la couverture des compétences", "Équilibrer la charge des affectations"],
+  "sources": [
+    "dataops_dev.ai_studio.eia_people",
+    "dataops_dev.ai_studio.eia_person_skills",
+    "dataops_dev.ai_studio.eia_assignments"
+  ],
+  "statut_sources": "à valider"
+}

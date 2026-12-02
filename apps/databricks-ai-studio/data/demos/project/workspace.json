@@ -1,0 +1,14 @@
+{
+  "cle": "project",
+  "nom": "Project Intelligence",
+  "domaine": "Projets",
+  "description": "Démonstration V1.1 : plans de transformation, missions et avancement des tâches.",
+  "objectifs": ["Suivre l'avancement des plans et des missions", "Détecter les tâches en retard"],
+  "sources": [
+    "dataops_dev.ai_studio.transformation_plans",
+    "dataops_dev.ai_studio.transformation_items",
+    "dataops_dev.ai_studio.eia_missions",
+    "dataops_dev.ai_studio.eia_mission_tasks"
+  ],
+  "statut_sources": "à valider"
+}

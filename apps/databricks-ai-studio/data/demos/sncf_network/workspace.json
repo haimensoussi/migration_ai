@@ -1,0 +1,15 @@
+{
+  "cle": "sncf_network",
+  "nom": "SNCF Network Intelligence",
+  "domaine": "Réseau",
+  "description": "Démonstration V1.1 : régularité TER, fréquentation des gares et risque de maintenance.",
+  "objectifs": ["Suivre la régularité et la ponctualité TER", "Anticiper les risques de maintenance"],
+  "sources": [
+    "dataops_dev.ai_studio.data_regularite_mensuelle_ter",
+    "dataops_dev.ai_studio.data_frequentation_gares",
+    "dataops_dev.ai_studio.data_gares_de_voyageurs",
+    "dataops_dev.ai_studio.data_pred_maintenance_risque",
+    "dataops_dev.ai_studio.data_pred_ponctualite_ter"
+  ],
+  "statut_sources": "à valider"
+}
