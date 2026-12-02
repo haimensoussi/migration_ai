@@ -594,9 +594,49 @@ Règles :
 """
 
 
+# V1.1 L17 : Workspace Factory pilotée par HakimAI (même Runtime, outils propres, une seule écriture confirmée).
+_WF = _s("Workflow : create, configure, extend, upgrade, repair, archive, restore",
+         enum=["create", "configure", "extend", "upgrade", "repair", "archive", "restore"])
+_WS = _s("Identifiant (ws-...) ou nom exact du Workspace ; vide pour create")
+_WFP = {"type": "object", "description": "create : nom, domaine, objectifs, sources ; configure : config (dict) ; "
+        "extend : capacite, version ; upgrade : version"}
+FACTORY_TOOLS: list[ToolSpec] = [
+    _spec("factory_lister", "Workspaces V1.1", "Liste les Workspaces de la Workspace Factory et les 9 workflows.",
+          module="hakim_factory_tools"),
+    _spec("factory_contexte", "Contexte d'un Workspace", "Composants, capacités, menus, assets et rôles de "
+          "l'utilisateur pour un Workspace (contexte transmis à HakimAI).", {"workspace": _WS}, ["workspace"],
+          module="hakim_factory_tools"),
+    _spec("factory_verifier", "Valider ou diagnostiquer", "WF-VALIDATE (12 contrôles) ou WF-DIAGNOSE (contrôles + "
+          "plan de réparation) ; lecture seule.", {"workspace": _WS, "mode": _s("validate ou diagnose",
+                                                                                     enum=["validate", "diagnose"])},
+          ["workspace"], module="hakim_factory_tools"),
+    _spec("factory_previsualiser", "Aperçu d'un workflow", "Prépare un workflow modifiant sans rien écrire : diff, "
+          "impact, rôles mobilisés, motifs de refus. Toujours avant factory_executer.",
+          {"workflow": _WF, "workspace": _WS, "parametres": _WFP}, ["workflow"], module="hakim_factory_tools"),
+    _spec("factory_executer", "Exécuter un workflow", "Exécute un workflow après validation de l'utilisateur, puis "
+          "contrôle la conformité ; retour arrière automatique en cas d'échec.",
+          {"workflow": _WF, "workspace": _WS, "parametres": _WFP,
+           "revision_attendue": {"type": "integer", "description": "Révision renvoyée par factory_previsualiser"}},
+          ["workflow"], write=True, module="hakim_factory_tools"),
+]
+TOOLS += FACTORY_TOOLS
+
+FACTORY_INSTRUCTIONS = """
+
+Workspace Factory (V1.1) :
+- Tu pilotes les 9 workflows (créer, configurer, étendre, valider, mettre à niveau, diagnostiquer, réparer,
+  archiver, restaurer) avec les outils factory_*. La Factory crée l'environnement ; l'organisation métier (agents,
+  équipes, Agent Mesh) relève de l'EIA Architect, jamais de la Factory.
+- Avant toute écriture : factory_previsualiser, présente l'aperçu (diff, impact, refus), puis factory_executer
+  avec revision_attendue. Si l'aperçu contient des bloquants, explique-les et n'exécute pas.
+- Valider et diagnostiquer sont en lecture seule (factory_verifier). Les capacités ENT_TWIN, GROWTH_STRATEGY,
+  PHYSICAL_CORE et TWIN_SYNC sont réservées aux versions futures : ne les propose pas.
+"""
+
+
 def config(model_endpoint: str) -> AgentConfig:
     return AgentConfig(agent_id=AGENT_ID, version=1, name=NAME, model_endpoint=model_endpoint,
-                       instructions=INSTRUCTIONS + EIA_INSTRUCTIONS, tool_ids=[t.tool_id for t in TOOLS], temperature=0.1,
+                       instructions=INSTRUCTIONS + EIA_INSTRUCTIONS + FACTORY_INSTRUCTIONS, tool_ids=[t.tool_id for t in TOOLS], temperature=0.1,
                        max_iterations=12)   # 12 : explorer, concevoir, vérifier, corriger, revérifier, enregistrer
 
 
@@ -667,6 +707,15 @@ def describe_action(tool_id: str, args: dict, drafts: dict | None = None) -> lis
             if a.get(k):
                 out.append(f"{lab} : {lst(a[k]) if isinstance(a[k], list) else a[k]}")
         return out + ["Si l'équipe est publiée et que vous n'êtes pas administrateur, elle repasse en brouillon."]
+    if tool_id == "factory_executer":
+        wf = str(a.get("workflow") or "?")
+        params = a.get("parametres") or {}
+        target = a.get("workspace") or params.get("nom") or params.get("name") or "nouveau Workspace"
+        return [f"Exécuter WF-{wf.upper()} sur « {target} »",
+                "Paramètres : " + (json.dumps(params, ensure_ascii=False)[:300] if params else "—"),
+                f"Révision vue : {a.get('revision_attendue', '—')}",
+                "Contrôle de conformité après exécution ; en cas d'échec, retour à l'état précédent "
+                "(création : Workspace archivé, jamais supprimé)."]
     if tool_id == "soumettre_publication":
         return [f"Demander la publication de {a.get('type_objet')} « {a.get('objet')} »", "Rien n'est publié par HakimAI."]
     if tool_id == "archiver":

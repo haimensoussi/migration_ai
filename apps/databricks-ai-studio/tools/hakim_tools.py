@@ -122,6 +122,7 @@ class Platform:
     system_state: dict = field(default_factory=dict)  # I3 : compteur et chrono des consultations du tour
     knowledge: Any = None                             # V1 L7a : (KnowledgeCenter, clés de Workspace, administrateur)
     learning: Any = None                              # V1 L10 : (LearningCenter, clés de Workspace, Workspace actif)
+    factory: Any = None                               # V1.1 L17 : FactoryService (ou fonction qui le renvoie)
 
     def t(self, name: str) -> str:
         return self.repo.s.table(name)

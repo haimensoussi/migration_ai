@@ -13,7 +13,8 @@ WRITES = {"creer_agent", "modifier_agent", "creer_outil", "tester_appel_http", "
           "soumettre_publication",
           "archiver", "eia_cycle", "eia_preparer_mission", "eia_suivi_mission",
           "eia_team_builder_enregistrer", "eia_team_builder_decision",
-          "soumettre_porte"}   # V1 L5 : soumission d'une porte au Centre de décisions
+          "soumettre_porte",   # V1 L5 : soumission d'une porte au Centre de décisions
+          "factory_executer"}  # V1.1 L17 : workflows de la Workspace Factory
 
 
 class Sql:

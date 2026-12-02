@@ -31,6 +31,7 @@ EXPLICIT: dict[str, str] = {
     "creer_agent": "M2", "modifier_agent": "M2", "creer_outil": "M2", "creer_equipe": "M2", "modifier_equipe": "M2",
     "soumettre_publication": "M2", "archiver": "M2", "eia_team_builder_enregistrer": "M2",
     "eia_team_builder_decision": "M2",
+    "factory_executer": "M2",      # V1.1 L17 : workflows de la Workspace Factory (environnement, réversible)
     # M3 : sensible (envoi externe, déclenchement opérationnel, personnes)
     "tester_appel_http": "M3", "http_call": "M3", "office_send": "M3", "run_job": "M3", "eia_preparer_mission": "M3",
 }

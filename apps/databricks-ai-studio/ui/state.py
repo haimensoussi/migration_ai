@@ -100,6 +100,15 @@ def app_providers() -> provider_factory.ProviderBundle:
                                   with_llm=False)
 
 
+@st.cache_resource
+def factory_service():
+    """V1.1 I3 : Workspace Factory (tables wf_* sous le compte de service de l'App ; Python First, sans LLM).
+
+    Créée au premier appel d'un outil factory_* de HakimAI, puis partagée par le processus."""
+    from backend.factory.service import build_service
+    return build_service(app_providers().data, settings().full_name)
+
+
 def tool_context(**overrides) -> ToolContext:
     """Point unique de construction du ToolContext utilisateur : clients historiques + fournisseurs (même identité)."""
     w, sql, ident = user_session()

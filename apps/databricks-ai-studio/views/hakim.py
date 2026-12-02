@@ -93,7 +93,8 @@ def runtime():
                     conv=s["conv"], drafts=s["drafts"], designer=state.build_designer,
                     tool_designer=state.build_tool_designer, visuals=s["visuals"], reports=s["reports"],
                     transformation=state.transformation_service(), work_plan=s["work_plan"], plan_required=True,
-                    contracts=state.contracts, team_runner=team_runner, system_cache=s["system_cache"])
+                    contracts=state.contracts, team_runner=team_runner, system_cache=s["system_cache"],
+                    factory=state.factory_service)
     ctx = state.tool_context(max_rows=cfg_s.max_rows, platform=plat)
 
     def system_runner(agent):                    # V1 L3 : agent système en lecture seule, même contexte d'outils
