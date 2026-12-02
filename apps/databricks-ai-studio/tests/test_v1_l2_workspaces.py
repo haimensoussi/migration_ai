@@ -116,7 +116,7 @@ def test_profile_and_navigation_hide_technical_pages(svc):
     assert WS.WorkspaceService.profile(svc.accesses("metier@sncf.fr")) == "technique"   # défaut conservateur
     files = lambda prof: {f for v in build_pages(lambda f, t, i, d: f, prof).values() for f in v}  # noqa: E731
     assert WS.TECHNICAL_PAGES <= files("technique") and not (WS.TECHNICAL_PAGES & files("metier"))
-    assert len(files("technique")) == 27 and len(files("metier")) == 27 - len(WS.TECHNICAL_PAGES)
+    assert len(files("technique")) == 29 and len(files("metier")) == 29 - len(WS.TECHNICAL_PAGES)   # V1.1 I5a : + 2 pages Factory
 
 
 def test_task_context_shares_results_without_echo():

@@ -6,6 +6,8 @@ SPACES: list[tuple[str, list[tuple[str, str, str]]]] = [
     ("Accueil", [("views/accueil.py", "Accueil", ":material/home:"),
                  ("views/hakim.py", "HakimAI", ":material/assistant:"),
                  ("views/hakim_voix.py", "HakimAI Voix", ":material/mic:")]),
+    ("Factory", [("views/factory_home.py", "Accueil Factory", ":material/factory:"),          # V1.1 I5a
+                 ("views/workspace_home.py", "Accueil Workspace", ":material/space_dashboard:")]),
     ("Transformer", [("views/transformation.py", "Transformation", ":material/route:")]),
     ("Construire", [("views/team_builder.py", "Team Builder", ":material/group_add:"),
                     ("views/business_skills.py", "Business Skills", ":material/psychology:"),

@@ -109,6 +109,13 @@ def factory_service():
     return build_service(app_providers().data, settings().full_name)
 
 
+@st.cache_resource
+def org_registry():
+    """V1.1 I5a : organisations générées par AG10 (mémoire du processus ; sauvegarde eia_architectures en I5c)."""
+    from backend.eia_factory import OrgRegistry
+    return OrgRegistry()
+
+
 def tool_context(**overrides) -> ToolContext:
     """Point unique de construction du ToolContext utilisateur : clients historiques + fournisseurs (même identité)."""
     w, sql, ident = user_session()
