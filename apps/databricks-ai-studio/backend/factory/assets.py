@@ -11,7 +11,17 @@ from dataclasses import dataclass, field
 
 from backend.factory.capabilities import semver
 
-KINDS = ("skill", "tool", "model", "engine", "component", "blueprint")
+KINDS = ["skill", "tool", "model", "engine", "component", "blueprint"]   # extensible (Asset Generator, L10)
+
+
+def register_kind(kind: str) -> None:
+    """Déclare un nouveau type d'asset (ex. apporté par une capacité) ; idempotent."""
+    if not re.match(r"^[a-z]{3,20}$", kind or ""):
+        raise ValueError(f"Type d'asset invalide : {kind!r}")
+    if kind not in KINDS:
+        KINDS.append(kind)
+
+
 _REF = re.compile(r"^(?P<kind>[a-z]+):(?P<id>[a-z0-9_.-]+)(?:@(?P<v>latest|\d+\.\d+\.\d+))?$")
 
 

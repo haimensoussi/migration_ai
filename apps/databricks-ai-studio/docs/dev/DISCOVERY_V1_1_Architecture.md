@@ -52,3 +52,14 @@ Cycle : développement dans le Core → publication → compatibilité (`check`)
 * Livré : `backend/factory/{templates,manifest,capabilities,assets,engine}.py`, tests `tests/test_v1_1_i1_factory.py`.
 * Non livré (incréments suivants) : persistance Delta (I2), rôles et workflows (I2-I3), HAKIM (I3), EIA et Agent Mesh (I4), interfaces (I5), recette (I6).
 * Stockage I1 : en mémoire (aucune table créée, aucune table V1 modifiée).
+
+## 7. Livré I2 (L07, L08, L10, L11)
+
+| Lot | Module | Contenu |
+|---|---|---|
+| L07 | `backend/factory/team.py` | 6 rôles (WF-AG01 Leader et WF-AG02 Architect en LLM via `llm_calls.call_model`, 4 façades Python), rôles sélectionnés par workflow (jamais les 6), repli déterministe si sortie LLM invalide, clés d'organisation métier retirées des propositions de l'Architect |
+| L08 | `backend/factory/skills.py` | 12 Skills système WF-SK01 à WF-SK12 (2 LLM, 10 Python), contrats d'entrée contrôlés, schémas d'outils pour le function-calling, trace d'exécution |
+| L10 | `backend/factory/asset_generator.py` | 8 assets du Core pointés sur les modules V1 existants, assets et registres initiaux par référence, génération idempotente, nouveaux types d'assets (`assets.register_kind`) |
+| L11 | `backend/factory/persistence.py`, `lifecycle.py`, `validation.py`, `database/workspace_factory_schema.sql` | Persistance append-only via DataProvider (3 tables `wf_*`, DDL non exécutée), rechargement après redémarrage, archivage et restauration à l'identique, mise à niveau de template sans perte, 12 contrôles de conformité VC01-VC12, diagnostic et réparation validée |
+
+Non livré en I2 : orchestration des 9 workflows et branchement HAKIM (I3), création des tables `wf_*` dans `dataops_dev.ai_studio` (à valider), comportement d'un modèle réel (tests sur MockLLMProvider).

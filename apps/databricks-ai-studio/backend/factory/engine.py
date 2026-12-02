@@ -49,6 +49,12 @@ class FactoryStore:
         self.journal.append((_now(), m.workspace_id, action, detail))
         return m
 
+    def restore(self, m: M.WorkspaceManifest, reason: str = "") -> M.WorkspaceManifest:
+        """Repositionne l'état courant sur un snapshot existant (rollback) sans créer de révision."""
+        self.manifests[m.workspace_id] = m
+        self.journal.append((_now(), m.workspace_id, "rollback", reason))
+        return m
+
 
 @dataclass
 class GenerationRequest:
@@ -183,9 +189,7 @@ class FactoryEngine:
         if not hist:
             raise FactoryError("Aucun snapshot disponible")
         prev = hist.pop()
-        self.store.manifests[workspace_id] = prev
-        self.store.journal.append((_now(), workspace_id, "rollback", reason))
-        return prev
+        return self.store.restore(prev, reason)
 
     def verify(self, m: M.WorkspaceManifest) -> list[str]:
         tpl = T.get(*m.template.split("@"))
@@ -204,7 +208,10 @@ class FactoryEngine:
             if c.comp_id in m.components:
                 nav[c.space].append({"id": c.comp_id, "label": c.name, "page": c.page, "source": "template"})
         for cid, v in sorted(m.caps().items()):
-            for e in self.caps.get(cid, v).menus:
+            cap = self.caps.get(cid, v)
+            if cap is None:                                # capacité absente du registre : signalée par VC07
+                continue
+            for e in cap.menus:
                 nav.setdefault(e.space, []).append({"id": f"{cid}:{e.label}", "label": e.label, "page": e.page,
                                                     "source": f"{cid}@{v}"})
         return nav
