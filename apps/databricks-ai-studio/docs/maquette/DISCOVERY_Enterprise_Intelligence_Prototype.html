@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DISCOVERY — Enterprise Intelligence Core — Prototype UX (données de démonstration)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,Arial,sans-serif;background:#F5F7F2;color:#20251C;font-size:14px}
+/* NAV */
+.topnav{position:sticky;top:0;z-index:200;background:#20251C;display:flex;align-items:center;flex-wrap:wrap;border-bottom:3px solid #76B900}
+.tnlogo{padding:10px 16px;color:#76B900;font-weight:700;font-size:13px;border-right:2px solid #76B900;white-space:nowrap}
+.tnlogo small{color:#666;font-size:9px;display:block}
+.tnlinks{display:flex;flex-wrap:wrap;flex:1}
+.tnlinks a{display:block;padding:10px 10px;color:#B8C2B8;text-decoration:none;font-size:11px;border-right:1px solid #2A3028;white-space:nowrap}
+.tnlinks a:hover,.tnlinks a.active{background:#2A3028;color:#76B900}
+.hk-btn{background:#76B900;color:#fff;border:none;padding:10px 14px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.demo-band{background:#FEF3C7;padding:5px 20px;font-size:11px;color:#92400E;text-align:center;border-bottom:1px solid #FBBF24;position:sticky;top:49px;z-index:199}
+/* HAKIM PANEL */
+#hk-panel{position:fixed;right:0;top:0;bottom:0;width:340px;background:#20251C;z-index:300;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .3s;box-shadow:-4px 0 20px rgba(0,0,0,.4)}
+#hk-panel.open{transform:translateX(0)}
+.hk-head{padding:12px 14px;border-bottom:2px solid #76B900;display:flex;align-items:center;gap:8px}
+.hk-head span{color:#76B900;font-weight:700;font-size:13px;flex:1}
+.hk-close{background:transparent;border:none;color:#888;font-size:18px;cursor:pointer}
+.hk-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.hk-ai{background:#EDF5DF;color:#20251C;border-radius:8px;padding:10px;font-size:12px;line-height:1.6}
+.hk-user{background:#2A3028;color:#EDF5DF;border-radius:8px;padding:10px;font-size:12px;line-height:1.6}
+.hk-sys{background:#1A2518;color:#76B900;border-radius:5px;padding:7px;font-size:10px;font-family:monospace}
+.hk-inp{padding:10px;border-top:1px solid #333;display:flex;gap:6px}
+.hk-inp input{flex:1;background:#2A3028;border:1px solid #444;color:#fff;padding:7px 10px;border-radius:5px;font-size:12px}
+.hk-inp button{background:#76B900;border:none;color:#fff;padding:7px 12px;border-radius:5px;cursor:pointer;font-size:11px}
+/* MAIN */
+.wrap{padding:20px;max-width:1100px;margin:0 auto}
+/* SCREEN */
+.screen{margin-bottom:48px;scroll-margin-top:88px}
+.sh{background:#20251C;color:#fff;padding:10px 18px;border-radius:8px 8px 0 0;display:flex;align-items:center;gap:8px;border-left:4px solid #76B900}
+.sh-id{background:#76B900;color:#20251C;font-size:9px;font-weight:700;padding:2px 7px;border-radius:3px}
+.sh-name{font-weight:600;font-size:13px}
+.sb{background:#fff;border:1px solid #E2E7DD;border-top:none;border-radius:0 0 8px 8px;padding:18px}
+/* GRIDS */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+/* CARDS */
+.card{background:#F5F7F2;border:1px solid #E2E7DD;border-radius:8px;padding:14px;margin-bottom:14px}
+.ctitle{font-weight:600;font-size:12px;color:#20251C;margin-bottom:10px;padding-bottom:7px;border-bottom:2px solid #EDF5DF;display:flex;align-items:center;gap:5px}
+.cdot{width:7px;height:7px;border-radius:50%;background:#76B900;flex-shrink:0}
+/* KPI */
+.kpi{background:#fff;border:1px solid #E2E7DD;border-radius:8px;padding:12px 8px;text-align:center}
+.kv{font-size:22px;font-weight:700;color:#76B900}
+.kl{font-size:10px;color:#888;margin-top:2px}
+.kt{font-size:10px;color:#76B900;margin-top:2px}
+/* BADGES */
+.b{padding:2px 7px;border-radius:8px;font-size:10px;font-weight:600;display:inline-block;white-space:nowrap}
+.bg{background:#EDF5DF;color:#3D6E00}
+.bb{background:#E8F4FD;color:#1E5F8A}
+.bo{background:#FEF3C7;color:#92400E}
+.br{background:#FEE2E2;color:#991B1B}
+.bgr{background:#F3F4F6;color:#6B7280}
+/* TABLES */
+table{width:100%;border-collapse:collapse;font-size:11px}
+th{background:#20251C;color:#fff;padding:7px 9px;text-align:left;font-weight:500}
+td{padding:6px 9px;border-bottom:1px solid #F0F2EE}
+tr:nth-child(even) td{background:#FAFAF8}
+/* PROGRESS */
+.prog{background:#E2E7DD;border-radius:3px;height:6px;margin:3px 0}
+.pb{background:#76B900;border-radius:3px;height:6px}
+/* LOG */
+.log{background:#0A0E0A;color:#76B900;font-family:monospace;font-size:10px;padding:10px;border-radius:5px;line-height:1.7}
+.ld{color:#555}.lo{color:#76B900}.lw{color:#FBBF24}
+/* AGENT CARD */
+.agc{border:1px solid #E2E7DD;border-radius:7px;padding:12px;background:#fff}
+.agc-llm{border-left:3px solid #76B900}
+.agc-py{border-left:3px solid #3B82F6}
+.agc-tx{border-left:3px solid #9CA3AF}
+.agn{font-weight:600;font-size:12px}
+.agr{font-size:10px;color:#666;margin-top:3px;line-height:1.5}
+/* MESH GRID */
+.mesh-g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mesh-cell{background:#EDF5DF;border:1px solid #76B900;border-radius:6px;padding:10px;text-align:center}
+.mesh-cell .mn{font-size:11px;font-weight:600;color:#20251C}
+.mesh-cell .ms{font-size:9px;color:#555;margin-top:3px}
+/* SCENARIO */
+.sc-box{border:2px solid #E2E7DD;border-radius:8px;padding:14px}
+.sc-box.active{border-color:#76B900;background:#EDF5DF}
+.sc-title{font-weight:700;font-size:13px;margin-bottom:8px}
+.sc-kpi{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.sc-kpi-item{background:#fff;border:1px solid #E2E7DD;border-radius:5px;padding:5px 8px;font-size:10px;text-align:center}
+.sc-kpi-v{font-size:13px;font-weight:700;color:#76B900}
+/* WORKFLOW */
+.wf{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:10px}
+.wf-s{padding:5px 10px;border-radius:4px;font-size:10px;border:1px solid #E2E7DD;background:#F5F7F2;white-space:nowrap}
+.wf-s.done{background:#EDF5DF;color:#3D6E00;border-color:#76B900}
+.wf-s.cur{background:#76B900;color:#fff;border-color:#76B900;font-weight:700}
+.wf-s.wait{background:#FEF3C7;color:#92400E;border-color:#FBBF24}
+.wf-arr{color:#76B900;font-size:12px}
+/* PLACEHOLDER V2 */
+.v2box{border:2px dashed #FBBF24;background:#FFFBEB;border-radius:8px;padding:16px;margin-bottom:14px}
+/* note */
+.note{font-size:10px;color:#888;font-style:italic;margin-top:5px}
+</style>
+</head>
+<body>
+
+<!-- HAKIM PANEL -->
+<div id="hk-panel">
+  <div class="hk-head">
+    <span>&#9889; HAKIM — Enterprise Intelligence</span>
+    <button class="hk-close" onclick="toggleHK()">&#x2715;</button>
+  </div>
+  <div class="hk-msgs" id="hkmsgs">
+    <div class="hk-ai">Bonjour ! Je suis HAKIM, votre coordinateur Enterprise Intelligence.<br><br>Je peux démarrer la découverte de votre entreprise, générer l'Enterprise Digital Twin ou lancer un diagnostic stratégique.<br><br>Que souhaitez-vous faire ?</div>
+    <div class="hk-user">"Découvre l'entreprise ZenCorp et génère le jumeau numérique"</div>
+    <div class="hk-sys">→ HAKIM détecte une demande Enterprise Twin<br>→ Délègue au Enterprise Intelligence Leader<br>→ Leader → Discovery Agent → Architect → Modeling</div>
+    <div class="hk-ai">Je délègue au Enterprise Intelligence Leader pour le workflow <strong>Enterprise Twin — Create</strong>.<br><br>Le Discovery Agent va scanner les 9 domaines de ZenCorp (Production, Supply Chain, Commercial, etc.) et l'Architect va modéliser l'organisation.<br><br>Validation humaine requise avant la publication du jumeau.</div>
+    <div class="hk-user">"Lance le diagnostic stratégique"</div>
+    <div class="hk-sys">→ Workflow Growth & Strategy — Observer→Comprendre→Détecter</div>
+    <div class="hk-ai">📋 Diagnostic ZenCorp (données synthétiques) :<br>• OEE global : 61% (objectif 75%) — écart critique<br>• Délais livraison : 8,2 j (objectif 5 j) — écart important<br>• NPS clients : 42 (objectif 60) — progression requise<br>• 23 opportunités commerciales en attente<br>• 3 fournisseurs mono-source à risque<br><br>→ 3 scénarios stratégiques disponibles</div>
+  </div>
+  <div class="hk-inp">
+    <input type="text" placeholder="Posez votre question à HAKIM…" id="hkinput">
+    <button onclick="sendHK()">Envoyer</button>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav class="topnav">
+  <div class="tnlogo">DISCOVERY<small>Enterprise Intelligence Core</small></div>
+  <div class="tnlinks">
+    <a href="#s1">🌐 Org. globale</a>
+    <a href="#s2">🔵 Twin Factory</a>
+    <a href="#s3">🟢 Growth &amp; Strategy</a>
+    <a href="#s4">🔍 Découverte</a>
+    <a href="#s5">🗺️ Domaines</a>
+    <a href="#s6">👥 Agent Mesh</a>
+    <a href="#s7">⚙️ Processus</a>
+    <a href="#s8">🧩 Digital Twin</a>
+    <a href="#s9">🎛️ Cockpit</a>
+    <a href="#s10">📊 Diagnostic</a>
+    <a href="#s11">🚀 Opportunités</a>
+    <a href="#s12">🎯 Scénarios</a>
+    <a href="#s13">⚖️ Comparaison</a>
+    <a href="#s14">📋 Plan</a>
+    <a href="#s15">✅ Validation</a>
+    <a href="#s16">🤝 Collaboration</a>
+  </div>
+  <button class="hk-btn" onclick="toggleHK()">⚡ HAKIM</button>
+</nav>
+<div class="demo-band">⚠️ Toutes les organisations, valeurs et données sont <strong>synthétiques — ZenCorp SA (démonstration)</strong> — DISCOVERY Enterprise Intelligence Core V1.0</div>
+
+<div class="wrap">
+
+<!-- ================================================================ S1 -->
+<section class="screen" id="s1">
+<div class="sh"><span class="sh-id">VUE 1</span><span class="sh-name">🌐 Enterprise Intelligence Core — Organigramme global</span></div>
+<div class="sb">
+  <div class="g4" style="margin-bottom:16px">
+    <div class="kpi"><div class="kv">20</div><div class="kl">Agents totaux</div><div class="kt">4 LLM + 10 Py + 6 TX</div></div>
+    <div class="kpi"><div class="kv">2</div><div class="kl">Factories</div><div class="kt">Twin + Growth &amp; Strategy</div></div>
+    <div class="kpi"><div class="kv">11</div><div class="kl">Mesh dimensions</div><div class="kt">Enterprise Digital Twin</div></div>
+    <div class="kpi"><div class="kv">20</div><div class="kl">Moteurs techniques</div><div class="kt">7 familles</div></div>
+  </div>
+  <!-- SVG Organigramme global -->
+  <svg viewBox="0 0 900 320" style="width:100%;border:1px solid #E2E7DD;border-radius:8px;background:#F5F7F2">
+    <!-- HAKIM -->
+    <rect x="350" y="8" width="200" height="38" rx="6" fill="#20251C"/>
+    <text x="450" y="22" text-anchor="middle" fill="#76B900" font-size="11" font-weight="700">⚡ HAKIM</text>
+    <text x="450" y="38" text-anchor="middle" fill="#B8C2B8" font-size="9">Orchestrateur universel DISCOVERY</text>
+    <!-- Leader -->
+    <line x1="450" y1="46" x2="450" y2="62" stroke="#76B900" stroke-width="2"/>
+    <rect x="310" y="62" width="280" height="38" rx="6" fill="#2A6E00"/>
+    <text x="450" y="76" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">EI-LEAD — Enterprise Intelligence Leader</text>
+    <text x="450" y="90" text-anchor="middle" fill="#EDF5DF" font-size="9">LLM — Coordination des 2 Factories</text>
+    <!-- Lines to factories -->
+    <line x1="350" y1="100" x2="200" y2="118" stroke="#76B900" stroke-width="1.5"/>
+    <line x1="550" y1="100" x2="700" y2="118" stroke="#76B900" stroke-width="1.5"/>
+    <!-- ETF Box -->
+    <rect x="30" y="118" width="340" height="34" rx="5" fill="#1E4E8C"/>
+    <text x="200" y="132" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">Enterprise Twin Factory</text>
+    <text x="200" y="146" text-anchor="middle" fill="#B8D4F8" font-size="9">ET-AG01→ET-AG07 | EI01-EI09, EI15</text>
+    <!-- GSF Box -->
+    <rect x="530" y="118" width="340" height="34" rx="5" fill="#166534"/>
+    <text x="700" y="132" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">Growth &amp; Strategy Factory</text>
+    <text x="700" y="146" text-anchor="middle" fill="#BBF7D0" font-size="9">GS-AG01→GS-AG06 | EI10-EI14, EI16-EI20</text>
+    <!-- ETF agents -->
+    <line x1="80" y1="152" x2="80" y2="168" stroke="#93C5FD" stroke-width="1"/>
+    <line x1="160" y1="152" x2="160" y2="168" stroke="#93C5FD" stroke-width="1"/>
+    <line x1="240" y1="152" x2="240" y2="168" stroke="#93C5FD" stroke-width="1"/>
+    <line x1="320" y1="152" x2="320" y2="168" stroke="#93C5FD" stroke-width="1"/>
+    <rect x="40" y="168" width="80" height="28" rx="4" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1"/>
+    <text x="80" y="179" text-anchor="middle" fill="#1E3A5F" font-size="8" font-weight="600">ET-AG01</text>
+    <text x="80" y="191" text-anchor="middle" fill="#555" font-size="8">Discovery</text>
+    <rect x="120" y="168" width="80" height="28" rx="4" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1"/>
+    <text x="160" y="179" text-anchor="middle" fill="#1E3A5F" font-size="8" font-weight="600">ET-AG02</text>
+    <text x="160" y="191" text-anchor="middle" fill="#555" font-size="8">Architect</text>
+    <rect x="200" y="168" width="80" height="28" rx="4" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1"/>
+    <text x="240" y="179" text-anchor="middle" fill="#1E3A5F" font-size="8" font-weight="600">ET-AG03–05</text>
+    <text x="240" y="191" text-anchor="middle" fill="#555" font-size="8">Modeling x3</text>
+    <rect x="280" y="168" width="80" height="28" rx="4" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1"/>
+    <text x="320" y="179" text-anchor="middle" fill="#1E3A5F" font-size="8" font-weight="600">ET-AG06–07</text>
+    <text x="320" y="191" text-anchor="middle" fill="#555" font-size="8">Build + Valid.</text>
+    <!-- GSF agents -->
+    <line x1="580" y1="152" x2="580" y2="168" stroke="#86EFAC" stroke-width="1"/>
+    <line x1="660" y1="152" x2="660" y2="168" stroke="#86EFAC" stroke-width="1"/>
+    <line x1="740" y1="152" x2="740" y2="168" stroke="#86EFAC" stroke-width="1"/>
+    <line x1="820" y1="152" x2="820" y2="168" stroke="#86EFAC" stroke-width="1"/>
+    <rect x="540" y="168" width="80" height="28" rx="4" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1"/>
+    <text x="580" y="179" text-anchor="middle" fill="#14532D" font-size="8" font-weight="600">GS-AG01</text>
+    <text x="580" y="191" text-anchor="middle" fill="#555" font-size="8">Chief Strategy</text>
+    <rect x="620" y="168" width="80" height="28" rx="4" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1"/>
+    <text x="660" y="179" text-anchor="middle" fill="#14532D" font-size="8" font-weight="600">GS-AG02–03</text>
+    <text x="660" y="191" text-anchor="middle" fill="#555" font-size="8">Growth + Market</text>
+    <rect x="700" y="168" width="80" height="28" rx="4" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1"/>
+    <text x="740" y="179" text-anchor="middle" fill="#14532D" font-size="8" font-weight="600">GS-AG04–05</text>
+    <text x="740" y="191" text-anchor="middle" fill="#555" font-size="8">Transform + Risk</text>
+    <rect x="780" y="168" width="80" height="28" rx="4" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1"/>
+    <text x="820" y="179" text-anchor="middle" fill="#14532D" font-size="8" font-weight="600">GS-AG06</text>
+    <text x="820" y="191" text-anchor="middle" fill="#555" font-size="8">Cont. Improve.</text>
+    <!-- Transverse -->
+    <line x1="450" y1="100" x2="450" y2="218" stroke="#9CA3AF" stroke-width="1" stroke-dasharray="4,2"/>
+    <rect x="260" y="218" width="380" height="30" rx="5" fill="#F9FAFB" stroke="#D1D5DB" stroke-width="1"/>
+    <text x="450" y="231" text-anchor="middle" fill="#6B7280" font-size="9" font-weight="600">Agents Experts Transverses (réutilisés V1 — aucune modification)</text>
+    <text x="450" y="243" text-anchor="middle" fill="#9CA3AF" font-size="8">TX-AG01 Data · TX-AG02 Prediction · TX-AG03 Simulation · TX-AG04 Optim. · TX-AG05 Impact · TX-AG06 Reporting</text>
+    <!-- EDT -->
+    <rect x="150" y="265" width="600" height="30" rx="5" fill="#20251C" stroke="#76B900" stroke-width="1"/>
+    <text x="450" y="278" text-anchor="middle" fill="#76B900" font-size="10" font-weight="700">Enterprise Digital Twin — manifeste versionné — 11 dimensions Mesh</text>
+    <text x="450" y="290" text-anchor="middle" fill="#B8C2B8" font-size="9">Organization · Data · Process · Resource · Agent · Knowledge · Performance · KPI · Risk · Strategy · Temporal</text>
+  </svg>
+  <p class="note" style="margin-top:8px">Architecture hybride : 4 agents LLM pour le raisonnement, 10 façades Python déterministes pour l'exécution, 6 agents transverses réutilisés de DISCOVERY V1 sans modification.</p>
+</div>
+</section>
+
+<!-- ================================================================ S2 -->
+<section class="screen" id="s2">
+<div class="sh"><span class="sh-id">VUE 2</span><span class="sh-name">🔵 Enterprise Twin Factory — 7 agents système</span></div>
+<div class="sb">
+  <div class="g3" style="margin-bottom:12px">
+    <div class="agc agc-llm"><div class="b bg">LLM</div> <div class="agn">ET-AG01 — Discovery Agent</div><div class="agr">Découverte de l'entreprise, sources de données et domaines. Génère un Enterprise Inventory. Lecture seule.</div><div style="margin-top:5px"><span class="b bb">EI01</span></div></div>
+    <div class="agc agc-llm"><div class="b bg">LLM</div> <div class="agn">ET-AG02 — Enterprise Architect</div><div class="agr">Conception de l'architecture globale. Produit un Enterprise Blueprint depuis l'Inventory.</div><div style="margin-top:5px"><span class="b bb">EI02 EI04</span></div></div>
+    <div class="agc agc-py"><div class="b bb">Python</div> <div class="agn">ET-AG03 — Org &amp; Process Agent</div><div class="agr">EI02 + EI04. Modélise organisation (3 sites, 9 domaines) et processus (95 processus). Idempotent x2.</div></div>
+  </div>
+  <div class="g3" style="margin-bottom:12px">
+    <div class="agc agc-py"><div class="b bb">Python</div> <div class="agn">ET-AG04 — Resource &amp; Dependency</div><div class="agr">EI06 + EI05. Modélise 2 800 employés, 420 équipements, dépendances inter-domaines.</div></div>
+    <div class="agc agc-py"><div class="b bb">Python</div> <div class="agn">ET-AG05 — Operational Performance</div><div class="agr">EI07 + EI08. OEE, délais livraison, taux de service, NPS. KPI depuis op_kpi_globaux.</div></div>
+    <div class="agc agc-py"><div class="b bb">Python</div> <div class="agn">ET-AG06 — Twin Builder</div><div class="agr">EI15. Assemble les 11 mesh en manifeste EDT versionné JSON + Delta. Idempotent.</div></div>
+  </div>
+  <div style="max-width:360px">
+    <div class="agc agc-py"><div class="b bb">Python</div> <div class="agn">ET-AG07 — Twin Validation Agent</div><div class="agr">Valide la cohérence du jumeau. Bloque la publication si incohérence critique. Journal détaillé.</div></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="ctitle"><span class="cdot"></span>Workflow Enterprise Twin — Create (13 étapes)</div>
+    <div class="wf">
+      <span class="wf-s done">✓ Connexion</span><span class="wf-arr">→</span>
+      <span class="wf-s done">✓ Découverte</span><span class="wf-arr">→</span>
+      <span class="wf-s done">✓ Domaines</span><span class="wf-arr">→</span>
+      <span class="wf-s done">✓ Org &amp; Proc.</span><span class="wf-arr">→</span>
+      <span class="wf-s done">✓ Ressources</span><span class="wf-arr">→</span>
+      <span class="wf-s done">✓ KPI Perf.</span><span class="wf-arr">→</span>
+      <span class="wf-s done">✓ Dépendances</span><span class="wf-arr">→</span>
+      <span class="wf-s done">✓ Blueprint</span><span class="wf-arr">→</span>
+      <span class="wf-s wait">⏳ Validation humaine</span><span class="wf-arr">→</span>
+      <span class="wf-s">Génération EDT</span><span class="wf-arr">→</span>
+      <span class="wf-s">Validation technique</span><span class="wf-arr">→</span>
+      <span class="wf-s">Publication</span><span class="wf-arr">→</span>
+      <span class="wf-s">Sync continue</span>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button style="background:#76B900;color:#fff;border:none;padding:7px 14px;border-radius:5px;cursor:pointer;font-size:11px;font-weight:600">✓ Valider le Blueprint</button>
+      <button style="background:transparent;border:1px solid #76B900;color:#76B900;padding:7px 14px;border-radius:5px;cursor:pointer;font-size:11px">✗ Réviser</button>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================================================================ S3 -->
+<section class="screen" id="s3">
+<div class="sh"><span class="sh-id">VUE 3</span><span class="sh-name">🟢 Growth &amp; Strategy Factory — 6 agents système</span></div>
+<div class="sb">
+  <div class="g3" style="margin-bottom:12px">
+    <div class="agc agc-llm"><div class="b bg">LLM</div> <div class="agn">GS-AG01 — Chief Strategy Agent</div><div class="agr">Pilote la G&amp;S Factory. Lit l'EDT, diagnostique, coordonne les agents, synthétise les recommandations. Validation humaine requise.</div><div style="margin-top:5px"><span class="b bb">EI16</span></div></div>
+    <div class="agc agc-py"><div class="b bb">Python</div> <div class="agn">GS-AG02 — Growth &amp; Innovation</div><div class="agr">EI17. Opportunités de croissance commerciale, innovations de produits, nouveaux marchés. 23 opportunités scorées.</div></div>
+    <div class="agc agc-py"><div class="b bb">Python</div> <div class="agn">GS-AG03 — Market Intelligence</div><div class="agr">EI18. Positionnement marché, concurrence, tendances sectorielles. Analyse sectorielle ZenCorp.</div></div>
+  </div>
+  <div class="g3">
+    <div class="agc agc-py"><div class="b bb">Python</div> <div class="agn">GS-AG04 — Transformation &amp; Investment</div><div class="agr">EI19. Plans de transformation opérationnelle. Évaluation de l'impact des investissements.</div></div>
+    <div class="agc agc-py"><div class="b bb">Python</div> <div class="agn">GS-AG05 — Risk Intelligence</div><div class="agr">Risques opérationnels, Supply Chain, organisationnels. 3 fournisseurs mono-source détectés et alertés.</div></div>
+    <div class="agc agc-py"><div class="b bb">Python</div> <div class="agn">GS-AG06 — Continuous Improvement</div><div class="agr">EI20. Mesure résultats post-transformation. Boucle d'apprentissage. Propose de nouvelles améliorations.</div></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="ctitle"><span class="cdot"></span>Boucle Growth &amp; Strategy — 11 étapes</div>
+    <div class="wf">
+      <span class="wf-s done">✓ Observer</span><span class="wf-arr">→</span>
+      <span class="wf-s done">✓ Comprendre</span><span class="wf-arr">→</span>
+      <span class="wf-s done">✓ Détecter</span><span class="wf-arr">→</span>
+      <span class="wf-s done">✓ Prédire</span><span class="wf-arr">→</span>
+      <span class="wf-s done">✓ Simuler</span><span class="wf-arr">→</span>
+      <span class="wf-s done">✓ Optimiser</span><span class="wf-arr">→</span>
+      <span class="wf-s done">✓ Recommander</span><span class="wf-arr">→</span>
+      <span class="wf-s wait">⏳ Validation humaine</span><span class="wf-arr">→</span>
+      <span class="wf-s">Exécuter</span><span class="wf-arr">→</span>
+      <span class="wf-s">Mesurer</span><span class="wf-arr">→</span>
+      <span class="wf-s">Apprendre</span>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================================================================ S4 -->
+<section class="screen" id="s4">
+<div class="sh"><span class="sh-id">VUE 4</span><span class="sh-name">🔍 Découverte des données — ZenCorp SA (synthétique)</span></div>
+<div class="sb">
+  <div class="g4" style="margin-bottom:14px">
+    <div class="kpi"><div class="kv">9</div><div class="kl">Domaines découverts</div><div class="kt">par ET-AG01</div></div>
+    <div class="kpi"><div class="kv">35</div><div class="kl">Tables identifiées</div><div class="kt">Discovery Engine EI01</div></div>
+    <div class="kpi"><div class="kv">500K</div><div class="kl">Lignes synthétiques</div><div class="kt">ZenCorp SA</div></div>
+    <div class="kpi"><div class="kv">28</div><div class="kl">Objectifs stratégiques</div><div class="kt">op_objectifs_strategiques</div></div>
+  </div>
+  <div class="g2">
+    <div class="card">
+      <div class="ctitle"><span class="cdot"></span>Enterprise Inventory — extrait (ET-AG01 — EI01)</div>
+      <table>
+        <tr><th>Domaine</th><th>Tables</th><th>Lignes</th><th>Statut</th></tr>
+        <tr><td>Production</td><td>4</td><td>25 850</td><td><span class="b bg">✓ Découvert</span></td></tr>
+        <tr><td>Supply Chain</td><td>4</td><td>7 068</td><td><span class="b bg">✓ Découvert</span></td></tr>
+        <tr><td>Commercial &amp; Ventes</td><td>4</td><td>5 750</td><td><span class="b bg">✓ Découvert</span></td></tr>
+        <tr><td>Maintenance</td><td>4</td><td>10 920</td><td><span class="b bg">✓ Découvert</span></td></tr>
+        <tr><td>RH</td><td>4</td><td>5 250</td><td><span class="b bg">✓ Découvert</span></td></tr>
+        <tr><td>Achats</td><td>4</td><td>7 015</td><td><span class="b bg">✓ Découvert</span></td></tr>
+        <tr><td>Projets &amp; Innovation</td><td>4</td><td>388</td><td><span class="b bg">✓ Découvert</span></td></tr>
+        <tr><td>SI &amp; Numérique</td><td>3</td><td>743</td><td><span class="b bg">✓ Découvert</span></td></tr>
+        <tr><td>Opérations</td><td>4</td><td>547</td><td><span class="b bg">✓ Découvert</span></td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <div class="ctitle"><span class="cdot"></span>Journal Discovery — EI01 (données synthétiques)</div>
+      <div class="log">
+<span class="ld">[EI01]</span> <span class="lo">Connexion sources :</span> dataops_dev.enterprise_intelligence<br>
+<span class="ld">[EI01]</span> <span class="lo">Scan schéma :</span> 35 tables détectées<br>
+<span class="ld">[EI01]</span> <span class="lo">Mapping domaines :</span> 9 domaines inférés<br>
+<span class="ld">[EI01]</span> KPI critiques : OEE=61% / Délais=8.2j / NPS=42<br>
+<span class="ld">[EI01]</span> <span class="lw">3 fournisseurs mono-source détectés</span><br>
+<span class="ld">[EI01]</span> <span class="lo">Enterprise Inventory JSON généré</span> (v1.0)<br>
+<span class="ld">[EI01]</span> → Transmission au Enterprise Architect ET-AG02
+      </div>
+      <p class="note">ZenCorp SA — fabricant d'équipements industriels — 2 800 employés — 3 sites — données 100% synthétiques</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================================================================ S5 -->
+<section class="screen" id="s5">
+<div class="sh"><span class="sh-id">VUE 5</span><span class="sh-name">🗺️ Cartographie des domaines métiers ZenCorp</span></div>
+<div class="sb">
+  <div class="g3">
+    <div style="border:1px solid #76B900;border-radius:7px;padding:12px;background:#EDF5DF">
+      <strong style="font-size:12px">⚙️ Production</strong>
+      <div style="font-size:10px;color:#555;margin-top:4px">3 sites · 24 lignes · OEE 61% ⚠️<br>12 000 OFs · 1 850 arrêts/an</div>
+      <div class="prog"><div class="pb" style="width:61%"></div></div>
+      <div style="font-size:9px;color:#888">OEE objectif 75%</div>
+    </div>
+    <div style="border:1px solid #76B900;border-radius:7px;padding:12px;background:#EDF5DF">
+      <strong style="font-size:12px">📦 Supply Chain</strong>
+      <div style="font-size:10px;color:#555;margin-top:4px">12 entrepôts · Délais 8,2 j ⚠️<br>Taux service 87%</div>
+      <div class="prog"><div class="pb" style="width:87%"></div></div>
+      <div style="font-size:9px;color:#888">Délai objectif 5 j — Taux service objectif 95%</div>
+    </div>
+    <div style="border:1px solid #76B900;border-radius:7px;padding:12px;background:#EDF5DF">
+      <strong style="font-size:12px">🤝 Commercial &amp; Ventes</strong>
+      <div style="font-size:10px;color:#555;margin-top:4px">450 clients · 180 produits · NPS 42<br>Pipeline 45 M€ en attente</div>
+      <div class="prog"><div class="pb" style="width:70%"></div></div>
+      <div style="font-size:9px;color:#888">NPS objectif 60</div>
+    </div>
+    <div style="border:1px solid #E2E7DD;border-radius:7px;padding:12px">
+      <strong style="font-size:12px">🔧 Maintenance</strong>
+      <div style="font-size:10px;color:#555;margin-top:4px">420 équipements · Dispo 78% ⚠️<br>MTBF 320 h · MTTR 4,2 h</div>
+      <div class="prog"><div class="pb" style="width:78%"></div></div>
+      <div style="font-size:9px;color:#888">Disponibilité objectif 92%</div>
+    </div>
+    <div style="border:1px solid #E2E7DD;border-radius:7px;padding:12px">
+      <strong style="font-size:12px">👥 RH</strong>
+      <div style="font-size:10px;color:#555;margin-top:4px">2 800 employés · 42 postes vacants<br>Turnover 7,2% · Formations 1 200/an</div>
+      <div class="prog"><div class="pb" style="width:72%"></div></div>
+      <div style="font-size:9px;color:#888">Vacance objectif 2%</div>
+    </div>
+    <div style="border:1px solid #E2E7DD;border-radius:7px;padding:12px">
+      <strong style="font-size:12px">🛒 Achats</strong>
+      <div style="font-size:10px;color:#555;margin-top:4px">320 fournisseurs · 3 mono-source ⚠️<br>210 contrats actifs</div>
+      <div class="prog"><div class="pb" style="width:85%"></div></div>
+      <div style="font-size:9px;color:#888">Mono-source objectif 0</div>
+    </div>
+    <div style="border:1px solid #E2E7DD;border-radius:7px;padding:12px">
+      <strong style="font-size:12px">💡 Projets &amp; Innovation</strong>
+      <div style="font-size:10px;color:#555;margin-top:4px">45 projets actifs · 38 idées innovation<br>Avancement moyen 62%</div>
+      <div class="prog"><div class="pb" style="width:62%"></div></div>
+    </div>
+    <div style="border:1px solid #E2E7DD;border-radius:7px;padding:12px">
+      <strong style="font-size:12px">💻 SI &amp; Numérique</strong>
+      <div style="font-size:10px;color:#555;margin-top:4px">85 applications · Dispo 97,2%<br>18 projets numériques</div>
+      <div class="prog"><div class="pb" style="width:97%"></div></div>
+    </div>
+    <div style="border:1px solid #E2E7DD;border-radius:7px;padding:12px">
+      <strong style="font-size:12px">⚡ Opérations</strong>
+      <div style="font-size:10px;color:#555;margin-top:4px">28 objectifs stratégiques · 95 processus<br>64 risques transverses identifiés</div>
+      <div class="prog"><div class="pb" style="width:68%"></div></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================================================================ S6 -->
+<section class="screen" id="s6">
+<div class="sh"><span class="sh-id">VUE 6</span><span class="sh-name">👥 Organisation intelligente et Agent Mesh</span></div>
+<div class="sb">
+  <!-- ORG SVG simplifié -->
+  <svg viewBox="0 0 800 180" style="width:100%;border:1px solid #E2E7DD;border-radius:8px;background:#F5F7F2;margin-bottom:14px">
+    <text x="400" y="18" text-anchor="middle" fill="#20251C" font-size="11" font-weight="700">ZenCorp SA — Organisation (modélisée par ET-AG02 + ET-AG03 — données synthétiques)</text>
+    <rect x="300" y="26" width="200" height="28" rx="5" fill="#20251C"/>
+    <text x="400" y="38" text-anchor="middle" fill="#76B900" font-size="10" font-weight="700">Direction Générale</text>
+    <text x="400" y="49" text-anchor="middle" fill="#B8C2B8" font-size="8">ZenCorp SA — 2 800 employés</text>
+    <line x1="150" y1="54" x2="150" y2="68" stroke="#76B900" stroke-width="1.5"/>
+    <line x1="300" y1="54" x2="300" y2="68" stroke="#76B900" stroke-width="1.5"/>
+    <line x1="450" y1="54" x2="450" y2="68" stroke="#76B900" stroke-width="1.5"/>
+    <line x1="650" y1="54" x2="650" y2="68" stroke="#76B900" stroke-width="1.5"/>
+    <line x1="150" y1="68" x2="650" y2="68" stroke="#76B900" stroke-width="1.5"/>
+    <rect x="60" y="68" width="180" height="26" rx="4" fill="#2A6E00"/>
+    <text x="150" y="80" text-anchor="middle" fill="#fff" font-size="9" font-weight="600">Dir. Production &amp; Maintenance</text>
+    <text x="150" y="90" text-anchor="middle" fill="#EDF5DF" font-size="8">3 sites · 24 lignes · 420 équip.</text>
+    <rect x="210" y="68" width="180" height="26" rx="4" fill="#2A6E00"/>
+    <text x="300" y="80" text-anchor="middle" fill="#fff" font-size="9" font-weight="600">Dir. Supply Chain &amp; Achats</text>
+    <text x="300" y="90" text-anchor="middle" fill="#EDF5DF" font-size="8">12 entrepôts · 320 fourn.</text>
+    <rect x="360" y="68" width="180" height="26" rx="4" fill="#2A6E00"/>
+    <text x="450" y="80" text-anchor="middle" fill="#fff" font-size="9" font-weight="600">Dir. Commercial &amp; Innovation</text>
+    <text x="450" y="90" text-anchor="middle" fill="#EDF5DF" font-size="8">450 clients · 180 produits · R&amp;D</text>
+    <rect x="560" y="68" width="180" height="26" rx="4" fill="#2A6E00"/>
+    <text x="650" y="80" text-anchor="middle" fill="#fff" font-size="9" font-weight="600">Dir. RH &amp; SI</text>
+    <text x="650" y="90" text-anchor="middle" fill="#EDF5DF" font-size="8">2 800 emp. · 85 apps</text>
+    <text x="400" y="150" text-anchor="middle" fill="#76B900" font-size="9" font-style="italic">↑ Organisation modélisée dynamiquement depuis les données ZenCorp — aucun agent ou structure prédéfini</text>
+  </svg>
+  <div class="card">
+    <div class="ctitle"><span class="cdot"></span>Agent Mesh — Agents générés pour ZenCorp (Workspace Factory — données synthétiques)</div>
+    <div class="g4">
+      <div class="agc"><span class="b bg">Production</span><div class="agn" style="margin-top:4px">Agent OEE Analytics</div><div class="agr">Généré par EIA Factory depuis données pr_lignes_production</div></div>
+      <div class="agc"><span class="b bg">Supply Chain</span><div class="agn" style="margin-top:4px">Agent Délais Livraison</div><div class="agr">Généré depuis sc_livraisons — objectif 5 j</div></div>
+      <div class="agc"><span class="b bg">Commercial</span><div class="agn" style="margin-top:4px">Agent Pipeline Commercial</div><div class="agr">Généré depuis cv_opportunites — 45 M€</div></div>
+      <div class="agc"><span class="b bg">Maintenance</span><div class="agn" style="margin-top:4px">Agent Maintenance Préd.</div><div class="agr">Généré depuis mx_equipements — MTBF</div></div>
+    </div>
+    <p class="note">0 agent métier codé en dur — tous générés dynamiquement par EIA Factory depuis les données ZenCorp</p>
+  </div>
+</div>
+</section>
+
+<!-- ================================================================ S7 -->
+<section class="screen" id="s7">
+<div class="sh"><span class="sh-id">VUE 7</span><span class="sh-name">⚙️ Cartographie des processus et ressources</span></div>
+<div class="sb">
+  <div class="g2">
+    <div class="card">
+      <div class="ctitle"><span class="cdot"></span>Top 5 processus critiques (EI04 — 95 processus modélisés)</div>
+      <table>
+        <tr><th>Processus</th><th>Domaine</th><th>Efficacité</th><th>Automatisé</th></tr>
+        <tr><td>Fabrication série</td><td>Production</td><td><span class="b bo">61%</span></td><td>Non</td></tr>
+        <tr><td>Livraison client</td><td>Supply Chain</td><td><span class="b bo">72%</span></td><td>Non</td></tr>
+        <tr><td>Qualification fournisseur</td><td>Achats</td><td><span class="b bg">88%</span></td><td>Partiel</td></tr>
+        <tr><td>Maintenance préventive</td><td>Maintenance</td><td><span class="b bo">65%</span></td><td>Non</td></tr>
+        <tr><td>Gestion opportunités</td><td>Commercial</td><td><span class="b bg">79%</span></td><td>Oui</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <div class="ctitle"><span class="cdot"></span>Ressources clés (EI06 — Resource Mesh)</div>
+      <table>
+        <tr><th>Ressource</th><th>Total</th><th>Disponible</th><th>Taux</th></tr>
+        <tr><td>Employés</td><td>2 800</td><td>2 758</td><td><span class="b bg">98,5%</span></td></tr>
+        <tr><td>Lignes production</td><td>24</td><td>19</td><td><span class="b bo">79%</span></td></tr>
+        <tr><td>Équipements critiques</td><td>420</td><td>328</td><td><span class="b bo">78%</span></td></tr>
+        <tr><td>Capacité entrepôts</td><td>100%</td><td>62%</td><td><span class="b bg">62% occupé</span></td></tr>
+        <tr><td>Postes vacants</td><td>42</td><td>—</td><td><span class="b br">6% vacance</span></td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================================================================ S8 -->
+<section class="screen" id="s8">
+<div class="sh"><span class="sh-id">VUE 8</span><span class="sh-name">🧩 Enterprise Digital Twin — ZenCorp v1.0 (synthétique)</span></div>
+<div class="sb">
+  <div class="card" style="margin-bottom:14px">
+    <div class="ctitle"><span class="cdot"></span>Manifeste EDT — 11 dimensions Mesh</div>
+    <div class="mesh-g">
+      <div class="mesh-cell"><div class="mn">🏢 Organization</div><div class="ms">4 unités · 2 800 ETP</div></div>
+      <div class="mesh-cell"><div class="mn">🗄️ Data</div><div class="ms">9 domaines · 35 tables</div></div>
+      <div class="mesh-cell"><div class="mn">⚙️ Process</div><div class="ms">95 processus · 12 flux</div></div>
+      <div class="mesh-cell"><div class="mn">👥 Resource</div><div class="ms">420 équip. · 2 800 ETP</div></div>
+      <div class="mesh-cell"><div class="mn">🤖 Agent</div><div class="ms">30 agents actifs</div></div>
+      <div class="mesh-cell"><div class="mn">📚 Knowledge</div><div class="ms">38 assets docs</div></div>
+      <div class="mesh-cell"><div class="mn">📈 Performance</div><div class="ms">OEE 61% · SC 87%</div></div>
+      <div class="mesh-cell"><div class="mn">🎯 KPI &amp; Obj.</div><div class="ms">28 objectifs stratég.</div></div>
+      <div class="mesh-cell"><div class="mn">⚠️ Risk</div><div class="ms">64 risques · 3 critiques</div></div>
+      <div class="mesh-cell"><div class="mn">🔭 Strategy</div><div class="ms">3 axes · 3 scénarios</div></div>
+      <div class="mesh-cell"><div class="mn">⏱️ Temporal</div><div class="ms">24 mois historique</div></div>
+      <div class="mesh-cell" style="background:#EDF5DF;border-color:#76B900"><div class="mn" style="color:#3D6E00">✓ EDT v1.0</div><div class="ms" style="color:#3D6E00">02/12/2026 — validé</div></div>
+    </div>
+  </div>
+  <div class="g2">
+    <div class="card">
+      <div class="ctitle"><span class="cdot"></span>KPI critiques ZenCorp — Operational Performance Mesh</div>
+      <table>
+        <tr><th>KPI</th><th>Valeur</th><th>Objectif</th><th>Écart</th><th>Tendance</th></tr>
+        <tr><td>OEE global</td><td>61%</td><td>75%</td><td><span class="b br">-14 pp</span></td><td>↘ -1,2%/mois</td></tr>
+        <tr><td>Délai moyen livraison</td><td>8,2 j</td><td>5 j</td><td><span class="b br">+3,2 j</span></td><td>↗ +0,3j/mois</td></tr>
+        <tr><td>Taux de service</td><td>87%</td><td>95%</td><td><span class="b bo">-8 pp</span></td><td>→ stable</td></tr>
+        <tr><td>NPS clients</td><td>42</td><td>60</td><td><span class="b bo">-18 pts</span></td><td>↘ -1/mois</td></tr>
+        <tr><td>Disponibilité équipements</td><td>78%</td><td>92%</td><td><span class="b br">-14 pp</span></td><td>↘ -0,5%/mois</td></tr>
+        <tr><td>Taux vacance postes</td><td>6%</td><td>2%</td><td><span class="b bo">+4 pp</span></td><td>↗ +0,2%/mois</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <div class="ctitle"><span class="cdot"></span>Risques critiques identifiés (Risk Mesh — GS-AG05)</div>
+      <table>
+        <tr><th>Risque</th><th>Domaine</th><th>Criticité</th></tr>
+        <tr><td>3 fournisseurs mono-source</td><td>Achats</td><td><span class="b br">Critique</span></td></tr>
+        <tr><td>OEE dégradé —&gt; retards prod.</td><td>Production</td><td><span class="b br">Critique</span></td></tr>
+        <tr><td>Compétences maintenance insuffisantes</td><td>RH</td><td><span class="b bo">Élevé</span></td></tr>
+        <tr><td>Délais livraison —&gt; perte clients</td><td>SC / Commercial</td><td><span class="b bo">Élevé</span></td></tr>
+        <tr><td>Sous-utilisation entrepôts (38%)</td><td>Supply Chain</td><td><span class="b bgr">Modéré</span></td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================================================================ S9 -->
+<section class="screen" id="s9">
+<div class="sh"><span class="sh-id">VUE 9</span><span class="sh-name">🎛️ Enterprise Intelligence Cockpit</span></div>
+<div class="sb">
+  <div class="g4" style="margin-bottom:14px">
+    <div class="kpi"><div class="kv">61%</div><div class="kl">OEE Production</div><div class="kt">↘ objectif 75%</div></div>
+    <div class="kpi"><div class="kv">8,2 j</div><div class="kl">Délai livraison</div><div class="kt">↗ objectif 5 j</div></div>
+    <div class="kpi"><div class="kv">87%</div><div class="kl">Taux de service</div><div class="kt">→ objectif 95%</div></div>
+    <div class="kpi"><div class="kv">42</div><div class="kl">NPS clients</div><div class="kt">↘ objectif 60</div></div>
+  </div>
+  <div class="g3">
+    <div class="card"><div class="ctitle"><span class="cdot"></span>Vue EDT — Synthèse</div>
+      <div style="font-size:11px;line-height:1.8">✅ Organization Mesh — 4 unités<br>✅ Process Mesh — 95 processus<br>✅ Resource Mesh — 420 équip.<br>⚠️ KPI Mesh — 4 KPI sous objectif<br>🔴 Risk Mesh — 3 risques critiques<br>✅ Temporal — 24 mois historique</div>
+    </div>
+    <div class="card"><div class="ctitle"><span class="cdot"></span>Vue Stratégie — État</div>
+      <div style="font-size:11px;line-height:1.8">🔵 Diagnostic : terminé<br>🟢 Opportunités : 23 identifiées<br>🟡 Scénarios : 3 en cours d'analyse<br>⏳ Validation humaine requise<br>⬜ Exécution : en attente<br>⬜ Mesure : non démarrée</div>
+    </div>
+    <div class="card"><div class="ctitle"><span class="cdot"></span>Vue Transformations</div>
+      <div style="font-size:11px;line-height:1.8">📋 Transformation A : OEE + SC<br>&nbsp;&nbsp;→ Délai estimé : 6 mois<br>📋 Transformation B : Commercial<br>&nbsp;&nbsp;→ Délai estimé : 4 mois<br>📋 Transformation C : Combinée<br>&nbsp;&nbsp;→ Délai estimé : 12 mois</div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================================================================ S10 -->
+<section class="screen" id="s10">
+<div class="sh"><span class="sh-id">VUE 10</span><span class="sh-name">📊 Diagnostic stratégique ZenCorp — GS-AG01</span></div>
+<div class="sb">
+  <div class="card" style="border-left:4px solid #991B1B;background:#FFF5F5">
+    <div class="ctitle" style="color:#991B1B"><span class="cdot" style="background:#991B1B"></span>Problématiques simultanées détectées</div>
+    <div class="g3">
+      <div><strong style="font-size:11px">🔴 OEE 61% (-14 pp)</strong><div style="font-size:10px;color:#555;margin-top:3px">Pannes fréquentes, maintenance réactive, 1 850 arrêts/an.</div></div>
+      <div><strong style="font-size:11px">🔴 Délais 8,2 j (+3,2 j)</strong><div style="font-size:10px;color:#555;margin-top:3px">Retards production + logistique → perte de clients.</div></div>
+      <div><strong style="font-size:11px">🟡 Compétences manquantes</strong><div style="font-size:10px;color:#555;margin-top:3px">42 postes vacants, turnover 7,2%, lacune maintenance.</div></div>
+      <div><strong style="font-size:11px">🟡 Sous-utilisation ressources</strong><div style="font-size:10px;color:#555;margin-top:3px">Entrepôts 38% vides, lignes production 21% inactives.</div></div>
+      <div><strong style="font-size:11px">🟢 Opportunités comm. (45 M€)</strong><div style="font-size:10px;color:#555;margin-top:3px">23 projets clients en attente, pipeline non exploité.</div></div>
+      <div><strong style="font-size:11px">🔴 Risques opérationnels</strong><div style="font-size:10px;color:#555;margin-top:3px">3 fournisseurs mono-source, rupture potentielle.</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ctitle"><span class="cdot"></span>Analyse de causalité — Dependency Mesh (EI05)</div>
+    <table>
+      <tr><th>Cause racine</th><th>Impact 1er niveau</th><th>Impact 2e niveau</th><th>Criticité</th></tr>
+      <tr><td>Maintenance réactive</td><td>OEE 61%, pannes x3/semaine</td><td>Délais prod. → retards SC</td><td><span class="b br">Critique</span></td></tr>
+      <tr><td>Mono-source fournisseurs</td><td>Risque rupture x3</td><td>Arrêt production potentiel</td><td><span class="b br">Critique</span></td></tr>
+      <tr><td>Compétences manquantes (mx)</td><td>MTTR +40%, OEE bas</td><td>Délais, NPS en baisse</td><td><span class="b bo">Élevé</span></td></tr>
+      <tr><td>Pipeline non activé</td><td>Opportunités perdues</td><td>Croissance bloquée</td><td><span class="b bo">Élevé</span></td></tr>
+    </table>
+  </div>
+</div>
+</section>
+
+<!-- ================================================================ S11 -->
+<section class="screen" id="s11">
+<div class="sh"><span class="sh-id">VUE 11</span><span class="sh-name">🚀 Opportunités de croissance — GS-AG02 (synthétique)</span></div>
+<div class="sb">
+  <div class="g4" style="margin-bottom:14px">
+    <div class="kpi"><div class="kv">23</div><div class="kl">Opportunités identifiées</div><div class="kt">GS-AG02 EI17</div></div>
+    <div class="kpi"><div class="kv">45 M€</div><div class="kl">Pipeline en attente</div><div class="kt">cv_opportunites</div></div>
+    <div class="kpi"><div class="kv">+30%</div><div class="kl">Potentiel croissance</div><div class="kt">Scénario B simulé</div></div>
+    <div class="kpi"><div class="kv">3</div><div class="kl">Nouveaux marchés</div><div class="kt">Market Intel. EI18</div></div>
+  </div>
+  <div class="g2">
+    <div class="card">
+      <div class="ctitle"><span class="cdot"></span>Top 5 opportunités (GS-AG02 — données synthétiques)</div>
+      <table>
+        <tr><th>Opportunité</th><th>Potentiel</th><th>Délai</th><th>Prérequis</th></tr>
+        <tr><td>Activation pipeline clients (23 projets)</td><td><span class="b bg">Très élevé</span></td><td>3 mois</td><td>OEE &gt; 70%</td></tr>
+        <tr><td>Nouveaux marchés export Europe</td><td><span class="b bg">Élevé</span></td><td>6 mois</td><td>SC fiabilisée</td></tr>
+        <tr><td>Produits maintenance prédictive</td><td><span class="b bg">Élevé</span></td><td>9 mois</td><td>Compétences MX</td></tr>
+        <tr><td>Sous-traitance capacités libérées</td><td><span class="b bb">Moyen</span></td><td>4 mois</td><td>OEE &gt; 75%</td></tr>
+        <tr><td>Innovation packaging éco-responsable</td><td><span class="b bb">Moyen</span></td><td>12 mois</td><td>R&amp;D + budget</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <div class="ctitle"><span class="cdot"></span>Positionnement marché (GS-AG03 — EI18)</div>
+      <table>
+        <tr><th>Dimension</th><th>ZenCorp</th><th>Marché</th><th>Écart</th></tr>
+        <tr><td>OEE moyen secteur</td><td>61%</td><td>74%</td><td><span class="b br">-13 pp</span></td></tr>
+        <tr><td>Délais livraison</td><td>8,2 j</td><td>4,5 j</td><td><span class="b br">+3,7 j</span></td></tr>
+        <tr><td>NPS moyen secteur</td><td>42</td><td>58</td><td><span class="b bo">-16 pts</span></td></tr>
+        <tr><td>Innovation (% CA en R&amp;D)</td><td>2,1%</td><td>3,8%</td><td><span class="b bo">-1,7 pp</span></td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================================================================ S12 -->
+<section class="screen" id="s12">
+<div class="sh"><span class="sh-id">VUE 12</span><span class="sh-name">🎯 Simulation des scénarios stratégiques — EI10 / EI12 (synthétique)</span></div>
+<div class="sb">
+  <div class="g3">
+    <div class="sc-box">
+      <div class="sc-title">Scénario A — Efficacité opérationnelle</div>
+      <div style="font-size:11px;color:#555;line-height:1.6">Maintenance prédictive + optimisation Production + diversification fournisseurs Supply Chain.<br>Résout les causes racines OEE et délais.</div>
+      <div class="sc-kpi">
+        <div class="sc-kpi-item"><div class="sc-kpi-v">75%</div>OEE cible</div>
+        <div class="sc-kpi-item"><div class="sc-kpi-v">5 j</div>Délais cible</div>
+        <div class="sc-kpi-item"><div class="sc-kpi-v">92%</div>Dispo. équip.</div>
+        <div class="sc-kpi-item"><div class="sc-kpi-v">6 mois</div>Délai impl.</div>
+      </div>
+    </div>
+    <div class="sc-box active">
+      <div class="sc-title">🏆 Scénario B — Croissance commerciale</div>
+      <div style="font-size:11px;color:#3D6E00;line-height:1.6"><strong>Recommandé par GS-AG01.</strong> Activation pipeline + nouveaux marchés + optimisation NPS.<br>Exploite les opportunités immédiates.</div>
+      <div class="sc-kpi">
+        <div class="sc-kpi-item"><div class="sc-kpi-v">+30%</div>Pipeline</div>
+        <div class="sc-kpi-item"><div class="sc-kpi-v">60</div>NPS cible</div>
+        <div class="sc-kpi-item"><div class="sc-kpi-v">3 mois</div>Premier impact</div>
+        <div class="sc-kpi-item"><div class="sc-kpi-v">4 mois</div>Délai impl.</div>
+      </div>
+    </div>
+    <div class="sc-box">
+      <div class="sc-title">Scénario C — Transformation globale</div>
+      <div style="font-size:11px;color:#555;line-height:1.6">A + B + réorganisation + formation compétences. Impact maximal, durée plus longue.</div>
+      <div class="sc-kpi">
+        <div class="sc-kpi-item"><div class="sc-kpi-v">75%</div>OEE</div>
+        <div class="sc-kpi-item"><div class="sc-kpi-v">60</div>NPS</div>
+        <div class="sc-kpi-item"><div class="sc-kpi-v">+30%</div>Pipeline</div>
+        <div class="sc-kpi-item"><div class="sc-kpi-v">12 mois</div>Délai impl.</div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="ctitle"><span class="cdot"></span>Simulation sur 18 mois (EI10 — données synthétiques)</div>
+    <div class="log">
+<span class="ld">[EI10]</span> <span class="lo">Simulation Scénario A :</span> OEE 61%→75% en 6 mois — impact SC : délais 8.2j→5j<br>
+<span class="ld">[EI10]</span> <span class="lo">Simulation Scénario B :</span> Pipeline +30% en 4 mois — NPS 42→60 en 8 mois<br>
+<span class="ld">[EI10]</span> <span class="lo">Simulation Scénario C :</span> Combiné A+B + RH — 12 mois — impact global maximal<br>
+<span class="ld">[EI10]</span> Agents transverses mobilisés : TX-AG02 Prediction, TX-AG03 Simulation, TX-AG04 Optim.<br>
+<span class="ld">[EI10]</span> <span class="lw">Recommandation GS-AG01 :</span> Scénario B pour impact rapide, puis Scénario A en parallèle
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================================================================ S13 -->
+<section class="screen" id="s13">
+<div class="sh"><span class="sh-id">VUE 13</span><span class="sh-name">⚖️ Comparaison des impacts et investissements (synthétique)</span></div>
+<div class="sb">
+  <table style="margin-bottom:14px">
+    <tr><th>Critère</th><th>Scénario A — Efficacité opérat.</th><th>Scénario B — Croissance comm. ★</th><th>Scénario C — Transformation glob.</th></tr>
+    <tr><td><strong>Délai de mise en œuvre</strong></td><td>6 mois</td><td>4 mois</td><td>12 mois</td></tr>
+    <tr><td><strong>Complexité</strong></td><td><span class="b bb">Moyenne</span></td><td><span class="b bg">Faible</span></td><td><span class="b bo">Élevée</span></td></tr>
+    <tr><td><strong>Impact OEE</strong></td><td>+14 pp (61%→75%)</td><td>+2 pp (indirect)</td><td>+14 pp</td></tr>
+    <tr><td><strong>Impact délais livraison</strong></td><td>-3,2 j (8,2→5 j)</td><td>-0,8 j (indirect)</td><td>-3,2 j</td></tr>
+    <tr><td><strong>Impact NPS</strong></td><td>+6 pts</td><td>+18 pts (42→60)</td><td>+18 pts</td></tr>
+    <tr><td><strong>Risque d'exécution</strong></td><td><span class="b bb">Moyen</span></td><td><span class="b bg">Faible</span></td><td><span class="b bo">Élevé</span></td></tr>
+    <tr><td><strong>Opportunités capturées</strong></td><td>Indirectes (SC)</td><td>23 projets clients (45 M€)</td><td>Toutes</td></tr>
+    <tr><td><strong>Recommandation</strong></td><td>Phase 2 (après B)</td><td><strong>✓ Priorité 1</strong></td><td>Phase 3 (12 mois)</td></tr>
+  </table>
+  <div class="card">
+    <div class="ctitle"><span class="cdot"></span>Plan d'exécution recommandé par GS-AG01 (validation humaine requise)</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <div style="flex:1;border:1px solid #76B900;border-radius:6px;padding:10px;min-width:200px"><strong>Mois 1–4 :</strong> Scénario B<br><span style="font-size:10px;color:#555">Activation pipeline commercial · Optimisation NPS · Réduction délais (indirect)</span></div>
+      <div style="flex:1;border:1px solid #E2E7DD;border-radius:6px;padding:10px;min-width:200px"><strong>Mois 3–9 :</strong> Scénario A (en parallèle)</div>
+      <div style="flex:1;border:1px solid #E2E7DD;border-radius:6px;padding:10px;min-width:200px"><strong>Mois 6–18 :</strong> Scénario C (éléments RH + SI)</div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================================================================ S14 -->
+<section class="screen" id="s14">
+<div class="sh"><span class="sh-id">VUE 14</span><span class="sh-name">📋 Plan de développement Enterprise Intelligence Core</span></div>
+<div class="sb">
+  <div class="g4" style="margin-bottom:14px">
+    <div class="kpi"><div class="kv">20</div><div class="kl">Lots (ENT01-ENT20)</div></div>
+    <div class="kpi"><div class="kv">83</div><div class="kl">Stories</div></div>
+    <div class="kpi"><div class="kv">274 j-h</div><div class="kl">Charge totale</div></div>
+    <div class="kpi"><div class="kv">18 sprints</div><div class="kl">≈ 9 mois</div></div>
+  </div>
+  <div class="g2">
+    <div class="card">
+      <div class="ctitle"><span class="cdot"></span>Phase 1 — MVP Enterprise Twin Factory (ENT01-ENT09)</div>
+      <table>
+        <tr><th>Lot</th><th>Intitulé</th><th>Charge</th></tr>
+        <tr><td>ENT01</td><td>Architecture cible EIC</td><td>10 j-h</td></tr>
+        <tr><td>ENT02</td><td>Modèle de données source</td><td>12 j-h</td></tr>
+        <tr><td>ENT03</td><td>Enterprise Intelligence Leader</td><td>12 j-h</td></tr>
+        <tr><td>ENT04</td><td>Enterprise Discovery Agent</td><td>14 j-h</td></tr>
+        <tr><td>ENT05</td><td>Architect + Org &amp; Process</td><td>16 j-h</td></tr>
+        <tr><td>ENT06</td><td>Resource + KPI Performance</td><td>14 j-h</td></tr>
+        <tr><td>ENT07</td><td>Enterprise Mesh Framework</td><td>16 j-h</td></tr>
+        <tr><td>ENT08</td><td>Twin Builder + Validation</td><td>14 j-h</td></tr>
+        <tr><td>ENT09</td><td>Enterprise Digital Twin MVP</td><td>16 j-h</td></tr>
+        <tr><td colspan="2"><strong>Total Phase 1</strong></td><td><strong>124 j-h</strong></td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <div class="ctitle"><span class="cdot"></span>Phase 2 — Growth &amp; Strategy + Cockpit (ENT10-ENT20)</div>
+      <table>
+        <tr><th>Lot</th><th>Intitulé</th><th>Charge</th></tr>
+        <tr><td>ENT10</td><td>Chief Strategy Agent</td><td>12 j-h</td></tr>
+        <tr><td>ENT11</td><td>Growth + Market Intelligence</td><td>14 j-h</td></tr>
+        <tr><td>ENT12</td><td>Transformation + Risk</td><td>14 j-h</td></tr>
+        <tr><td>ENT13</td><td>Continuous Improvement</td><td>12 j-h</td></tr>
+        <tr><td>ENT14</td><td>Simulation et scénarios</td><td>16 j-h</td></tr>
+        <tr><td>ENT15</td><td>Optimisation + Impact</td><td>14 j-h</td></tr>
+        <tr><td>ENT16</td><td>Strategic Planning Engine</td><td>12 j-h</td></tr>
+        <tr><td>ENT17</td><td>Collaboration entre Factories</td><td>14 j-h</td></tr>
+        <tr><td>ENT18</td><td>Workflows + Validation humaine</td><td>12 j-h</td></tr>
+        <tr><td>ENT19</td><td>HAKIM + Cockpit</td><td>16 j-h</td></tr>
+        <tr><td>ENT20</td><td>Tests + recette</td><td>14 j-h</td></tr>
+        <tr><td colspan="2"><strong>Total Phase 2</strong></td><td><strong>150 j-h</strong></td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================================================================ S15 -->
+<section class="screen" id="s15">
+<div class="sh"><span class="sh-id">VUE 15</span><span class="sh-name">✅ Validation humaine et suivi des transformations</span></div>
+<div class="sb">
+  <div class="g2">
+    <div class="card">
+      <div class="ctitle"><span class="cdot"></span>Demande de validation — Plan Stratégique ZenCorp</div>
+      <div style="border:1px solid #76B900;border-radius:7px;padding:14px;background:#EDF5DF;margin-bottom:10px">
+        <div style="font-weight:600;font-size:13px;margin-bottom:8px">Plan de transformation recommandé</div>
+        <div style="font-size:11px;line-height:1.8;color:#20251C">
+          <strong>Priorité 1 (Mois 1–4) :</strong> Scénario B — Activation pipeline + NPS<br>
+          <strong>Priorité 2 (Mois 3–9) :</strong> Scénario A — OEE + Maintenance + SC<br>
+          <strong>Priorité 3 (Mois 6–18) :</strong> Scénario C — RH + SI + Organisation<br><br>
+          <em>Source : GS-AG01 Chief Strategy Agent — données synthétiques ZenCorp</em>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button style="background:#76B900;color:#fff;border:none;padding:8px 16px;border-radius:5px;cursor:pointer;font-weight:600;font-size:12px">✓ Valider et lancer les transformations</button>
+        <button style="background:transparent;border:1px solid #76B900;color:#76B900;padding:8px 16px;border-radius:5px;cursor:pointer;font-size:12px">Modifier le plan</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ctitle"><span class="cdot"></span>Suivi des transformations en cours</div>
+      <table>
+        <tr><th>Transformation</th><th>Avancement</th><th>Statut</th></tr>
+        <tr><td>Scénario B — Commercial</td><td><div class="prog"><div class="pb" style="width:35%"></div></div>35%</td><td><span class="b bg">En cours</span></td></tr>
+        <tr><td>Scénario A — OEE (démarrage)</td><td><div class="prog"><div class="pb" style="width:8%"></div></div>8%</td><td><span class="b bb">Démarré</span></td></tr>
+        <tr><td>Scénario C — RH + SI</td><td><div class="prog"><div class="pb" style="width:0%"></div></div>0%</td><td><span class="b bgr">En attente</span></td></tr>
+      </table>
+      <p class="note">ZenCorp SA — données de démonstration synthétiques — toutes les valeurs sont simulées</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================================================================ S16 -->
+<section class="screen" id="s16">
+<div class="sh"><span class="sh-id">VUE 16</span><span class="sh-name">🤝 Collaboration entre les deux Factories</span></div>
+<div class="sb">
+  <div class="card" style="margin-bottom:14px">
+    <div class="ctitle"><span class="cdot"></span>Protocole de collaboration — 10 étapes</div>
+    <table>
+      <tr><th>#</th><th>Étape</th><th>Factory/Agent</th><th>Résultat</th></tr>
+      <tr><td>1</td><td>Fournit une représentation actualisée de l'entreprise</td><td>Enterprise Twin Factory</td><td>EDT v1.0 — 11 mesh</td></tr>
+      <tr><td>2</td><td>Analyse la représentation et diagnostique les écarts</td><td>Growth &amp; Strategy Factory</td><td>Diagnostic ZenCorp</td></tr>
+      <tr><td>3</td><td>Réalise prédictions, simulations, optimisations</td><td>Agents TX (Prediction, Sim., Optim.)</td><td>3 scénarios simulés</td></tr>
+      <tr><td>4</td><td>Propose plusieurs stratégies priorisées</td><td>GS-AG01 Chief Strategy</td><td>Plan 3 scénarios</td></tr>
+      <tr><td>5</td><td>Simule les impacts sur l'organisation</td><td>Enterprise Twin Factory (EI10)</td><td>Impacts modélisés</td></tr>
+      <tr><td>6</td><td>Consolide et présente les recommandations</td><td>EI-LEAD + HAKIM</td><td>Recommandation finale</td></tr>
+      <tr><td>7</td><td><strong>Validation humaine — stratégie retenue</strong></td><td>Utilisateur</td><td>Scénario B validé</td></tr>
+      <tr><td>8</td><td>Factories préparent et exécutent les transformations</td><td>Workspace Factory + EIA Factory</td><td>Workspaces + Agents</td></tr>
+      <tr><td>9</td><td>Actualise le jumeau numérique</td><td>Enterprise Twin Factory</td><td>EDT v1.1</td></tr>
+      <tr><td>10</td><td>Mesure les résultats et propose de nouvelles améliorations</td><td>GS-AG06 Continuous Improvement</td><td>Boucle améliorée</td></tr>
+    </table>
+  </div>
+  <div class="card" style="background:#EDF5DF;border:1px solid #76B900">
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px">✓ Résumé Architecture Enterprise Intelligence Core</div>
+    <div class="g3" style="font-size:11px">
+      <div><strong>20 agents</strong> — 4 LLM + 10 Python + 6 réutilisés V1<br>Hybride : raisonnement LLM + exécution déterministe</div>
+      <div><strong>20 lots</strong> — 83 Stories — 274 j-h<br>Phase 1 : 124 j-h (EDT MVP) · Phase 2 : 150 j-h (G&amp;S)</div>
+      <div><strong>18 sprints</strong> ≤ 16 j-h — ≈ 9 mois<br>Budget estimé : 178 100 € HT à 650 €/j</div>
+    </div>
+    <div style="margin-top:10px;padding:10px;background:#fff;border-radius:6px;font-size:11px;color:#991B1B;font-weight:600">
+      ⚠️ Toutes les organisations, valeurs, KPI et données présentés sont entièrement synthétiques — ZenCorp SA est une entreprise fictive de démonstration. Aucun code applicatif n'a été modifié. Aucun commit n'a été effectué.
+    </div>
+  </div>
+</div>
+</section>
+
+</div><!-- /wrap -->
+
+<script>
+function toggleHK(){
+  var p=document.getElementById('hk-panel');
+  p.classList.toggle('open');
+}
+function sendHK(){
+  var inp=document.getElementById('hkinput');
+  var msgs=document.getElementById('hkmsgs');
+  if(!inp.value.trim()) return;
+  var u=document.createElement('div');
+  u.className='hk-user';
+  u.textContent=inp.value;
+  msgs.appendChild(u);
+  inp.value='';
+  setTimeout(function(){
+    var r=document.createElement('div');
+    r.className='hk-ai';
+    r.innerHTML='Je transmets votre demande au Enterprise Intelligence Leader.<br><br>Le workflow est en cours de traitement — résultat disponible dans quelques instants. <em>(Données de démonstration)</em>';
+    msgs.appendChild(r);
+    msgs.scrollTop=msgs.scrollHeight;
+  },800);
+}
+document.getElementById('hkinput').addEventListener('keydown',function(e){if(e.key==='Enter')sendHK();});
+// Nav active
+var secs=document.querySelectorAll('.screen');
+var links=document.querySelectorAll('.tnlinks a');
+window.addEventListener('scroll',function(){
+  var y=window.scrollY+100;
+  secs.forEach(function(s){
+    if(s.offsetTop<=y && s.offsetTop+s.offsetHeight>y){
+      var id=s.id;
+      links.forEach(function(l){l.classList.remove('active');if(l.getAttribute('href')==='#'+id)l.classList.add('active');});
+    }
+  });
+});
+</script>
+</body>
+</html>
