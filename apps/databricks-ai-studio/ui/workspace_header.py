@@ -31,3 +31,7 @@ def header(bandeau: dict) -> None:
                 f'révision {esc(bandeau["revision"])} · '
                 f'<span style="background:{bg};color:{fg};padding:2px 8px;border-radius:10px">{esc(text)}</span> '
                 f'<span class="ais-muted">Dernière activité : {act}</span></div>', unsafe_allow_html=True)
+    try:
+        st.page_link("views/factory_portal.py", label="Factory Portal", icon=":material/precision_manufacturing:")
+    except Exception:  # noqa: BLE001 - page exécutée seule (tests) : pas de lien
+        pass
