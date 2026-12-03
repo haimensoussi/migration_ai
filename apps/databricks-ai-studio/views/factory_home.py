@@ -9,7 +9,7 @@ hero("DISCOVERY Factory", "Créez, pilotez et faites évoluer les Workspaces int
 
 try:
     svc, reg = state.factory_service(), state.org_registry()
-    model = PM.factory_home(svc, lambda ref: ref in reg.orgs)
+    model = PM.factory_home(svc, reg.known)
 except Exception as e:  # noqa: BLE001 - affichage
     st.error(f"Workspace Factory indisponible : {e}")
     st.stop()

@@ -109,8 +109,8 @@ with t_org:
         m = svc.engine.get(wid)
         st.caption(f"Sources : {', '.join(m.sources) or 'aucune'}")
         if m.org_ref:
-            st.caption(f"Organisation liée : {m.org_ref}" +
-                       ("" if m.org_ref in reg.orgs else " (contenu non chargé : sauvegarde des organisations en I5c)"))
+            st.caption(f"Organisation liée : {m.org_ref}" + ("" if reg.known(m.org_ref) else
+                       " (contenu non chargé : organisation introuvable dans eia_architectures, régénérez-la)"))
         if st.button("Générer l'organisation (AG10)"):
             try:
                 with st.spinner("Découverte des sources et conception de l'organisation…"):
@@ -127,8 +127,9 @@ with t_org:
             if st.button("Valider et lier au Workspace", type="primary"):
                 try:
                     PO.link_org(svc, reg, wid, org, me, r)
+                    note = PO.register_kpis(state.kpi_registry(), wid, org, me)
                     st.session_state.pop("org_preview", None)
-                    flash("ok", "Organisation liée au Workspace.")
+                    flash("ok", "Organisation liée au Workspace et sauvegardée." + (f" {note}" if note else ""))
                 except Exception as e:  # noqa: BLE001
                     st.error(str(e))
 
@@ -141,5 +142,5 @@ with t_demo:
     ok = st.checkbox("Je valide la création des 4 Workspaces et la liaison de leur organisation (sources à valider)")
     if st.button("Générer les démonstrations", type="primary", disabled=not ok):
         with st.spinner("Création des Workspaces et conception des organisations…"):
-            res = PO.generate_demos(svc, reg, discover(), me)
+            res = PO.generate_demos(svc, reg, discover(), me, kpis=state.kpi_registry())
         st.dataframe(pd.DataFrame(res), hide_index=True, use_container_width=True)

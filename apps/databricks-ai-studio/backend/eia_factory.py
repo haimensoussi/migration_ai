@@ -42,7 +42,8 @@ def generate_org(workspace_id: str, discovery: dict, candidates: list[dict] | No
     body = {"workspace_id": workspace_id, "objectifs": list(objectives), "mesh": mesh, "eia": eia}
     fp = _fingerprint(body)
     return {"org_id": f"org:{workspace_id}@{fp}", "concepteur": DESIGNER, "statut": "a_valider", "empreinte": fp,
-            **body, "avertissements": list(eia.get("avertissements") or [])}
+            **body, "avertissements": list(eia.get("avertissements") or []),
+            "kpi_candidats": cands}          # I5c : SQL des KPI pour le cockpit (hors empreinte : org_id inchangé)
 
 
 def agent_keys(org: dict) -> list[str]:
@@ -53,19 +54,30 @@ def agent_keys(org: dict) -> list[str]:
 
 
 class OrgRegistry:
-    """Organisations générées, par référence (persistance eia_architectures branchée en I5)."""
+    """Organisations liées, par référence (mémoire). Version sauvegardée : backend/factory/org_store.py (I5c)."""
 
     def __init__(self):
         self.orgs: dict[str, dict] = {}
 
-    def put(self, org: dict) -> str:
+    def put(self, org: dict, user: str = "") -> str:
         self.orgs[org["org_id"]] = org
         return org["org_id"]
 
+    def find(self, org_id: str) -> dict | None:
+        return self.orgs.get(org_id) if org_id else None
+
+    def known(self, org_id: str) -> bool:
+        return self.find(org_id) is not None
+
+    def discard(self, org_id: str, user: str = "", reason: str = "") -> None:
+        """Liaison annulée (contrôle de conformité en échec) : l'organisation n'est plus référencée."""
+        self.orgs.pop(org_id, None)
+
     def get(self, org_id: str) -> dict:
-        if org_id not in self.orgs:
+        org = self.find(org_id)
+        if org is None:
             raise OrgError(f"Organisation inconnue : {org_id}")
-        return self.orgs[org_id]
+        return org
 
 
 def apply_org(engine, registry: OrgRegistry, workspace_id: str, org: dict, approved_by: str):
@@ -77,12 +89,13 @@ def apply_org(engine, registry: OrgRegistry, workspace_id: str, org: dict, appro
     if org.get("concepteur") != DESIGNER:
         raise OrgError("Organisation non conçue par l'EIA Architect (AG10)")
     m = engine.get(workspace_id)
-    registry.put(org)
+    registry.put(org, approved_by)
     if m.org_ref == org["org_id"]:
         return m
     new = engine.store.save(m.evolve(org_ref=org["org_id"]), "org", f"{org['org_id']} par {approved_by} (AG10)")
     rep = V.report(engine, workspace_id)
     if not rep["conforme"]:
         engine.rollback(workspace_id, "organisation : contrôle de conformité en échec")
+        registry.discard(org["org_id"], approved_by, "contrôle de conformité en échec")
         raise OrgError("Contrôle de conformité en échec : " + ", ".join(a["code"] for a in rep["anomalies"]))
     return new

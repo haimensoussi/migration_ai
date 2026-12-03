@@ -53,7 +53,7 @@ def test_six_spaces_each_page_once_and_files_exist():
     assert [s for s, _ in SPACES] == ["Accueil", "Factory", "Transformer", "Construire", "Piloter", "Jumeaux",
                                       "Gouverner"]
     files = [f for _, items in SPACES for f, _, _ in items]
-    assert len(files) == len(set(files)) == 31  # V1 L4 : + Centre de décisions ; V1 L9 : + Cockpit, Action Center ; V1 L10 : + Apprentissage ; V1.1 I5a : + 2 ; I5b : + 2
+    assert len(files) == len(set(files)) == 32  # V1 L4 : + Centre de décisions ; V1 L9 : + Cockpit, Action Center ; V1 L10 : + Apprentissage ; V1.1 I5a : + 2 ; I5b : + 2 ; I5c : + 1
     assert all((ROOT / f).exists() for f in files)
     views = {p.relative_to(ROOT).as_posix() for p in (ROOT / "views").glob("*.py") if p.name != "__init__.py"}
     assert set(files) <= views

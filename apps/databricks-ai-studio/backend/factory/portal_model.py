@@ -26,7 +26,7 @@ SERVICES: list[tuple[str, str, str]] = [
     ("Knowledge Center", "views/knowledge_center.py", "Documents et connaissances"),
     ("Agent Mesh", "views/agent_mesh.py", "Organisation des agents"),
     ("Centre de décisions", "views/decisions.py", "Validations humaines"),
-    ("Cockpit", "views/cockpit.py", "Pilotage et indicateurs"),
+    ("Cockpits", "views/factory_cockpit.py", "Business et Enterprise Cockpit des Workspaces"),   # I5c
     ("Monitoring", "views/monitoring.py", "Suivi technique"),
 ]
 DIMENSIONS = ("Intelligence", "Données", "Performances", "Collaboration")

@@ -20,7 +20,7 @@ if not wid:
     st.stop()
 
 m = svc.engine.get(wid)
-org = reg.orgs.get(m.org_ref) if m.org_ref else None
+org = reg.find(m.org_ref)
 extra = st.multiselect("Couches de l'organigramme", ["agents", "outils"], default=["agents"])
 layers = ("managers",) + (("agents",) if extra else ()) + (("outils",) if "outils" in extra else ())
 model = PM.workspace_home(svc, wid, org, layers)

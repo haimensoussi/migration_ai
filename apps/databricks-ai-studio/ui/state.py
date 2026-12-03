@@ -111,9 +111,17 @@ def factory_service():
 
 @st.cache_resource
 def org_registry():
-    """V1.1 I5a : organisations générées par AG10 (mémoire du processus ; sauvegarde eia_architectures en I5c)."""
-    from backend.eia_factory import OrgRegistry
-    return OrgRegistry()
+    """V1.1 I5c : organisations liées, sauvegardées dans eia_architectures (compte de service, comme les tables wf_*)."""
+    from backend.eia import store as es
+    from backend.factory.org_store import PersistentOrgRegistry
+    return PersistentOrgRegistry(es.EiaRepository(es.SqlEiaStore(app_providers().data, settings().table)))
+
+
+@st.cache_resource
+def kpi_registry():
+    """V1.1 I5c (S64) : registre des KPI des Workspaces (wf_kpi_registry, compte de service)."""
+    from backend.factory.kpi_registry import KpiRegistry
+    return KpiRegistry(app_providers().data, settings().full_name)
 
 
 def tool_context(**overrides) -> ToolContext:

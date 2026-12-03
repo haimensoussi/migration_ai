@@ -30,7 +30,7 @@ def demos():
 def test_factory_space_added_and_v1_navigation_unchanged():
     spaces = dict(N.SPACES)
     assert [f for f, _, _ in spaces["Factory"]] == [PM.FACTORY_HOME, PM.WORKSPACE_HOME, "views/factory_portal.py",
-                                                    "views/business_portal.py"]         # I5b : + 2 portails
+                                                    "views/business_portal.py", "views/factory_cockpit.py"]   # I5b, I5c
     assert N.DEFAULT_PAGE == "views/accueil.py" and list(spaces)[0] == "Accueil"
     for space in ("Accueil", "Transformer", "Construire", "Piloter", "Jumeaux", "Gouverner"):
         assert space in spaces

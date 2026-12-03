@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DISCOVERY — Maquette navigation TO-BE (DENF v0.1)</title>
+<!-- Maquette statique hors ligne. Données de démonstration. Référence : docs/audit/DISCOVERY_Experience_Navigation_Framework.md -->
+<style>
+:root{--g:#76B900;--gd:#5A8C00;--gt:#4A7300;--gl:#EFF7E0;--gl2:#C8E68A;--bg:#FFFFFF;--bg2:#F5F7F2;--ink:#1F2A10;--mut:#66705C;--bd:#DDE3D5;--red:#C0392B;--amb:#B7791F;--blu:#2B6CB0}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg2);font-size:14px}
+button{font:inherit;cursor:pointer}
+a{color:var(--gt)}
+.app{display:grid;grid-template-rows:52px 1fr;height:100vh}
+.top{display:flex;align-items:center;gap:10px;padding:0 14px;background:#fff;border-bottom:1px solid var(--bd)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--gd);min-width:150px}
+.logo i{width:26px;height:26px;border-radius:7px;background:var(--g);display:inline-block}
+.logo small{display:block;font-weight:400;color:var(--mut);font-size:11px}
+.wsbtn{display:flex;align-items:center;gap:6px;border:1px solid var(--bd);background:#fff;border-radius:8px;padding:6px 10px;max-width:330px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wsbtn b{color:var(--gd)}
+.search{flex:1;max-width:460px;display:flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:8px;padding:6px 10px;color:var(--mut);background:var(--bg2)}
+.search kbd{margin-left:auto;font-size:11px;border:1px solid var(--bd);border-radius:4px;padding:0 4px;background:#fff}
+.sp{flex:1}
+.btn{border:1px solid var(--bd);background:#fff;border-radius:8px;padding:6px 12px;display:inline-flex;align-items:center;gap:6px}
+.btn.pri{background:var(--gt);border-color:var(--gt);color:#fff}
+.btn.gh{border-color:transparent;background:transparent}
+.btn.sm{padding:3px 9px;font-size:12px}
+.bell{position:relative}
+.bell em{position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;font-style:normal;font-size:10px;border-radius:9px;padding:0 5px}
+.av{width:30px;height:30px;border-radius:50%;background:var(--gd);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:12px}
+select{font:inherit;border:1px solid var(--bd);border-radius:8px;padding:5px 8px;background:#fff}
+.body{display:grid;grid-template-columns:78px 1fr var(--hk,360px);min-height:0}
+.body.nohk{--hk:0px}
+.body.hkfull{grid-template-columns:78px 0 1fr}
+.body.hkfull .main{display:none}
+.rail{background:#fff;border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;padding-top:8px;gap:2px}
+.rail button{width:68px;border:0;background:none;border-radius:10px;padding:8px 2px;color:var(--mut);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.rail button:hover{background:var(--bg2)}
+.rail button.on{background:var(--gl);color:var(--gt);font-weight:600}
+.rail .grow{flex:1}
+.main{overflow:auto;padding:16px 22px 40px;min-width:0}
+.crumb{font-size:12px;color:var(--mut);margin-bottom:8px}
+.crumb a{cursor:pointer;text-decoration:none}
+.crumb a:hover{text-decoration:underline}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:18px 0 8px}
+.sub{color:var(--mut);margin:0 0 14px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:14px}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.kpi .l{font-size:12px;color:var(--mut)}.kpi .v{font-size:24px;font-weight:700;color:var(--gd)}.kpi .t{font-size:12px;color:var(--mut)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--bd);margin:12px 0 14px;flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:8px 12px;color:var(--mut);border-bottom:2px solid transparent}
+.tabs button.on{color:var(--gt);border-bottom-color:var(--g);font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{border:1px solid var(--bd);background:#fff;border-radius:14px;padding:3px 10px;font-size:12px}
+.chip.on{background:var(--gl);border-color:var(--gl2);color:var(--gt);font-weight:600}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--bd);font-size:13px;vertical-align:top}
+th{font-size:12px;color:var(--mut);font-weight:600;background:var(--bg2)}
+tr.clk{cursor:pointer}tr.clk:hover td{background:var(--gl)}
+.badge{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600}
+.b-publie{background:var(--gl);color:var(--gt)}.b-brouillon{background:#EEE;color:#444}.b-en_validation{background:#FEF3C7;color:#7A4E00}.b-archive{background:#EEE;color:#777}.b-crit{background:#FDE2E0;color:var(--red)}.b-info{background:#E3EEFA;color:var(--blu)}
+.ti{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;color:#fff;flex:none}
+.row{display:flex;align-items:center;gap:10px}
+.mut{color:var(--mut)}.small{font-size:12px}
+.rh{display:flex;gap:14px;align-items:flex-start}
+.rh .ti{width:46px;height:46px;border-radius:12px}
+.hl{display:flex;gap:22px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--mut)}
+.hl b{display:block;color:var(--ink);font-size:13px}
+.life{display:flex;align-items:center;gap:0;margin:12px 0}
+.life span{padding:4px 12px;font-size:12px;background:#EEE;color:#555;position:relative}
+.life span:first-child{border-radius:12px 0 0 12px}.life span:last-child{border-radius:0 12px 12px 0}
+.life span.done{background:var(--gl2);color:var(--ink)}.life span.cur{background:var(--g);color:#fff;font-weight:600}
+.gal{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.gal .card{cursor:pointer;transition:border-color .15s}
+.gal .card:hover{border-color:var(--g)}
+.gal .card p{margin:6px 0 0;color:var(--mut);font-size:12px}
+.rel{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.rel li{list-style:none;padding:5px 0;border-bottom:1px dashed var(--bd)}
+.rel ul{margin:6px 0 0;padding:0}
+.rel a{cursor:pointer}
+.hk{background:#fff;border-left:1px solid var(--bd);display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.nohk .hk{display:none}
+.hkh{padding:10px 12px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:8px}
+.hkh b{color:var(--gd)}
+.ctx{margin:8px 12px;padding:8px;border-radius:8px;background:var(--gl);font-size:12px}
+.msgs{flex:1;overflow:auto;padding:8px 12px;display:flex;flex-direction:column;gap:8px}
+.m{padding:8px 10px;border-radius:10px;max-width:92%;font-size:13px;line-height:1.4}
+.m.u{align-self:flex-end;background:var(--gt);color:#fff}
+.m.a{align-self:flex-start;background:var(--bg2);border:1px solid var(--bd)}
+.sugg{padding:0 12px 6px;display:flex;flex-direction:column;gap:5px}
+.sugg button{text-align:left;border:1px solid var(--gl2);background:#fff;border-radius:8px;padding:6px 8px;font-size:12px;color:var(--gt)}
+.hkin{display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--bd)}
+.hkin input{flex:1;border:1px solid var(--bd);border-radius:8px;padding:7px 9px;font:inherit}
+.ov{position:fixed;inset:0;background:rgba(20,30,10,.35);display:none;align-items:flex-start;justify-content:center;padding-top:80px;z-index:20}
+.ov.on{display:flex}
+.modal{background:#fff;border-radius:14px;width:640px;max-height:76vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.2)}
+.modal .mh{padding:12px 14px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:8px}
+.modal input.q{flex:1;border:0;font:inherit;font-size:15px;outline:none}
+.pl{padding:6px}
+.pl div{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;align-items:center;gap:10px}
+.pl div:hover,.pl div.sel{background:var(--gl)}
+.pl small{margin-left:auto;color:var(--mut)}
+.wst{padding:8px}
+.wst div{padding:7px 10px;border-radius:8px;cursor:pointer}
+.wst div:hover{background:var(--gl)}
+.wst div.on{background:var(--gl);font-weight:600}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;display:none;z-index:30}
+.anno{display:none;margin-top:6px;font-size:11px;color:var(--blu);background:#EEF4FB;border:1px dashed #9CBCE0;border-radius:6px;padding:4px 8px}
+body.annot .anno{display:block}
+.demo{font-size:11px;color:var(--amb)}
+.chat{display:flex;flex-direction:column;gap:8px;min-height:180px}
+.bar{height:10px;border-radius:5px;background:var(--gl2)}
+.bar i{display:block;height:100%;border-radius:5px;background:var(--g)}
+.voice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:30px}
+.voice .orb{width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,var(--g),var(--gd));box-shadow:0 0 0 12px var(--gl)}
+@media (max-width:1100px){.g4,.gal{grid-template-columns:repeat(2,1fr)}.rel{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo"><i></i><div>Discovery<small>SNCF Réseau</small></div></div>
+    <button class="wsbtn" id="wsbtn" title="Workspace actif (sélecteur unique C02)"></button>
+    <div class="search" id="searchbox" role="button" tabindex="0">⌕ Rechercher une ressource, une page, une action… <kbd>Ctrl K</kbd></div>
+    <div class="sp"></div>
+    <button class="btn pri" data-go="create">+ Créer</button>
+    <button class="btn gh bell" id="bell" title="Boîte de réception">&#128276;<em id="bellc"></em></button>
+    <button class="btn" id="hkbtn" title="Afficher / masquer HAKIM">&#10022; HAKIM</button>
+    <select id="profile" title="Profil (D5) : métier / technique / admin">
+      <option value="metier">Vue métier</option><option value="technique" selected>Vue technique</option><option value="admin">Vue admin</option>
+    </select>
+    <label class="small mut" title="Affiche les composants réutilisés et la page AS-IS d'origine"><input type="checkbox" id="annot"> Annotations</label>
+    <div class="av">HS</div>
+  </header>
+  <div class="body" id="body">
+    <nav class="rail" id="rail"></nav>
+    <main class="main" id="main"></main>
+    <aside class="hk" id="hk">
+      <div class="hkh"><b>&#10022; HAKIM</b><span class="mut small">copilote contextuel</span><span class="sp"></span>
+        <button class="btn gh sm" id="hkfull" title="Plein écran">&#x2922;</button>
+        <button class="btn gh sm" id="hkclose" title="Fermer">&#x2715;</button></div>
+      <div class="ctx" id="hkctx"></div>
+      <div class="msgs" id="msgs"></div>
+      <div class="sugg" id="sugg"></div>
+      <form class="hkin" id="hkform"><input id="hkq" placeholder="Demander à HAKIM…" autocomplete="off"><button class="btn pri sm">Envoyer</button></form>
+    </aside>
+  </div>
+</div>
+<div class="ov" id="ovp"><div class="modal"><div class="mh">⌕ <input class="q" id="pq" placeholder="Rechercher… (ressources, hubs, actions)"><button class="btn gh sm" data-close>&#x2715;</button></div><div class="pl" id="plist"></div></div></div>
+<div class="ov" id="ovw"><div class="modal"><div class="mh"><b>Choisir un Workspace</b><span class="mut small">arbre unique Enterprise › Domain › Project (D2)</span><span class="sp"></span><button class="btn gh sm" data-close>&#x2715;</button></div><div class="wst" id="wstree"></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ---------- Données de démonstration (non officielles) ---------- */
+const WS=[
+ {id:"ent",name:"SNCF Réseau",type:"Enterprise",parent:null},
+ {id:"d-res",name:"Réseau & Circulation",type:"Domain",parent:"ent"},
+ {id:"sncf",name:"SNCF Network Intelligence",type:"Project",parent:"d-res",factory:true},
+ {id:"proj",name:"Project Intelligence",type:"Project",parent:"d-res",factory:true},
+ {id:"d-fin",name:"Finance & Achats",type:"Domain",parent:"ent"},
+ {id:"fin",name:"Finance Intelligence",type:"Project",parent:"d-fin",factory:true},
+ {id:"d-rh",name:"Ressources humaines",type:"Domain",parent:"ent"},
+ {id:"hr",name:"HR Intelligence",type:"Project",parent:"d-rh",factory:true}];
+const TYPES={
+ agent:{l:"Agent",p:"Agents",c:"#5A8C00",i:"bot",b:"views/agent_builder.py",d:"Assistant IA métier : instructions, outils, connaissances."},
+ equipe:{l:"Équipe",p:"Équipes",c:"#2B6CB0",i:"users",b:"views/team_builder.py (3 modes)",d:"Chef + agents spécialisés, organigramme éditable."},
+ skill:{l:"Skill",p:"Skills",c:"#7B4FA6",i:"brain",b:"views/business_skills.py",d:"Savoir-faire métier réutilisable (Find Skills)."},
+ collection:{l:"Collection",p:"Connaissances",c:"#B7791F",i:"book",b:"views/knowledge_center.py",d:"Documents indexés, recherche citée, évaluation."},
+ outil:{l:"Outil",p:"Outils",c:"#4A5568",i:"wrench",b:"views/tool_catalog.py",d:"Action technique appelable par un agent.",tech:true},
+ flux:{l:"Flux",p:"Flux",c:"#0F766E",i:"flow",b:"views/flux.py",d:"Flux Power Automate (boîte d'échange).",tech:true},
+ plan:{l:"Plan de transformation",p:"Transformations",c:"#9B2C2C",i:"route",b:"views/transformation.py",d:"Plan guidé par HAKIM en 7 étapes, portes de validation."},
+ workspace:{l:"Workspace",p:"Workspaces",c:"#1F2A10",i:"folder",b:"views/factory_portal.py (Créer)",d:"Nouveau Project ou Workspace Factory généré par AG10."}};
+const ITEMS=[
+ {id:"a1",t:"agent",ws:"sncf",n:"Analyste ponctualité TER",s:"publie",o:"H. Soussi",v:"v3",u:"il y a 2 h",rel:["e1","k1","o1","s1"]},
+ {id:"a2",t:"agent",ws:"sncf",n:"Prévision fréquentation gares",s:"en_validation",o:"H. Soussi",v:"v2",u:"hier",rel:["e1","o1","f1"]},
+ {id:"a3",t:"agent",ws:"sncf",n:"Risque maintenance",s:"brouillon",o:"H. Soussi",v:"v1",u:"il y a 3 j",rel:["e1","o1"]},
+ {id:"e1",t:"equipe",ws:"sncf",n:"Équipe Performance Réseau",s:"brouillon",o:"H. Soussi",v:"r2",u:"hier",rel:["a1","a2","a3","p1"]},
+ {id:"k1",t:"collection",ws:"sncf",n:"Référentiel gares de voyageurs",s:"publie",o:"Data Office",v:"v1",u:"il y a 5 j",rel:["a1"]},
+ {id:"s1",t:"skill",ws:"sncf",n:"Analyser une série de régularité",s:"en_validation",o:"H. Soussi",v:"v1",u:"il y a 4 j",rel:["a1"]},
+ {id:"o1",t:"outil",ws:"sncf",n:"execute_sql (lecture)",s:"publie",o:"Plateforme",v:"v1",u:"il y a 9 j",rel:["a1","a2","a3"]},
+ {id:"f1",t:"flux",ws:"sncf",n:"Alerte Power Automate — seuils",s:"brouillon",o:"H. Soussi",v:"v1",u:"il y a 6 j",rel:["a2"]},
+ {id:"p1",t:"plan",ws:"sncf",n:"Plan Performance Réseau 2027",s:"en_validation",o:"H. Soussi",v:"étape 5/7",u:"aujourd'hui",rel:["e1"]},
+ {id:"a4",t:"agent",ws:"fin",n:"Analyste chiffre d'affaires",s:"publie",o:"Finance",v:"v2",u:"il y a 1 j",rel:["e2"]},
+ {id:"e2",t:"equipe",ws:"fin",n:"Équipe Ventes",s:"brouillon",o:"Finance",v:"r1",u:"il y a 6 j",rel:["a4"]},
+ {id:"a5",t:"agent",ws:"hr",n:"Cartographie des compétences",s:"brouillon",o:"RH",v:"v1",u:"il y a 8 j",rel:[]},
+ {id:"a6",t:"agent",ws:"proj",n:"Suivi des missions",s:"publie",o:"PMO",v:"v1",u:"il y a 2 j",rel:[]}];
+const INBOX=[
+ {id:"i1",k:"Publication",ref:"a2",ws:"sncf",txt:"Valider la publication de « Prévision fréquentation gares » v2",due:"04/12",crit:true,src:"Validation"},
+ {id:"i2",k:"Décision",ref:"p1",ws:"sncf",txt:"Porte VR04 : choisir réutiliser / adapter la Skill proposée",due:"05/12",crit:false,src:"Centre de décisions"},
+ {id:"i3",k:"Workspace",ref:null,ws:"proj",txt:"Approuver l'organisation générée par AG10 (CP1)",due:"06/12",crit:false,src:"Factory Portal › Supervision"},
+ {id:"i4",k:"Enseignement",ref:"a1",ws:"sncf",txt:"Valider l'enseignement : région NAQ sous-estimée de 4 pts",due:"10/12",crit:false,src:"Apprentissage"},
+ {id:"i5",k:"Alerte",ref:"a1",ws:"sncf",txt:"KPI ponctualité TER sous le seuil (seuil à valider)",due:"—",crit:true,src:"Notifications"},
+ {id:"i6",k:"Décision",ref:"e2",ws:"fin",txt:"Confirmer l'écriture proposée par HAKIM (classe M2)",due:"05/12",crit:false,src:"Centre de décisions"}];
+const CATALOG={
+ "Agents publiés":ITEMS.filter(x=>x.t==="agent"&&x.s==="publie").map(x=>[x.n,x.ws,"Agent"]),
+ "Agents système":[["@decouverte (AG01)","système","Lecture / proposition"],["@architecte (AG10)","système","Data & Agent Mesh"],["@builder (AG09)","système","Génération"],["@gouvernance (AG08)","système","Contrôles"]],
+ "Skills":[["Analyser une série de régularité","sncf","à valider"],["Expliquer un écart N-1","fin","à valider"]],
+ "Team Blueprints":[["Analyse & Prévision (6 agents)","modèle","Blueprint"],["Qualité des données","modèle","Blueprint"]],
+ "Sector Packs":[["Ferroviaire — réseau","pack","à valider"],["Industrie — maintenance","pack","à valider"]],
+ "Outils":[["execute_sql (lecture)","plateforme","Outil"],["render_chart","plateforme","Outil"],["generate_report","plateforme","Outil"]],
+ "Flux":[["Alerte Power Automate — seuils","sncf","brouillon"]]};
+const ASIS=[
+["Accueil","Accueil","Adapter"],["HakimAI","Panneau HAKIM + plein écran","Déplacer"],["HakimAI Voix","HAKIM plein écran › Voix","Fusionner"],
+["Accueil Factory","Accueil (KPI) + Workspaces","Fusionner"],["Accueil Workspace","Workspace › Vue d'ensemble","Réutiliser"],["Factory Portal","Créer / Boîte / Workspace › Organisation","Éclater"],
+["Business Portal","Workspace › Business","Réutiliser"],["Cockpits","Workspace › Business + Pilotage › Cockpit","Fusionner"],["Transformation","Workspace › Transformation","Réutiliser"],
+["Team Builder","Créer › Équipe","Réutiliser"],["Business Skills","Catalogue › Skills + Créer › Skill","Réutiliser"],["Knowledge Center","Workspace › Connaissances","Réutiliser"],
+["Équipes","Workspace › Éléments (Équipes)","Dédoublonner"],["Agent Builder","Créer › Agent / fiche › Configuration","Réutiliser"],["Mes agents","Workspace › Éléments (Mes éléments)","Fusionner"],
+["Catalogue d'agents","Catalogue › Agents système","Déplacer"],["Chat & Test","Fiche Agent › Tester","Déplacer"],["Tool Builder","Créer › Outil / Catalogue › Outils","Réutiliser"],
+["Flux Builder","Créer › Flux / fiche Flux","Réutiliser"],["Marketplace","Catalogue","Renommer"],["Cockpit","Pilotage › Cockpit","Fusionner"],
+["Centre de décisions","Pilotage › Boîte de réception","Fusionner"],["Action Center","Pilotage › Actions & missions","Fusionner"],["Missions","Pilotage › Actions & missions","Fusionner"],
+["Notifications","Cloche + Pilotage › Alertes","Déplacer"],["Validation","Pilotage › Boîte (Publication)","Fusionner"],["Agent Mesh","Catalogue › Carte du Mesh","Déplacer"],
+["Assessment Center","Administration › Évaluation (masqué)","Masquer"],["Apprentissage","Pilotage › Apprentissage","Déplacer"],["Monitoring","Pilotage › Exécutions","Déplacer"],
+["Paramètres","Administration › Paramètres","Garder"],["Providers","Administration › Connexions","Renommer"]];
+
+/* ---------- Icônes (SVG inline, sans dépendance) ---------- */
+const P={home:"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",folder:"M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z",
+plus:"M12 5v14M5 12h14",grid:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",pulse:"M3 12h4l3-7 4 14 3-7h4",gear:"M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2",
+bot:"M6 9h12v9H6zM12 5v4M9 13h.01M15 13h.01M4 12v3M20 12v3",users:"M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3 3-5 6-5s6 2 6 5M16 11a3 3 0 1 0 0-6M18 15c2 .5 4 2 4 5",
+brain:"M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 3 5 3 3 0 0 0 5 1V5a3 3 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-3 5 3 3 0 0 1-5 1",
+book:"M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5",wrench:"M14 6a4 4 0 0 0 5 5l-8 8a2 2 0 0 1-3-3l8-8a4 4 0 0 0-2-2z",flow:"M5 4h5v5H5zM14 15h5v5h-5zM7.5 9v4a2 2 0 0 0 2 2H14",route:"M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 17h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"};
+const ico=(k,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${P[k]||P.grid}"/></svg>`;
+const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const SL={publie:"Publié",brouillon:"Brouillon",en_validation:"En validation",archive:"Archivé"};
+const badge=s=>`<span class="badge b-${esc(s)}">${esc(SL[s]||s)}</span>`;
+const tico=(t,s=16)=>`<span class="ti" style="background:${TYPES[t].c}">${ico(TYPES[t].i,s)}</span>`;
+const anno=t=>`<div class="anno">${t}</div>`;
+
+/* ---------- Hubs (C01) ---------- */
+const HUBS=[
+ {k:"home",l:"Accueil",i:"home"},{k:"workspaces",l:"Workspaces",i:"folder"},{k:"create",l:"Créer",i:"plus"},
+ {k:"catalog",l:"Catalogue",i:"grid"},{k:"pilot",l:"Pilotage",i:"pulse"},{k:"admin",l:"Administration",i:"gear"}];
+
+/* ---------- État + liens profonds (C11) ---------- */
+const S={ws:"sncf",profile:"technique",hk:true,full:false,voice:false,filter:"all",mine:false,inboxk:"Tout",chat:{}};
+function parse(){const h=location.hash.replace(/^#\/?/,"");const [path,q]=h.split("?");const seg=(path||"home").split("/");
+ const p=new URLSearchParams(q||"");return {hub:seg[0]||"home",a:seg[1],b:seg[2],tab:p.get("tab")};}
+function go(h){location.hash=h;}
+const wsOf=id=>WS.find(w=>w.id===id);
+const item=id=>ITEMS.find(x=>x.id===id);
+const visibleType=t=>S.profile!=="metier"||!TYPES[t].tech;
+function wsPath(id){const out=[];let w=wsOf(id);while(w){out.unshift(w);w=wsOf(w.parent);}return out;}
+
+/* ---------- Shell ---------- */
+function renderShell(r){
+ document.getElementById("rail").innerHTML=HUBS.map(h=>`<button class="${r.hub===h.k||(r.hub==="item"&&h.k==="workspaces")?"on":""}" data-go="${h.k}">${ico(h.i,22)}${h.l}</button>`).join("")+
+  `<div class="grow"></div><button data-modal="asis" title="Correspondance AS-IS → TO-BE">${ico("route",20)}AS-IS</button>`;
+ const w=wsOf(S.ws);
+ document.getElementById("wsbtn").innerHTML=`${ico("folder",16)} <span class="mut small">${esc(w.type)}</span> <b>${esc(w.name)}</b> ▾`;
+ const n=INBOX.filter(x=>x.ws===S.ws||S.ws==="ent").length;
+ document.getElementById("bellc").textContent=n||"";
+ const b=document.getElementById("body");
+ b.classList.toggle("nohk",!S.hk);b.classList.toggle("hkfull",S.hk&&S.full);
+}
+function crumb(parts){return `<div class="crumb">${parts.map(p=>p[1]?`<a data-go="${p[1]}">${esc(p[0])}</a>`:esc(p[0])).join(" › ")}</div>`;}
+function tabs(list,cur,base){return `<div class="tabs">${list.map(t=>`<button class="${t===cur?"on":""}" data-go="${base}?tab=${encodeURIComponent(t)}">${esc(t)}</button>`).join("")}</div>`;}
+function itemsTable(list){
+ if(!list.length)return `<div class="card mut">Aucun élément. <a data-go="create">Créer une ressource</a> ou demandez à HAKIM.</div>`;
+ return `<table><tr><th>Nom</th><th>Type</th><th>Statut</th><th>Propriétaire</th><th>Version</th><th>Modifié</th></tr>${list.map(x=>
+ `<tr class="clk" data-go="item/${x.id}"><td><span class="row">${tico(x.t,14)} ${esc(x.n)}</span></td><td>${TYPES[x.t].l}</td><td>${badge(x.s)}</td><td>${esc(x.o)}</td><td>${esc(x.v)}</td><td class="mut">${esc(x.u)}</td></tr>`).join("")}</table>`;}
+function wsItems(){const ids=S.ws==="ent"?WS.map(w=>w.id):wsPath(S.ws).length&&WS.filter(w=>w.id===S.ws||w.parent===S.ws).map(w=>w.id);
+ return ITEMS.filter(x=>ids.includes(x.ws)&&visibleType(x.t));}
+
+/* ---------- Vues ---------- */
+const V={};
+V.home=()=>{const w=wsOf(S.ws),its=wsItems(),inb=INBOX.filter(x=>x.ws===S.ws||S.ws==="ent");
+ return crumb([["Accueil"]])+`<h1>Bonjour Haimen</h1><p class="sub">Workspace actif : <b>${esc(w.name)}</b> · <span class="demo">données de démonstration</span></p>
+<div class="grid g4">${[["Agents publiés",its.filter(x=>x.t==="agent"&&x.s==="publie").length,"dans ce Workspace"],["En validation",its.filter(x=>x.s==="en_validation").length,"ressources"],
+ ["À traiter",inb.length,inb.filter(x=>x.crit).length+" critique(s)"],["Ponctualité TER","89,4 %","seuil à valider"]].map(k=>`<div class="card kpi"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="t">${k[2]}</div></div>`).join("")}</div>
+${anno("C06/C09 — fusion Accueil + Accueil Factory (KPI) ; extrait de la boîte unifiée")}
+<div class="grid g2" style="margin-top:12px"><div class="card"><div class="row"><b>À traiter</b><span class="sp"></span><a data-go="pilot?tab=Bo%C3%AEte%20de%20r%C3%A9ception">Tout voir</a></div>
+ ${inb.slice(0,4).map(x=>`<div class="row" style="padding:8px 0;border-bottom:1px dashed var(--bd)"><span class="badge ${x.crit?"b-crit":"b-info"}">${esc(x.k)}</span><span>${esc(x.txt)}</span><span class="sp"></span><span class="mut small">${esc(x.due)}</span></div>`).join("")||'<p class="mut">Rien à traiter.</p>'}</div>
+<div class="card"><div class="row"><b>Récents</b><span class="sp"></span><a data-go="workspaces/${S.ws}?tab=%C3%89l%C3%A9ments">Tout voir</a></div>
+ ${its.slice(0,5).map(x=>`<div class="row clk" style="padding:7px 0;cursor:pointer" data-go="item/${x.id}">${tico(x.t,14)}<span>${esc(x.n)}</span><span class="sp"></span>${badge(x.s)}</div>`).join("")}</div></div>
+<h2>Créer rapidement</h2><div class="gal">${["agent","equipe","collection","plan"].map(t=>`<div class="card" data-go="create/${t}"><div class="row">${tico(t)}<b>${TYPES[t].l}</b></div><p>${TYPES[t].d}</p></div>`).join("")}</div>`;};
+
+V.workspaces=(r)=>{
+ if(!r.a){const roots=WS.filter(w=>!w.parent);
+  const tree=w=>`<div style="margin-left:${w.type==="Enterprise"?0:w.type==="Domain"?18:36}px" class="row clk" data-ws="${w.id}">${ico("folder",16)} <b style="cursor:pointer">${esc(w.name)}</b> <span class="mut small">${w.type}${w.factory?" · Factory":""}</span> <span class="mut small">${ITEMS.filter(x=>x.ws===w.id).length} élément(s)</span></div>`+WS.filter(c=>c.parent===w.id).map(tree).join("");
+  return crumb([["Workspaces"]])+`<h1>Workspaces</h1><p class="sub">Un seul arbre Enterprise › Domain › Project. Les Workspaces Factory sont des Projects typés (décision D2).</p>
+  <div class="card" style="display:flex;flex-direction:column;gap:9px">${roots.map(tree).join("")}</div>${anno("C02 — fusion des clés workspace_id (en-tête) et wf_workspace (Factory)")}`;}
+ const w=wsOf(r.a);if(!w)return "<p>Workspace introuvable.</p>";
+ const T=["Vue d'ensemble","Éléments","Business","Transformation","Organisation"],cur=T.includes(r.tab)?r.tab:T[0],base=`workspaces/${w.id}`;
+ const path=wsPath(w.id).map(p=>[p.name,"workspaces/"+p.id]);
+ let h=crumb([["Workspaces","workspaces"],...path])+`<div class="rh">${`<span class="ti" style="background:var(--gd);width:46px;height:46px;border-radius:12px">${ico("folder",24)}</span>`}<div><h1>${esc(w.name)}</h1>
+ <div class="hl"><span><b>${w.type}${w.factory?" · Factory":""}</b>type</span><span><b>Actif</b>statut</span><span><b>révision 4</b>Factory</span><span><b>H. Soussi</b>propriétaire</span></div></div>
+ <span class="sp"></span><button class="btn" data-share>Partager le lien</button><button class="btn pri" data-go="create">+ Créer dans ce Workspace</button></div>`+tabs(T,cur,base);
+ const its=ITEMS.filter(x=>x.ws===w.id&&visibleType(x.t));
+ if(cur==="Vue d'ensemble"){h+=`<div class="grid g4">${[["Intelligence",its.filter(x=>x.t==="agent").length,"agents"],["Données",5,"sources référencées"],["Performances","11/12","contrôles conformes"],["Collaboration",its.filter(x=>x.t==="equipe").length,"équipes"]].map(k=>`<div class="card kpi"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="t">${k[2]}</div></div>`).join("")}</div>
+  ${anno("Réutilise views/workspace_home.py (4 dimensions portal_model.DIMENSIONS) + ui/workspace_header.header (C04)")}<h2>Activité récente</h2>`+itemsTable(its.slice(0,4));}
+ else if(cur==="Éléments"){const types=[...new Set(its.map(x=>x.t))];
+  const list=its.filter(x=>(S.filter==="all"||x.t===S.filter)&&(!S.mine||x.o==="H. Soussi"));
+  h+=`<div class="chips"><button class="chip ${S.filter==="all"?"on":""}" data-filter="all">Tous (${its.length})</button>${types.map(t=>`<button class="chip ${S.filter===t?"on":""}" data-filter="${t}">${TYPES[t].p} (${its.filter(x=>x.t===t).length})</button>`).join("")}
+  <span class="sp"></span><button class="chip ${S.mine?"on":""}" data-mine>Mes éléments</button></div>`+itemsTable(list)+anno("C06 — remplace Mes agents, Équipes (liste), Mes outils ; filtre par type comme la liste d'items Fabric");}
+ else if(cur==="Business"){h+=`<div class="grid g3">${[["Ponctualité TER",89.4,"objectif à valider"],["Fréquentation gares",72,"prévision fiable"],["Risque maintenance",38,"3 alertes"]].map(k=>`<div class="card"><div class="l mut small">${k[0]}</div><div style="font-size:20px;font-weight:700;color:var(--gd)">${k[1]}${k[1]>50?" %":""}</div><div class="bar"><i style="width:${k[1]}%"></i></div><div class="mut small">${k[2]}</div></div>`).join("")}</div>
+  ${anno("Réutilise views/business_portal.py + onglet Business Cockpit de views/factory_cockpit.py")}`;}
+ else if(cur==="Transformation"){const st=["Cadrage","Découverte","Cartographie","Diagnostic","Cible","Feuille de route","Génération"];
+  h+=`<div class="card"><div class="row">${tico("plan")}<b>Plan Performance Réseau 2027</b>${badge("en_validation")}<span class="sp"></span><button class="btn sm" data-go="item/p1">Ouvrir la fiche</button></div>
+  <div class="life">${st.map((s,i)=>`<span class="${i<4?"done":i===4?"cur":""}">${i+1}. ${s}</span>`).join("")}</div><p class="mut small">Porte VR04 en attente → visible dans Pilotage › Boîte de réception.</p></div>${anno("Réutilise views/transformation.py (7 étapes) + ui/transformation_center_ui (portes)")}`;}
+ else{h+=orgChart(w)+anno("Réutilise backend/org_chart.svg (AG10) + onglet Organisation de views/factory_portal.py ; Agent Mesh pour la vue transverse");}
+ return h;};
+function orgChart(w){const eq=ITEMS.filter(x=>x.ws===w.id&&x.t==="equipe");if(!eq.length)return `<div class="card mut">Organisation non générée : demandez à HAKIM (@architecte, AG10) de la concevoir.</div>`;
+ const e=eq[0],ag=e.rel.map(item).filter(x=>x&&x.t==="agent");const W=Math.max(ag.length,1)*200;
+ return `<div class="card" style="overflow:auto"><svg width="${W}" height="170" font-family="inherit" font-size="12"><rect x="${W/2-90}" y="10" width="180" height="40" rx="8" fill="#2B6CB0"/><text x="${W/2}" y="35" fill="#fff" text-anchor="middle">${esc(e.n)}</text>
+ ${ag.map((a,i)=>{const x=i*200+10;return `<path d="M${W/2} 50 V80 H${x+90} V110" stroke="#C8E68A" fill="none" stroke-width="2"/><g data-go="item/${a.id}" style="cursor:pointer"><rect x="${x}" y="110" width="180" height="44" rx="8" fill="#EFF7E0" stroke="#76B900"/><text x="${x+90}" y="130" text-anchor="middle">${esc(a.n.slice(0,26))}</text><text x="${x+90}" y="146" text-anchor="middle" fill="#66705C" font-size="11">${SL[a.s]}</text></g>`;}).join("")}</svg></div>`;}
+
+V.item=(r)=>{const x=item(r.a);if(!x)return "<p>Ressource introuvable.</p>";const T0=TYPES[x.t];const w=wsOf(x.ws);
+ const T=["Vue d'ensemble","Configuration","Tester","Activité","Versions & validation","Relations"],cur=T.includes(r.tab)?r.tab:T[0],base=`item/${x.id}`;
+ const life=["brouillon","en_validation","publie"],li=life.indexOf(x.s);
+ let h=crumb([["Workspaces","workspaces"],[w.name,"workspaces/"+w.id],[T0.p,`workspaces/${w.id}?tab=%C3%89l%C3%A9ments`],[x.n]])+
+ `<div class="rh">${tico(x.t,24)}<div><h1>${esc(x.n)}</h1><div class="hl"><span><b>${T0.l}</b>type</span><span><b>${badge(x.s)}</b>statut</span><span><b>${esc(x.o)}</b>propriétaire</span><span><b>${esc(x.v)}</b>version</span><span><b>${esc(x.u)}</b>modifié</span></div></div>
+ <span class="sp"></span><button class="btn" data-share>Partager le lien</button>${x.t==="agent"?`<button class="btn" data-go="${base}?tab=Tester">Tester</button>`:""}${x.s==="brouillon"?`<button class="btn pri" data-submit="${x.id}">Soumettre à validation</button>`:""}</div>
+ <div class="life">${life.map((s,i)=>`<span class="${i<li?"done":i===li?"cur":""}">${SL[s]}</span>`).join("")}</div>${anno("C04 en-tête (highlights) + ui/wf_status (frise) + components.badge")}`+tabs(T,cur,base);
+ if(cur==="Vue d'ensemble"){h+=`<div class="grid g3"><div class="card kpi"><div class="l">Conversations 30 j</div><div class="v">${x.t==="agent"?148:"—"}</div></div><div class="card kpi"><div class="l">Satisfaction</div><div class="v">${x.t==="agent"?"4,3/5":"—"}</div></div><div class="card kpi"><div class="l">Relations</div><div class="v">${x.rel.length}</div></div></div>
+  <div class="card" style="margin-top:12px"><b>Description</b><p class="mut">${esc(T0.d)} Fiche commune à tous les types (C05).</p></div>${anno("Réutilise ui/agent_sheet (contrat + qualité 30 j)")}`;}
+ else if(cur==="Configuration"){h+=`<div class="card"><b>Éditeur réutilisé</b><p class="mut">Le builder existant <code>${esc(T0.b)}</code> s'ouvre ici en mode édition, sans changement fonctionnel.</p>
+  <div class="life">${["Identité","Instructions","Outils","Connaissances","Contrat","Test","Publication"].map((s,i)=>`<span class="${i<2?"done":i===2?"cur":""}">${s}</span>`).join("")}</div></div>${anno("Agent Builder 7 étapes → onglet Configuration")}`;}
+ else if(cur==="Tester"){const c=S.chat[x.id]||[["a",`Bonjour, je suis « ${x.n} ». Posez-moi une question de test.`]];S.chat[x.id]=c;
+  h+=`<div class="card"><div class="chat" id="tchat">${c.map(m=>`<div class="m ${m[0]}">${esc(m[1])}</div>`).join("")}</div><form class="hkin" data-test="${x.id}" style="padding:10px 0 0"><input placeholder="Message de test…"><button class="btn pri sm">Envoyer</button></form></div>${anno("Réutilise ui/chat_panel.render_chat (ex Chat & Test)")}`;}
+ else if(cur==="Activité"){h+=`<table><tr><th>Date</th><th>Événement</th><th>Auteur</th></tr>${[["03/12 09:12","Conversation de test (6 messages)","H. Soussi"],["02/12 18:40","Version "+x.v+" enregistrée","H. Soussi"],["02/12 18:41","Contrôles automatiques 11/12 conformes","@gouvernance"]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</table>`;}
+ else if(cur==="Versions & validation"){const d=INBOX.filter(i=>i.ref===x.id);
+  h+=`<table><tr><th>Version</th><th>Statut</th><th>Valideur</th><th>Date</th></tr><tr><td>${esc(x.v)}</td><td>${badge(x.s)}</td><td>Responsable du domaine</td><td>—</td></tr><tr><td>précédente</td><td>${badge("archive")}</td><td>Data Office</td><td>20/11</td></tr></table>
+  <h2>Décisions liées</h2>${d.length?d.map(i=>`<div class="card row" style="margin-bottom:6px"><span class="badge ${i.crit?"b-crit":"b-info"}">${i.k}</span>${esc(i.txt)}<span class="sp"></span><button class="btn sm" data-go="pilot?tab=Bo%C3%AEte%20de%20r%C3%A9ception">Traiter</button></div>`).join(""):'<p class="mut">Aucune décision en cours.</p>'}${anno("Portes humaines visibles sur la fiche (PR7) ; source : decisions.py / validation.py")}`;}
+ else{const rel=x.rel.map(item).filter(Boolean),g={};rel.forEach(y=>{(g[y.t]=g[y.t]||[]).push(y);});
+  h+=`<div class="rel"><div class="card"><b>Workspace</b><ul><li><a data-go="workspaces/${w.id}">${esc(w.name)}</a></li></ul></div>${Object.keys(g).filter(visibleType).map(t=>`<div class="card"><b>${TYPES[t].p} (${g[t].length})</b><ul>${g[t].map(y=>`<li><a data-go="item/${y.id}">${esc(y.n)}</a> ${badge(y.s)}</li>`).join("")}</ul></div>`).join("")}</div>${anno("C07 related lists — inspiré Salesforce record page")}`;}
+ return h;};
+
+V.create=(r)=>{const ts=Object.keys(TYPES).filter(visibleType);
+ if(r.a&&TYPES[r.a]){const t=TYPES[r.a];const w=wsOf(S.ws);
+  return crumb([["Créer","create"],[t.l]])+`<div class="rh">${tico(r.a,24)}<div><h1>Nouveau : ${t.l}</h1><p class="sub">Dans le Workspace <b>${esc(w.name)}</b></p></div></div>
+  <div class="card"><p>Le builder existant <code>${esc(t.b)}</code> est réutilisé tel quel. À l'enregistrement, la fiche de la ressource s'ouvre (statut Brouillon).</p>
+  <div class="row"><button class="btn pri" data-newitem="${r.a}">Créer le brouillon (démo)</button><button class="btn" data-ask="Aide-moi à concevoir un(e) ${t.l.toLowerCase()} pour ${w.name}">Concevoir avec HAKIM</button></div></div>${anno("C10 galerie → builder existant ; aucune logique métier réécrite")}`;}
+ return crumb([["Créer"]])+`<h1>Créer</h1><p class="sub">Un seul point de création pour tous les types de ressources (inspiré « New item » de Fabric).</p>
+ <div class="gal">${ts.map(t=>`<div class="card" data-go="create/${t}"><div class="row">${tico(t)}<b>${TYPES[t].l}</b></div><p>${TYPES[t].d}</p></div>`).join("")}</div>
+ <h2>Modèles et démonstrations</h2><div class="gal">${[["Workspace Finance Intelligence","workspace"],["Workspace SNCF Network Intelligence","workspace"],["Blueprint Analyse & Prévision","equipe"],["Knowledge Agent","agent"]].map(m=>`<div class="card" data-go="create/${m[1]}"><div class="row">${tico(m[1])}<b>${m[0]}</b></div><p>Modèle à valider</p></div>`).join("")}</div>${anno("Modèles : backend/factory/demos + Team Blueprints + onglet Knowledge Agent")}`;};
+
+V.catalog=(r)=>{const T=[...Object.keys(CATALOG).filter(k=>S.profile!=="metier"||(k!=="Outils"&&k!=="Flux")),"Carte du Mesh"],cur=T.includes(r.tab)?r.tab:T[0];
+ let h=crumb([["Catalogue"]])+`<h1>Catalogue</h1><p class="sub">Découvrir et réutiliser avant de créer (Marketplace + Catalogue d'agents + Agent Mesh).</p>
+ <div class="search" style="max-width:none;background:#fff">⌕ Rechercher une capacité (ex. « prévision », « ponctualité »)…</div>`+tabs(T,cur,"catalog");
+ if(cur==="Carte du Mesh"){const doms=WS.filter(w=>w.type==="Domain");
+  h+=`<div class="card"><svg width="100%" height="230" viewBox="0 0 720 230" font-size="12"><circle cx="360" cy="115" r="34" fill="#5A8C00"/><text x="360" y="119" fill="#fff" text-anchor="middle">HAKIM</text>${doms.map((d,i)=>{const a=i/doms.length*6.283-1.57,x=360+250*Math.cos(a),y=115+85*Math.sin(a);
+  return `<line x1="360" y1="115" x2="${x}" y2="${y}" stroke="#C8E68A" stroke-width="2"/><rect x="${x-80}" y="${y-18}" width="160" height="36" rx="8" fill="#EFF7E0" stroke="#76B900"/><text x="${x}" y="${y+4}" text-anchor="middle">${esc(d.name)}</text>`;}).join("")}</svg></div>${anno("Réutilise views/agent_mesh.py (Carte du mesh)")}`;}
+ else h+=`<div class="gal">${CATALOG[cur].map(c=>`<div class="card"><b>${esc(c[0])}</b><p>${esc(c[1])} · ${esc(c[2])}</p><div class="row" style="margin-top:8px"><button class="btn sm" data-toast="Ajouté au Workspace actif (démo)">Utiliser</button><button class="btn sm gh" data-ask="Explique-moi ${esc(c[0])}">Expliquer</button></div></div>`).join("")}</div>${anno("Réutilise ui/catalog_cards (C06)")}`;
+ return h;};
+
+V.pilot=(r)=>{const T=["Boîte de réception","Cockpit","Actions & missions","Alertes","Apprentissage"].concat(S.profile==="metier"?[]:["Exécutions"]),cur=T.includes(r.tab)?r.tab:T[0];
+ let h=crumb([["Pilotage"]])+`<h1>Pilotage</h1><p class="sub">Superviser, décider, mesurer (inspiré Monitor hub et Agentforce Command Center).</p>`+tabs(T,cur,"pilot");
+ if(cur==="Boîte de réception"){const ks=["Tout","Publication","Décision","Workspace","Enseignement","Alerte"];const list=INBOX.filter(x=>S.inboxk==="Tout"||x.k===S.inboxk);
+  h+=`<div class="chips">${ks.map(k=>`<button class="chip ${S.inboxk===k?"on":""}" data-ik="${k}">${k} (${k==="Tout"?INBOX.length:INBOX.filter(x=>x.k===k).length})</button>`).join("")}</div>
+  <table><tr><th>Type</th><th>À traiter</th><th>Workspace</th><th>Échéance</th><th>Origine AS-IS</th><th></th></tr>${list.map(x=>`<tr><td><span class="badge ${x.crit?"b-crit":"b-info"}">${x.k}</span></td><td>${esc(x.txt)}${x.ref?` · <a data-go="item/${x.ref}">ouvrir</a>`:""}</td><td>${esc(wsOf(x.ws).name)}</td><td>${x.due}</td><td class="mut small">${x.src}</td>
+  <td><button class="btn sm pri" data-done="${x.id}">Approuver</button> <button class="btn sm" data-done="${x.id}">Refuser</button></td></tr>`).join("")}</table>${anno("C09 — agrège Centre de décisions, Validation, Factory Portal (Supervision), Apprentissage (enseignements), Notifications")}`;}
+ else if(cur==="Cockpit"){const k=[["Ponctualité TER",89],["Fréquentation",72],["CA Finance",64],["Compétences couvertes",55]];
+  h+=`<div class="card"><b>Enterprise Cockpit — vue transverse</b><span class="demo"> · données de démonstration, seuils à valider</span>${k.map(v=>`<div style="margin:10px 0"><div class="row small"><span>${v[0]}</span><span class="sp"></span><b>${v[1]} %</b></div><div class="bar"><i style="width:${v[1]}%"></i></div></div>`).join("")}</div>${anno("Fusion views/cockpit.py + onglet Enterprise Cockpit de views/factory_cockpit.py")}`;}
+ else if(cur==="Actions & missions"){h+=`<table><tr><th>Mission</th><th>Issue de</th><th>Niveau</th><th>Statut</th></tr><tr><td>Réduire les retards NAQ</td><td>Décision VR04</td><td>N2</td><td>${badge("en_validation")}</td></tr><tr><td>Relancer les opportunités bloquées</td><td>Recommandation</td><td>N1</td><td>${badge("brouillon")}</td></tr></table>${anno("Fusion views/action_center.py + views/missions.py (Recommandations, Missions, Cycles)")}`;}
+ else if(cur==="Alertes"){h+=itemsTable([])+anno("views/notifications.py ; la cloche de la barre haute ouvre la Boîte");}
+ else if(cur==="Apprentissage"){h+=`<div class="grid g3"><div class="card kpi"><div class="l">Bilans prévu / réalisé</div><div class="v">3</div></div><div class="card kpi"><div class="l">Enseignements à valider</div><div class="v">1</div><div class="t">aussi dans la Boîte</div></div><div class="card kpi"><div class="l">Mémoires</div><div class="v">4</div></div></div>${anno("Réutilise views/learning.py")}`;}
+ else h+=`<table><tr><th>Exécution</th><th>Durée</th><th>Statut</th></tr><tr><td>Alerting quotidien</td><td>42 s</td><td>${badge("publie")}</td></tr><tr><td>Découverte Factory</td><td>—</td><td><span class="badge b-crit">Erreur technique</span></td></tr></table>${anno("views/monitoring.py — profil technique uniquement ; erreurs techniques séparées des alertes métier")}`;
+ return h;};
+
+V.admin=(r)=>{const T=["Paramètres","Politiques","Accès"].concat(S.profile==="metier"?[]:["Connexions"]).concat(S.profile==="admin"?["Évaluation"]:[]),cur=T.includes(r.tab)?r.tab:T[0];
+ let h=crumb([["Administration"]])+`<h1>Administration</h1><p class="sub">Paramétrer et gouverner la plateforme.</p>`+tabs(T,cur,"admin");
+ const M={"Paramètres":"views/parametres.py","Politiques":"onglets Décisions de politique et Classes d'écriture de views/decisions.py","Accès":"rôles par Workspace (backend/workspaces)","Connexions":"views/providers.py (Inventaire, Connexions, Santé, Métriques)","Évaluation":"views/assessment.py — masqué tant que placeholder (F10)"};
+ return h+`<div class="card"><p class="mut">Contenu réutilisé : <code>${esc(M[cur])}</code></p></div>`;};
+
+/* ---------- HAKIM (C08) ---------- */
+function ctx(r){const w=wsOf(S.ws);const x=r.hub==="item"?item(r.a):null;const hub=(HUBS.find(h=>h.k===r.hub)||{l:"Fiche"}).l;
+ return {w,x,hub,tab:r.tab};}
+const SUG={home:["Qu'est-ce qui demande mon attention aujourd'hui ?","Résume l'activité du Workspace"],workspaces:["Quels agents manquent dans ce Workspace ?","Génère l'organisation avec @architecte"],
+ create:["Quel type de ressource créer pour mon besoin ?","Existe-t-il déjà un modèle réutilisable ?"],catalog:["Trouve une capacité de prévision réutilisable","Compare deux agents du catalogue"],
+ pilot:["Priorise ma boîte de réception","Explique l'alerte la plus critique"],admin:["Quels accès sont à revoir ?","État de santé des connexions"],
+ item:["Explique cette ressource","Que faut-il pour la publier ?","Propose un jeu de questions de test"]};
+function renderHk(r){const c=ctx(r);
+ document.getElementById("hkctx").innerHTML=`<b>Contexte</b> · ${esc(c.w.name)} › ${esc(c.hub)}${c.x?" › "+esc(c.x.n):""}${c.tab?" › "+esc(c.tab):""}<br><span class="mut">Droits de l'utilisateur · écritures confirmées uniquement</span>`;
+ const msgs=S.chat._hk||[["a","Bonjour, je réponds ici sans quitter la page. Je connais le Workspace et la ressource affichés."]];S.chat._hk=msgs;
+ const m=document.getElementById("msgs");
+ m.innerHTML=(S.full?`<div style="display:flex;gap:6px;margin-bottom:6px"><button class="chip ${S.voice?"":"on"}" data-voice="0">Texte</button><button class="chip ${S.voice?"on":""}" data-voice="1">Voix</button></div>`:"")+
+  (S.full&&S.voice?`<div class="voice"><div class="orb"></div><b>Mode voix</b><span class="mut small">Prototype (ex HakimAI Voix) — lecture seule</span></div>`:msgs.map(x=>`<div class="m ${x[0]}">${esc(x[1])}</div>`).join(""));
+ m.scrollTop=m.scrollHeight;
+ document.getElementById("sugg").innerHTML=(SUG[r.hub]||SUG.home).map(s=>`<button data-ask="${esc(s)}">${esc(s)}</button>`).join("");}
+function ask(q){const r=parse(),c=ctx(r);S.hk=true;S.chat._hk.push(["u",q]);
+ const where=c.x?`la ressource « ${c.x.n} » (${TYPES[c.x.t].l}, ${SL[c.x.s]})`:`${c.hub} du Workspace ${c.w.name}`;
+ S.chat._hk.push(["a",`[Réponse simulée] Analyse de ${where}. Toute action d'écriture vous sera proposée pour confirmation dans la Boîte de réception.`]);render();}
+
+/* ---------- Palette (Ctrl K) ---------- */
+function entries(){return [...HUBS.map(h=>({l:h.l,s:"Hub",g:h.k})),...ITEMS.filter(x=>visibleType(x.t)).map(x=>({l:x.n,s:TYPES[x.t].l+" · "+wsOf(x.ws).name,g:"item/"+x.id})),
+ ...Object.keys(TYPES).filter(visibleType).map(t=>({l:"Créer : "+TYPES[t].l,s:"Action",g:"create/"+t})),...WS.map(w=>({l:w.name,s:"Workspace · "+w.type,g:"workspaces/"+w.id}))];}
+function palette(q){const ql=(q||"").toLowerCase();const list=entries().filter(e=>e.l.toLowerCase().includes(ql)).slice(0,12);
+ document.getElementById("plist").innerHTML=list.map((e,i)=>`<div class="${i===0?"sel":""}" data-go="${e.g}" data-close>${esc(e.l)}<small>${esc(e.s)}</small></div>`).join("")||'<div class="mut">Aucun résultat</div>';}
+function openPalette(){document.getElementById("ovp").classList.add("on");const i=document.getElementById("pq");i.value="";palette("");setTimeout(()=>i.focus(),10);}
+function openWs(){const t=w=>`<div class="${w.id===S.ws?"on":""}" data-setws="${w.id}" style="margin-left:${w.type==="Enterprise"?0:w.type==="Domain"?18:36}px">${esc(w.name)} <span class="mut small">${w.type}${w.factory?" · Factory":""}</span></div>`+WS.filter(c=>c.parent===w.id).map(t).join("");
+ document.getElementById("wstree").innerHTML=WS.filter(w=>!w.parent).map(t).join("");document.getElementById("ovw").classList.add("on");}
+function openAsis(){document.getElementById("plist").innerHTML=`<table><tr><th>Page AS-IS (32)</th><th>Destination TO-BE</th><th>Action</th></tr>${ASIS.map(a=>`<tr><td>${esc(a[0])}</td><td>${esc(a[1])}</td><td>${esc(a[2])}</td></tr>`).join("")}</table>`;
+ document.getElementById("pq").value="";document.getElementById("pq").placeholder="Correspondance AS-IS → TO-BE";document.getElementById("ovp").classList.add("on");}
+function toast(t){const e=document.getElementById("toast");e.textContent=t;e.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(()=>e.style.display="none",2600);}
+function closeAll(){document.querySelectorAll(".ov").forEach(o=>o.classList.remove("on"));document.getElementById("pq").placeholder="Rechercher… (ressources, hubs, actions)";}
+
+/* ---------- Rendu ---------- */
+function render(){const r=parse();const fn=V[r.hub]||V.home;renderShell(r);
+ document.getElementById("main").innerHTML=fn(r);renderHk(r);document.getElementById("main").scrollTop=0;}
+window.addEventListener("hashchange",render);
+document.addEventListener("click",e=>{const t=e.target.closest("[data-go],[data-ask],[data-filter],[data-mine],[data-ik],[data-done],[data-share],[data-submit],[data-newitem],[data-setws],[data-ws],[data-voice],[data-toast],[data-modal],[data-close]");if(!t)return;
+ const d=t.dataset;
+ if("close" in d&&!d.go){closeAll();return;}
+ if(d.go!==undefined){if("close" in d)closeAll();if(S.full&&d.go)S.full=false;go(d.go);return;}
+ if(d.ask){ask(d.ask);return;}
+ if(d.filter){S.filter=d.filter;render();return;}
+ if("mine" in d){S.mine=!S.mine;render();return;}
+ if(d.ik){S.inboxk=d.ik;render();return;}
+ if(d.done){const i=INBOX.findIndex(x=>x.id===d.done);if(i>=0)INBOX.splice(i,1);toast("Décision enregistrée et attribuée (démo)");render();return;}
+ if("share" in d){const u=location.href;try{navigator.clipboard.writeText(u);}catch(_){} toast("Lien profond copié : "+u.split("#")[1]);return;}
+ if(d.submit){const x=item(d.submit);x.s="en_validation";INBOX.unshift({id:"n"+Date.now(),k:"Publication",ref:x.id,ws:x.ws,txt:`Valider la publication de « ${x.n} »`,due:"—",crit:false,src:"Validation"});toast("Soumis : visible dans Pilotage › Boîte de réception");render();return;}
+ if(d.newitem){const id="x"+Date.now();ITEMS.unshift({id,t:d.newitem,ws:S.ws,n:"Nouveau "+TYPES[d.newitem].l.toLowerCase(),s:"brouillon",o:"H. Soussi",v:"v1",u:"à l'instant",rel:[]});go("item/"+id);return;}
+ if(d.setws||d.ws){S.ws=d.setws||d.ws;S.filter="all";closeAll();const r=parse();if(d.ws||r.hub==="workspaces")go("workspaces/"+S.ws);else render();toast("Workspace actif : "+wsOf(S.ws).name+" (pages et HAKIM partagent ce contexte)");return;}
+ if(d.voice){S.voice=d.voice==="1";render();return;}
+ if(d.toast){toast(d.toast);return;}
+ if(d.modal==="asis"){openAsis();return;}
+});
+document.addEventListener("submit",e=>{e.preventDefault();const f=e.target;
+ if(f.id==="hkform"){const q=document.getElementById("hkq");if(q.value.trim())ask(q.value.trim());q.value="";return;}
+ if(f.dataset.test){const v=f.querySelector("input").value.trim();if(!v)return;const c=S.chat[f.dataset.test];c.push(["u",v]);c.push(["a","[Réponse de test simulée] Agent en version de test, droits de l'utilisateur."]);render();}});
+document.getElementById("wsbtn").onclick=openWs;
+document.getElementById("searchbox").onclick=openPalette;
+document.getElementById("bell").onclick=()=>go("pilot?tab="+encodeURIComponent("Boîte de réception"));
+document.getElementById("hkbtn").onclick=()=>{S.hk=!S.hk;S.full=false;render();};
+document.getElementById("hkclose").onclick=()=>{S.hk=false;S.full=false;render();};
+document.getElementById("hkfull").onclick=()=>{S.full=!S.full;render();};
+document.getElementById("profile").onchange=e=>{S.profile=e.target.value;S.filter="all";render();toast("Profil : "+e.target.selectedOptions[0].text);};
+document.getElementById("annot").onchange=e=>document.body.classList.toggle("annot",e.target.checked);
+document.getElementById("pq").addEventListener("input",e=>palette(e.target.value));
+document.getElementById("pq").addEventListener("keydown",e=>{if(e.key==="Enter"){const s=document.querySelector("#plist [data-go]");if(s){closeAll();go(s.dataset.go);}}});
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();openPalette();}if(e.key==="Escape")closeAll();});
+document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(e.target===o)closeAll();}));
+render();
+</script>
+</body>
+</html>

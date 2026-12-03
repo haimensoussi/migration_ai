@@ -98,8 +98,21 @@ def link_org(svc, registry, workspace_id: str, org: dict, user: str, r: set[str]
     return EF.apply_org(svc.engine, registry, workspace_id, org, user)
 
 
+def register_kpis(kpis, workspace_id: str, org: dict, user: str) -> str:
+    """S64 : KPI candidats de l'organisation liée -> wf_kpi_registry (à valider). Renvoie un message, "" si rien à signaler.
+
+    Étape distincte de la liaison : un échec d'écriture du registre ne remet jamais en cause une liaison réussie."""
+    if kpis is None:
+        return ""
+    try:
+        kpis.register(workspace_id, org, user)
+        return ""
+    except Exception as e:  # noqa: BLE001 - signalé, la liaison reste acquise
+        return f"Registre des KPI non mis à jour : {str(e)[:200]}"
+
+
 # -- démonstrations -----------------------------------------------------------------------------------------------
-def generate_demos(svc, registry, discover, user: str, keys=D.DEMOS) -> list[dict]:
+def generate_demos(svc, registry, discover, user: str, keys=D.DEMOS, kpis=None) -> list[dict]:
     """Crée (ou reprend) chaque Workspace de démonstration et lie son organisation ; une erreur n'arrête pas les autres."""
     out, bad = [], []
 
@@ -113,11 +126,13 @@ def generate_demos(svc, registry, discover, user: str, keys=D.DEMOS) -> list[dic
         bad.clear()
         try:
             m, org = D.build(svc, registry, k, tracked, user, owner=user)
+            notes = (["Tables non lues : " + "; ".join(bad)] if bad else []) + \
+                [n for n in [register_kpis(kpis, m.workspace_id, org, user)] if n]
             out.append({"demo": k, "workspace": m.name, "statut": "reussi", "agents": len(EF.agent_keys(org)),
-                        "detail": ("Tables non lues : " + "; ".join(bad)) if bad else ""})
+                        "kpi": len(org.get("kpi_candidats") or []), "detail": " ; ".join(notes)})
         except Exception as e:  # noqa: BLE001 - restitué à l'utilisateur, démo suivante
             detail = str(e)[:300] + ((" — tables non lues : " + "; ".join(bad)) if bad else "")
-            out.append({"demo": k, "workspace": "", "statut": "echec", "agents": 0, "detail": detail})
+            out.append({"demo": k, "workspace": "", "statut": "echec", "agents": 0, "kpi": 0, "detail": detail})
     return out
 
 

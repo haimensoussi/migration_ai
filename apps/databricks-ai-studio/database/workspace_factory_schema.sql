@@ -29,3 +29,26 @@ CREATE TABLE IF NOT EXISTS dataops_dev.ai_studio.wf_journal (
   at TIMESTAMP COMMENT 'Instant UTC',
   CONSTRAINT wf_journal_pk PRIMARY KEY (event_id)
 ) COMMENT 'Journal du cycle de vie des Workspaces V1.1 (grain : 1 ligne par événement)';
+
+-- V1.1 I5c (S64) : registre des KPI. Définitions seules (aucune valeur métier stockée : calcul à la lecture,
+-- avec les droits de l'utilisateur). Aucun seuil : un seuil n'existe qu'après validation métier.
+CREATE TABLE IF NOT EXISTS dataops_dev.ai_studio.wf_kpi_registry (
+  workspace_id STRING NOT NULL COMMENT 'Workspace V1.1',
+  kpi_id STRING NOT NULL COMMENT 'Identifiant du KPI candidat (nb_<table>, ...)',
+  org_ref STRING COMMENT 'Organisation liée ayant proposé le KPI (eia_architectures.arch_id)',
+  label STRING COMMENT 'Libellé',
+  unit STRING COMMENT 'Unité',
+  direction STRING COMMENT 'Sens favorable proposé (à valider)',
+  table_name STRING COMMENT 'Table source (catalogue.schéma.table)',
+  formula STRING COMMENT 'Définition en langage naturel',
+  sql_text STRING COMMENT 'Requête de la série mensuelle ({alias} = table source)',
+  grain STRING COMMENT 'Grain temporel (mois)',
+  previsible BOOLEAN COMMENT 'Historique suffisant pour une prévision',
+  status STRING NOT NULL COMMENT 'a_valider | valide | retire (décision du responsable métier)',
+  created_by STRING COMMENT 'Utilisateur ayant lié l''organisation',
+  created_at TIMESTAMP COMMENT 'Instant UTC',
+  updated_at TIMESTAMP COMMENT 'Instant UTC de la dernière mise à jour de la définition',
+  validated_by STRING COMMENT 'Responsable métier ayant validé',
+  validated_at TIMESTAMP,
+  CONSTRAINT wf_kpi_registry_pk PRIMARY KEY (workspace_id, kpi_id)
+) COMMENT 'Registre des KPI des Workspaces V1.1 (grain : 1 ligne par Workspace et KPI)';

@@ -21,7 +21,7 @@ if not wid:
     st.stop()
 
 m = svc.engine.get(wid)
-org = reg.orgs.get(m.org_ref) if m.org_ref else None
+org = reg.find(m.org_ref)
 model = PO.business_portal(svc, wid, org)
 WH.header(PM.workspace_home(svc, wid, None)["bandeau"])
 
@@ -38,7 +38,7 @@ for a in model["alertes"]:
 
 st.subheader("KPI du Workspace")
 if model["kpis"]:
-    st.caption("KPI candidats déduits de la structure des sources, à valider par le métier (valeurs calculées en I5c).")
+    st.caption("KPI candidats déduits de la structure des sources, à valider par le métier. Valeurs : page Cockpits.")
     st.dataframe(pd.DataFrame([{"KPI": k["kpi"], "Agents": ", ".join(k["agents"])} for k in model["kpis"]]),
                  hide_index=True, use_container_width=True)
 else:
