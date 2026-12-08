@@ -74,4 +74,10 @@ with t_ent:
         st.dataframe(pd.DataFrame(ent["workspaces"]), hide_index=True, use_container_width=True)
     else:
         st.caption("Aucun Workspace.")
+    if ent.get("monitoring"):                                # S77
+        st.subheader("Monitoring des workflows")
+        st.caption("Jetons, coût estimé et durée moyenne par type de workflow. Taux de reprise = workflows ayant déclenché un rollback.")
+        st.dataframe(pd.DataFrame(ent["monitoring"]), hide_index=True, use_container_width=True)
+    else:
+        st.caption("Monitoring : aucun workflow exécuté depuis le dernier démarrage de l'App.")
     st.info(ent["growth_strategy"])

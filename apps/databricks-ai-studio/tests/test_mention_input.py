@@ -30,7 +30,7 @@ def test_autocomplete_html_is_safe_and_complete():
 
 
 def test_no_custom_send_path_left():
-    src = (ROOT / "ui" / "chat_panel.py").read_text()
+    src = (ROOT / "ui" / "chat_panel.py").read_text(encoding="utf-8")
     assert "st.chat_input(placeholder" in src and "mention_input(" not in src and "STICKY_CSS" not in src
 
 

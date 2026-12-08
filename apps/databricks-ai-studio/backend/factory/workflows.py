@@ -8,6 +8,7 @@ l'approbation est refusée (proposition périmée).
 """
 from __future__ import annotations
 
+import time
 import uuid
 from dataclasses import dataclass, field
 
@@ -50,6 +51,9 @@ class Run:
     status: str = "en_cours"                      # reussi | echec
     detail: str = ""
     report: dict = field(default_factory=dict)
+    started_at: float = field(default_factory=time.time)   # S76
+    duration_ms: int = 0                                    # S76
+    recovered: bool = False                                 # S76 : rollback exécuté
 
 
 class WorkflowEngine:
@@ -182,6 +186,7 @@ class WorkflowEngine:
                 raise FactoryError("contrôle de conformité en échec : " +
                                    ", ".join(a["code"] for a in rep["anomalies"]))
         except (FactoryError, ActivationRefused, KeyError, ValueError) as e:
+            run.recovered = True                # S76 : un rollback va avoir lieu
             self._recover(p, str(e))
             self._done(run, "echec", {}, str(e))
             p.status, p.result = "echec", {"erreur": str(e), "run_id": run.run_id}
@@ -249,5 +254,12 @@ class WorkflowEngine:
     @staticmethod
     def _done(run: Run, status: str, report: dict, detail: str = "") -> None:
         run.status, run.report, run.detail = status, report, detail
+        run.duration_ms = max(0, int((time.time() - run.started_at) * 1000))
         st = "fait" if status == "reussi" else "interrompu"
         run.steps = [(r, lab, st) for r, lab, _ in run.steps]
+        try:                                    # S76 : métriques non critiques
+            from backend.runtime.metering import LEDGER, WorkflowUsage
+            LEDGER.workflow_add(WorkflowUsage(run.workflow, run.workspace_id or "",
+                                              duration_ms=run.duration_ms, recovered=run.recovered))
+        except Exception:  # noqa: BLE001
+            pass

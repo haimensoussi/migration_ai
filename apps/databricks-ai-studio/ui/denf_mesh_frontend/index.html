@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><style id="dn-css"></style></head>
+<body>
+<div id="dn-root"></div>
+<script>
+// DENF UX07 - Agent Mesh bidirectionnel. Meme protocole que ui/voice_call/frontend/index.html.
+// Le balisage et le script viennent de ui/denf_mesh.parts() (source unique) ; donnees JSON injectees par textContent.
+(function () {
+  function post(type, data) {
+    window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, data || {}), "*");
+  }
+  var sig = null;
+  window.__dnPick = function (id) { post("streamlit:setComponentValue", { value: id, dataType: "json" }); };
+  window.addEventListener("message", function (ev) {
+    var d = ev.data || {};
+    if (d.type !== "streamlit:render") { return; }
+    var a = d.args || {};
+    if (a.sig !== sig) {
+      sig = a.sig;
+      document.getElementById("dn-css").textContent = a.css || "";
+      document.getElementById("dn-root").innerHTML = a.body || "";
+      var s = document.createElement("script");
+      s.textContent = a.js || "";
+      document.body.appendChild(s);
+    }
+    post("streamlit:setFrameHeight", { height: a.height || 520 });
+  });
+  post("streamlit:componentReady", { apiVersion: 1 });
+})();
+</script>
+</body>
+</html>

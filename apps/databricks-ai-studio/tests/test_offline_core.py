@@ -3,6 +3,7 @@ choisis par configuration). Les statuts attendus reflètent l'état RÉEL mesur�
 Databricks étaient attendus en V0.1 (dette V0.2) ; V0.3 : 18/18 étapes ok. Toute évolution (correction ou régression) fait
 échouer test_scenarios_match_measured_status et impose de mettre à jour EXPECTED en connaissance de cause."""
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -36,9 +37,12 @@ EXPECTED = {
 
 @pytest.fixture(scope="module")
 def offline():
-    env = {"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"}       # aucun credential transmis
+    env = {"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1",       # aucun credential transmis
+           "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}                  # JSON accentue : UTF-8 sous Windows aussi
+    if os.name == "nt":   # Windows : Python ne demarre pas sans SYSTEMROOT (aucune donnee d'identification)
+        env.update({k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ})
     r = subprocess.run([sys.executable, str(ROOT / "tests" / "offline_harness.py")], cwd=ROOT, env=env,
-                       capture_output=True, text=True, timeout=300)
+                       capture_output=True, text=True, encoding="utf-8", timeout=300)
     assert r.returncode == 0, r.stderr[-3000:]
     return json.loads(r.stdout)
 

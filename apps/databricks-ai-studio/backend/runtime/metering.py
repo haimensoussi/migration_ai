@@ -48,9 +48,22 @@ class TurnUsage:
     at: float = field(default_factory=time.time)
 
 
+@dataclass
+class WorkflowUsage:
+    """S76 — Suivi d'un workflow exécuté : type, durée, jetons, coût estimé, reprise sur échec."""
+    workflow: str                           # wf_type : create, configure, ...
+    workspace_id: str
+    tokens: int = 0
+    cost_usd: float | None = None
+    duration_ms: int = 0
+    recovered: bool = False                 # True si rollback eu lieu (workflow en échec)
+    at: float = field(default_factory=time.time)
+
+
 class UsageLedger:
     def __init__(self, size: int = 2000):
         self._rows: list[TurnUsage] = []
+        self._wf_rows: list[WorkflowUsage] = []     # S76
         self._size, self._lock = size, threading.Lock()
 
     def add(self, u: TurnUsage) -> TurnUsage:
@@ -85,6 +98,37 @@ class UsageLedger:
             a["outils_offerts_moy"] = round(a["outils_offerts_moy"] / a["tours"], 1)
             a["latence_ms_moy"] = round(a["latence_ms_moy"] / a["tours"], 1)
         return sorted(agg.values(), key=lambda a: -a["jetons"])
+
+
+    # -- S76 : workflows -------------------------------------------------------------------------------------------
+    def workflow_add(self, u: WorkflowUsage) -> WorkflowUsage:
+        with self._lock:
+            self._wf_rows.append(u)
+            del self._wf_rows[:-self._size]
+        return u
+
+    def workflow_rows(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [asdict(r) for r in self._wf_rows]
+
+    def workflow_summary(self) -> list[dict[str, Any]]:
+        """Agrégats par type de workflow : runs, reprises, jetons, coût, durée moyenne."""
+        agg: dict[str, dict[str, Any]] = {}
+        for r in self.workflow_rows():
+            a = agg.setdefault(r["workflow"], {"workflow": r["workflow"], "runs": 0, "reprises": 0,
+                                               "tokens": 0, "cost_usd": 0.0, "cost_non_evalue": 0,
+                                               "duration_ms_moy": 0.0})
+            a["runs"] += 1
+            a["reprises"] += int(r["recovered"])
+            a["tokens"] += r["tokens"]
+            a["duration_ms_moy"] += r["duration_ms"]
+            if r["cost_usd"] is None:
+                a["cost_non_evalue"] += 1
+            else:
+                a["cost_usd"] = round(a["cost_usd"] + r["cost_usd"], 6)
+        for a in agg.values():
+            a["duration_ms_moy"] = round(a["duration_ms_moy"] / a["runs"], 1)
+        return sorted(agg.values(), key=lambda a: -a["runs"])
 
 
 LEDGER = UsageLedger()

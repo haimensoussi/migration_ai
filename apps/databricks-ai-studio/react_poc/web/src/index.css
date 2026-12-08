@@ -1,0 +1,97 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Charte DISCOVERY : fond blanc dominant, textes et icones #20251C, aucun fond colore. */
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 96 13% 13%;
+    --border: 84 9% 88%;
+    --input: 84 9% 88%;
+    --ring: 83 100% 36%;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-white text-ink font-sans text-[13px] antialiased;
+  }
+  * {
+    @apply border-hair;
+  }
+  h1 {
+    @apply text-xl font-semibold leading-tight;
+  }
+  h2 {
+    @apply text-sm font-semibold;
+  }
+}
+
+@layer components {
+  .dn-card {
+    @apply rounded-lg border border-hair bg-white;
+  }
+  .dn-accent-green {
+    border-top: 3px solid #76b900;
+  }
+  .dn-accent-purple {
+    border-top: 3px solid #764ba2;
+  }
+  .dn-accent-orange {
+    border-top: 3px solid #e9a23b;
+  }
+  .dn-accent-ink {
+    border-top: 3px solid #20251c;
+  }
+  .dn-label {
+    @apply text-xxs uppercase tracking-wide text-muted;
+  }
+}
+
+/* React Flow : fond blanc, liens noirs fins */
+.react-flow__edge-path {
+  stroke: #20251c;
+  stroke-width: 1.2;
+}
+.react-flow__attribution {
+  display: none;
+}
+
+/* Markdown des reponses HAKIM */
+.dn-md p {
+  margin: 0 0 6px;
+}
+.dn-md ul,
+.dn-md ol {
+  margin: 0 0 6px 18px;
+  list-style: disc;
+}
+.dn-md ol {
+  list-style: decimal;
+}
+.dn-md table {
+  border-collapse: collapse;
+  margin: 6px 0;
+  font-size: 12px;
+}
+.dn-md th,
+.dn-md td {
+  border: 1px solid #e3e5df;
+  padding: 2px 6px;
+  text-align: left;
+}
+.dn-md code {
+  font-size: 12px;
+  border: 1px solid #e3e5df;
+  border-radius: 4px;
+  padding: 0 3px;
+}
+.dn-md pre {
+  overflow-x: auto;
+  border: 1px solid #e3e5df;
+  border-radius: 6px;
+  padding: 6px;
+}

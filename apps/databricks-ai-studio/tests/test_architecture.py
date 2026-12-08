@@ -450,6 +450,10 @@ rc = pytest.main(["-q", "-p", "no:cacheprovider", "tests/test_architecture.py", 
 assert not [m for m in sys.modules if m == "databricks" or m.startswith("databricks.")]
 print("MODULES", len(mods), "RC", int(rc))
 '''
-    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=300,
-                       env={"PYTHONDONTWRITEBYTECODE": "1", "PATH": "/usr/bin:/bin"})
+    env = {"PYTHONDONTWRITEBYTECODE": "1", "PATH": "/usr/bin:/bin", "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
+    if sys.platform == "win32":   # Windows : Python ne demarre pas sans SYSTEMROOT (aucune donnee d'identification)
+        import os
+        env.update({k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ})
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                       timeout=300, env=env)
     assert "RC 0" in r.stdout, (r.stdout[-3000:], r.stderr[-2000:])

@@ -106,9 +106,19 @@ def enterprise_cockpit(service, registry) -> dict:
                      "Agents": len(eia.get("agents") or {}), "Équipes": len(eia.get("equipes") or []),
                      "KPI candidats": len((org or {}).get("kpi_candidats") or []), "Propositions en attente": pending})
     active = [r for r in rows if r["Statut"] != "archive"]
+    # S77 : monitoring des workflows via le LEDGER (non critique)
+    try:
+        from backend.runtime.metering import LEDGER
+        wf_summary = LEDGER.workflow_summary()
+    except Exception:  # noqa: BLE001
+        wf_summary = []
+    total_runs = sum(a["runs"] for a in wf_summary)
+    total_reprises = sum(a["reprises"] for a in wf_summary)
     totals = [("Workspaces actifs", len(active)), ("Organisations liées", sum(r["Organisation"] == "liée" for r in active)),
               ("Agents", sum(r["Agents"] for r in active)), ("KPI candidats", sum(r["KPI candidats"] for r in active)),
               ("Workspaces conformes", f"{sum(r['conforme'] for r in active)}/{len(active)}"),
-              ("Propositions en attente", sum(r["Propositions en attente"] for r in active))]
+              ("Propositions en attente", sum(r["Propositions en attente"] for r in active)),
+              ("Workflows exécutés", total_runs),
+              ("Taux de reprise", f"{total_reprises}/{total_runs}" if total_runs else "0/0")]
     return {"totaux": totals, "workspaces": [{k: v for k, v in r.items() if k != "conforme"} for r in rows],
-            "growth_strategy": GROWTH_STRATEGY}
+            "monitoring": wf_summary, "growth_strategy": GROWTH_STRATEGY}

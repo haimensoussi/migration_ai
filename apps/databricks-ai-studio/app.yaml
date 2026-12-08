@@ -1,7 +1,8 @@
+# Lanceur : l'App demarre l'interface React + FastAPI (Streamlit n'est plus servi). Voir react_poc/launch.py.
 command:
-  - streamlit
-  - run
-  - app.py
+  - python
+  - -m
+  - react_poc.launch
 
 env:
   # SQL warehouse fourni par la ressource de l'App (CAN_USE)

@@ -1,2 +1,5 @@
 streamlit>=1.38
 databricks-sdk>=0.33
+# POC React (App discovery-react) : API FastAPI servie par uvicorn
+fastapi>=0.110
+uvicorn>=0.29
