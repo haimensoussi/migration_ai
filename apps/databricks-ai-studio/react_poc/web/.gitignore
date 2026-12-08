@@ -1,0 +1,2 @@
+# Dependances locales du build : jamais versionnees. dist/ EST versionne (deploiement sans npm).
+node_modules/

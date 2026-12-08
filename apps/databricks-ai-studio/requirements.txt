@@ -1,5 +1,4 @@
-streamlit>=1.38
+# DISCOVERY V1.1 : API FastAPI (uvicorn) + frontend React precompile (react_poc/web/dist). Streamlit n'est plus servi.
 databricks-sdk>=0.33
-# POC React (App discovery-react) : API FastAPI servie par uvicorn
 fastapi>=0.110
 uvicorn>=0.29

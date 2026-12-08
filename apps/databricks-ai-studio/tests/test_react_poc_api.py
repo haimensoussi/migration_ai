@@ -233,8 +233,12 @@ def test_api_does_not_import_streamlit_and_streamlit_app_is_untouched():
     for env in ({"DATABRICKS_APP_NAME": "databricks-ai-studio"}, {}, {"DATABRICKS_APP_NAME": "discovery-react"}):
         assert command_for(env)[1:] == ["-m", "react_poc.api"], env
     import json
-    build = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["scripts"]["build"]
-    assert "react_poc/web" in build and "build:app" in build
+    scripts = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["scripts"]
+    # Deploiement sans npm (registre injoignable depuis l'App) : build = controle de react_poc/web/dist versionne
+    assert scripts["build"] == "node react_poc/web/scripts/check-dist.mjs" and "npm" not in scripts["build"]
+    assert "build:app" in scripts["build:web"]
     req = (ROOT / "requirements.txt").read_text(encoding="utf-8")
-    assert "streamlit" in req and "fastapi" in req and "uvicorn" in req
+    # V1.1 : Streamlit n'est plus deploye (l'API ne l'importe pas, cf. test ci-dessus)
+    assert "fastapi" in req and "uvicorn" in req
+    assert not [l for l in req.splitlines() if l.strip().lower().startswith("streamlit")]
     assert not any("react_poc" in p.read_text(encoding="utf-8") for p in (ROOT / "views").glob("*.py"))

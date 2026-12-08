@@ -2,8 +2,9 @@
   "name": "discovery-app",
   "private": true,
   "version": "0.1.0",
-  "description": "Compilation du POC React (react_poc/web -> react_poc/web/dist) lors du deploiement Databricks Apps",
+  "description": "Frontend React precompile : react_poc/web/dist est versionne (registre npm injoignable depuis Databricks Apps). Au deploiement, build controle dist (fichiers et empreinte) sans npm ; build:web sert a compiler sur un poste.",
   "scripts": {
-    "build": "npm --prefix react_poc/web install --include=dev --no-audit --no-fund && npm --prefix react_poc/web run build:app"
+    "build": "node react_poc/web/scripts/check-dist.mjs",
+    "build:web": "npm --prefix react_poc/web install --include=dev --no-audit --no-fund && npm --prefix react_poc/web run build:app"
   }
 }

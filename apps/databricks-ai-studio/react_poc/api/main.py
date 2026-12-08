@@ -81,7 +81,9 @@ def _visible_tools(email: str) -> list:
 # --- Shell -----------------------------------------------------------------------------------------------------------
 @app.get("/api/health")
 def health():
-    return {"ok": True, "frontend": WEB_DIST.is_dir()}
+    """Etat de l'App et du frontend precompile servi (empreinte du build comparee aux sources deployees)."""
+    from react_poc.api import frontend as FE
+    return {"ok": True, "frontend": FE.status(WEB_DIST.parent)}
 
 
 @app.get("/api/shell")
@@ -336,6 +338,6 @@ def spa(path: str):
     if path and target.is_file() and WEB_DIST.resolve() in target.parents:
         return FileResponse(target)
     index = WEB_DIST / "index.html"
-    if index.is_file():
-        return FileResponse(index)
-    return JSONResponse({"message": "Frontend non compil\u00e9 : lancez Vite (npm run dev) ou npm run build."}, status_code=404)
+    if index.is_file():                                # route React : index.html, jamais mis en cache
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+    return JSONResponse({"message": "Frontend non compil\u00e9 : react_poc/web/dist absent (npm run build sur le poste, puis commit de dist)."}, status_code=404)

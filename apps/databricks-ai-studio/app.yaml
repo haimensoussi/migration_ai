@@ -1,4 +1,6 @@
-# Lanceur : l'App demarre l'interface React + FastAPI (Streamlit n'est plus servi). Voir react_poc/launch.py.
+# Lanceur : l'App demarre l'API FastAPI, qui sert le frontend React precompile (react_poc/web/dist, versionne).
+# Aucune installation npm au deploiement : le script build du package.json racine controle seulement dist.
+# Streamlit n'est plus servi. Voir react_poc/launch.py.
 command:
   - python
   - -m
@@ -77,5 +79,3 @@ env:
   # V1 L11 (OPT-04) : lectures indépendantes en parallèle (2 à 8). Désactivé : aucun gain mesuré (RK11 -> V1.1).
   # - name: AI_STUDIO_PARALLEL_TOOLS
   #   value: "0"
-  - name: STREAMLIT_BROWSER_GATHER_USAGE_STATS
-    value: "false"
