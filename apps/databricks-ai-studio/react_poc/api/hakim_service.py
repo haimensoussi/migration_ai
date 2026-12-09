@@ -17,6 +17,7 @@ from backend import hakim_plan as HP
 from backend.agent_runtime import AgentRuntime
 from backend.tool_registry import ToolRegistry
 
+from react_poc.api import hakim_outputs as HO
 from react_poc.api import host as H
 
 WRITE_TOOLS = {t.tool_id for t in hakim.TOOLS if t.requires_confirmation}
@@ -124,7 +125,10 @@ def record(sess: H.UserSession, s: dict, res, logged_prefix: list[dict], warning
                              "nav": hakim.navigation_targets(res.events),
                              "warning": hakim_guard.warning_text(warnings) if warnings else None,
                              "visuals": [r["visuel_id"] for r in ok if r.get("visuel_id")],
-                             "reports": [r["rapport_id"] for r in ok if r.get("rapport_id")]})
+                             "reports": [r["rapport_id"] for r in ok if r.get("rapport_id")],
+                             # memes champs que views/hakim.handle ; contenus lourds gardes cote serveur
+                             "excels": [x for x in (HO.register_excel(s, r["_ui_excel"]) for r in ok if r.get("_ui_excel")) if x],
+                             "mesh": [x for x in (HO.mesh_view(s, r["_ui_mesh"]) for r in ok if r.get("_ui_mesh")) if x]})
     elif not res.pending:
         s["display"].append({"role": "assistant", "content": "HAKIM n'a renvoy\u00e9 aucun texte pour cette question."})
     if any(e.tool_id in WRITE_TOOLS and e.status == "succes" for e in res.events):
@@ -265,6 +269,43 @@ def decide_events(sess: H.UserSession, approved: bool, origin: dict | None = Non
             raise
         record(sess, s, res, [], warnings)
     yield from _stream(sess, s, work)
+
+
+MAX_VISUAL_ROWS = 500
+SMARTART_KEYS = ("id", "type", "forme", "titre", "elements", "liens", "axe_x", "axe_y")
+CHART_KEYS = ("id", "type", "titre", "x", "y", "couleur", "tri", "x_temporel", "colonnes", "requete", "tronque")
+
+
+def visual(sess: H.UserSession, visual_id: str) -> dict | None:
+    """Contenu d'un visuel de la conversation (SmartArt, graphique, tableau, carte), tel que l'affichait views/hakim.
+
+    Le SmartArt est transmis en structure (elements, liens) et non en DOT : React le dessine sans Graphviz.
+    Lignes et points limites a MAX_VISUAL_ROWS (le visuel complet reste dans la conversation, pour les rapports).
+    """
+    s = state(sess)
+    v = (s.get("visuals") or {}).get(visual_id) or (s.get("mesh_visuals") or {}).get(visual_id)
+    if not v:
+        return None
+    if v.get("type") == "smartart":
+        return _jsonable({k: v.get(k) for k in SMARTART_KEYS})
+    if v.get("type") == "carte":
+        c = v.get("carte") or {}
+        pts = list(c.get("_ui_points") or [])
+        return _jsonable({"id": v.get("id"), "type": "carte", "titre": v.get("titre", ""), "requete": v.get("requete", ""),
+                          "nombre_points": c.get("nombre_points", len(pts)), "message": c.get("message"),
+                          "infobulle": c.get("infobulle") or [], "points": pts[:MAX_VISUAL_ROWS],
+                          "tronque": bool(c.get("tronque")) or len(pts) > MAX_VISUAL_ROWS})
+    rows = list(v.get("lignes") or [])
+    out = {k: v.get(k) for k in CHART_KEYS}
+    out.update(lignes=rows[:MAX_VISUAL_ROWS], tronque=bool(v.get("tronque")) or len(rows) > MAX_VISUAL_ROWS)
+    return _jsonable(out)
+
+
+def excel(sess: H.UserSession, file_id: str) -> tuple[str, bytes] | None:
+    """Fichier Excel de la conversation (export_excel de HAKIM ou d'un agent de l'equipe)."""
+    import base64
+    f = HO.file(state(sess), file_id)
+    return (f["nom_fichier"], base64.b64decode(f["contenu_b64"])) if f else None
 
 
 def report(sess: H.UserSession, report_id: str) -> dict | None:

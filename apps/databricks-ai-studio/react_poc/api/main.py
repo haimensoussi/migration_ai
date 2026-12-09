@@ -306,6 +306,32 @@ def hakim_reset(sess: H.UserSession = Depends(session)):
     return ok(HS.snapshot(HS.reset(sess)))
 
 
+@app.get("/api/hakim/visuals/{visual_id}")
+def hakim_visual(visual_id: str, sess: H.UserSession = Depends(session)):
+    """Contenu d'un visuel HAKIM (SmartArt, graphique, tableau, carte) pour l'affichage React."""
+    v = HS.visual(sess, visual_id)
+    if v is None:
+        raise HTTPException(404, "Visuel introuvable dans cette conversation.")
+    return ok(v)
+
+
+XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@app.get("/api/hakim/files/{file_id}")
+def hakim_file(file_id: str, sess: H.UserSession = Depends(session)):
+    """Telechargement d'un fichier Excel produit dans la conversation (equivalent du download_button Streamlit)."""
+    from urllib.parse import quote
+    from fastapi.responses import Response
+    f = HS.excel(sess, file_id)
+    if f is None:
+        raise HTTPException(404, "Fichier introuvable dans cette conversation.")
+    name, data = f
+    return Response(data, media_type=XLSX_MIME, headers={
+        "Content-Disposition": f"attachment; filename=\"export.xlsx\"; filename*=UTF-8''{quote(name)}",
+        "Cache-Control": "no-store"})
+
+
 @app.get("/api/hakim/reports/{report_id}")
 def hakim_report(report_id: str, sess: H.UserSession = Depends(session)):
     r = HS.report(sess, report_id)

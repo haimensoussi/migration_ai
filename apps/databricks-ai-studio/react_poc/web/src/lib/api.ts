@@ -108,7 +108,21 @@ export type HakimMessage = {
   warning?: string | null;
   visuals?: string[];
   reports?: string[];
+  excels?: HakimExcel[];
+  mesh?: HakimMesh[];
 };
+
+/** Fichier Excel produit dans la conversation : telecharge via /api/hakim/files/{id}. */
+export type HakimExcel = { id: string; titre: string; nom_fichier: string };
+export type HakimKpi = { titre: string; reference: string; requete: string; indicateurs: { libelle: string; valeur: unknown; ecart?: string | null }[] };
+export type HakimMeshStep = {
+  outil: string; statut: string; erreur?: string | null; duree_ms?: number | null;
+  agent?: string; question?: string; reponse?: string; echange?: unknown; validation_requise?: boolean;
+  outils?: { outil: string; statut: string }[];
+  visuels: string[]; excels: HakimExcel[]; kpis: HakimKpi[]; rapports: { titre: string; markdown: string }[];
+};
+/** Resultat d'une delegation a une equipe (demander_a_equipe) : acheminement puis etapes de l'equipe. */
+export type HakimMesh = { acheminement: string; etapes: HakimMeshStep[] };
 
 export type HakimState = {
   conversation: string;
@@ -120,6 +134,21 @@ export type HakimState = {
   visuels: Record<string, { type: string; titre: string }>;
   actif: boolean;
 };
+
+export type SmartArtElement = { texte: string; detail?: string; parent?: string };
+export type SmartArt = {
+  id: string; type: "smartart"; forme: "processus" | "cycle" | "hierarchie" | "relation" | "matrice"; titre: string;
+  elements: SmartArtElement[]; liens: { de: string; vers: string; libelle?: string }[]; axe_x?: string; axe_y?: string;
+};
+export type ChartVisual = {
+  id: string; type: string; titre: string; x: string; y: string; couleur?: string | null; tri?: boolean; x_temporel?: boolean;
+  colonnes: string[]; lignes: Record<string, unknown>[]; requete: string; tronque: boolean;
+};
+export type MapVisual = {
+  id: string; type: "carte"; titre: string; requete: string; nombre_points: number; message?: string | null;
+  infobulle: string[]; points: Record<string, unknown>[]; tronque: boolean;
+};
+export type HakimVisualData = SmartArt | ChartVisual | MapVisual;
 
 export type PageContext = { page: string; workspace?: string; workspace_nom?: string; ressource?: string };
 
@@ -163,6 +192,8 @@ export const api = {
   resources: (kind: string) => request<{ type: string; elements: Ressource[] }>(`/api/resources/${encodeURIComponent(kind)}`),
   hakim: () => request<HakimState>("/api/hakim"),
   hakimReset: () => request<HakimState>("/api/hakim/reset", { method: "POST" }),
+  hakimFileUrl: (id: string) => `/api/hakim/files/${encodeURIComponent(id)}`,
+  hakimVisual: (id: string) => request<HakimVisualData>(`/api/hakim/visuals/${encodeURIComponent(id)}`),
   hakimReport: (id: string) => request<{ titre: string; markdown: string; html: string }>(`/api/hakim/reports/${encodeURIComponent(id)}`),
   // RUN - TRANSFORM - GROW - Gouvernance (platform_routes.py)
   navigation: () => request<Navigation>("/api/navigation"),

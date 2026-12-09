@@ -1,0 +1,122 @@
+/** Sorties HAKIM : fichiers Excel (export_excel) et resultats de l'Agent Mesh (demander_a_equipe).
+ *  Equivalent de report_view.render_excel et de chat_panel._show_event / _show_delegation (views/hakim). */
+import { Download } from "lucide-react";
+import { useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { HakimVisual } from "@/components/hakim/HakimVisual";
+import { Badge, statusDot } from "@/components/ui/badge";
+import { api, type HakimExcel, type HakimKpi, type HakimMesh, type HakimMeshStep } from "@/lib/api";
+
+const STATUS: Record<string, string> = { succes: "réussi", erreur: "en erreur", refuse: "refusé", validation_requise: "validation requise" };
+
+function Md({ text }: { text: string }) {
+  return <div className="dn-md"><ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown></div>;
+}
+
+/** Lien de telechargement : le fichier reste dans l'etat serveur de la conversation (meme session). */
+export function ExcelFile({ x, caption = "" }: { x: HakimExcel; caption?: string }) {
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-md border border-hair px-2 py-1.5">
+      <p className="text-xs font-medium">{caption ? `${caption} · ` : ""}Fichier Excel : {x.titre || x.nom_fichier}</p>
+      <a href={api.hakimFileUrl(x.id)} download={x.nom_fichier} className="inline-flex items-center gap-1 rounded-md border border-hair px-2 py-0.5 text-xs hover:border-brand-green">
+        <Download className="size-3" /> Télécharger {x.nom_fichier}
+      </a>
+    </div>
+  );
+}
+
+function Kpis({ k, caption }: { k: HakimKpi; caption: string }) {
+  return (
+    <div className="mt-1.5">
+      <p className="text-xs font-semibold">{caption ? `${caption} · ` : ""}{k.titre}</p>
+      <div className="mt-1 grid grid-cols-2 gap-1.5 md:grid-cols-4">
+        {k.indicateurs.map((it) => (
+          <div key={it.libelle} className="rounded-md border border-hair px-2 py-1">
+            <p className="text-xxs text-muted">{it.libelle}</p>
+            <p className="text-sm font-semibold">{it.valeur === null || it.valeur === undefined ? "" : String(it.valeur)}</p>
+            {it.ecart && <p className="text-xxs">{it.ecart}{k.reference ? ` vs ${k.reference}` : ""}</p>}
+          </div>
+        ))}
+      </div>
+      {k.requete && (
+        <details className="mt-1 text-xxs">
+          <summary className="cursor-pointer text-muted">Requête et calcul des indicateurs</summary>
+          <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded-md border border-hair p-1.5">{k.requete}</pre>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function ReportInline({ r, caption }: { r: { titre: string; markdown: string }; caption: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-1.5">
+      <button type="button" className="text-xs underline" onClick={() => setOpen(!open)}>
+        {open ? "Masquer le rapport" : `${caption ? `${caption} · ` : ""}Rapport : ${r.titre}`}
+      </button>
+      {open && <div className="mt-1 max-h-80 overflow-y-auto rounded-md border border-hair p-2"><Md text={r.markdown} /></div>}
+    </div>
+  );
+}
+
+/** Sorties d'une etape (visuels, Excel, indicateurs, rapports), avec l'auteur en legende comme dans Streamlit. */
+function StepOutputs({ st, who }: { st: HakimMeshStep; who: string }) {
+  return (
+    <>
+      {st.visuels.map((id) => (
+        <div key={id}>
+          {who && <p className="mt-1.5 text-xxs text-muted">Produit par {who}</p>}
+          <HakimVisual id={id} />
+        </div>
+      ))}
+      {st.excels.map((x) => <ExcelFile key={x.id} x={x} caption={who} />)}
+      {st.kpis.map((k, i) => <Kpis key={`k${i}`} k={k} caption={who} />)}
+      {st.rapports.map((r, i) => <ReportInline key={`r${i}`} r={r} caption={who} />)}
+    </>
+  );
+}
+
+function Step({ st }: { st: HakimMeshStep }) {
+  const label = STATUS[st.statut] ?? st.statut;
+  if (st.outil === "ask_agent") {
+    const who = st.agent || "?";
+    return (
+      <div className="rounded-md border border-hair px-2 py-1.5" style={{ borderLeft: "3px solid #764BA2" }}>
+        <p className="text-xxs text-muted">Délégation à {who} · {st.validation_requise ? STATUS.validation_requise : label}</p>
+        {st.question && <p className="text-xs italic">{st.question}</p>}
+        {st.statut === "succes" ? (
+          <>
+            <p className="mt-1 text-xxs text-muted">Réponse de {who.split(",")[0]} (agent IA)</p>
+            <Md text={st.reponse || "(vide)"} />
+            {st.outils && st.outils.length > 0 && (
+              <p className="mt-1 text-xxs text-muted">Outils appelés : {st.outils.map((o) => `${o.outil} (${STATUS[o.statut] ?? o.statut})`).join(", ")}</p>
+            )}
+          </>
+        ) : (
+          st.erreur && <p className="mt-1 border-l-2 border-brand-orange pl-2 text-xs">{st.erreur}</p>
+        )}
+        <StepOutputs st={st} who={who} />
+      </div>
+    );
+  }
+  const shown = st.visuels.length + st.excels.length + st.kpis.length + st.rapports.length > 0;
+  if (shown) return <StepOutputs st={st} who="" />;
+  return (
+    <Badge dot={statusDot(st.statut)} title={st.erreur ?? ""}>
+      {st.outil} · {label}{st.duree_ms ? ` (${st.duree_ms} ms)` : ""}
+    </Badge>
+  );
+}
+
+/** Agent Mesh : acheminement de la question, puis ce que l'equipe a produit (views/hakim, champ mesh). */
+export function MeshResult({ m }: { m: HakimMesh }) {
+  return (
+    <div className="mt-2 space-y-1.5 rounded-md border border-hair p-2">
+      <p className="text-xxs text-muted">Acheminement : {m.acheminement}</p>
+      {m.etapes.length === 0 && <p className="text-xxs text-muted">L'équipe n'a appelé aucun outil.</p>}
+      {m.etapes.map((st, i) => <Step key={i} st={st} />)}
+    </div>
+  );
+}

@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
+import { ExcelFile, MeshResult } from "@/components/hakim/HakimOutputs";
+import { HakimVisual } from "@/components/hakim/HakimVisual";
 import { Badge, statusDot } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api, type HakimEvent, type HakimMessage, type HakimState } from "@/lib/api";
@@ -95,7 +97,7 @@ function Message({ m, state }: { m: HakimMessage; state: HakimState }) {
           </Link>
         ) : (
           <p key={n.path} className="mt-1 text-xxs text-muted">
-            {n.title || n.path} (page de l'application Streamlit)
+            {n.title || n.path} (page pas encore disponible dans DISCOVERY)
           </p>
         );
       })}
@@ -103,9 +105,13 @@ function Message({ m, state }: { m: HakimMessage; state: HakimState }) {
         <Report key={id} id={id} title={state.rapports[id]?.titre ?? ""} />
       ))}
       {(m.visuals ?? []).map((id) => (
-        <p key={id} className="mt-1 text-xxs text-muted">
-          Visuel « {state.visuels[id]?.titre || id} » ({state.visuels[id]?.type || "graphique"}) produit par HAKIM.
-        </p>
+        <HakimVisual key={`${state.conversation}-${id}`} id={id} />
+      ))}
+      {(m.excels ?? []).map((x) => (
+        <ExcelFile key={`${state.conversation}-${x.id}`} x={x} />
+      ))}
+      {(m.mesh ?? []).map((x, i) => (
+        <MeshResult key={`${state.conversation}-mesh-${i}`} m={x} />
       ))}
     </div>
   );
