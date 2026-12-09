@@ -231,24 +231,106 @@ def workspace_cockpit(wid: str, refresh: bool = False, sess: H.UserSession = Dep
     return ok(sess.cached(f"cockpit:{m.workspace_id}", compute, force=refresh))
 
 
-@app.get("/api/workspaces/{wid}/mesh")
-def workspace_mesh(wid: str, sess: H.UserSession = Depends(session)):
-    """Agent Mesh genere a partir de l'organisation liee (AG10) : noeuds, liens, racine."""
+def _layers(couches: str) -> tuple[str, ...]:
+    """Couches de l'organigramme, meme regle que workspace_home.py : managers toujours, agents si une couche est
+    choisie, outils sur demande (les outils impliquent les agents)."""
+    extra = [c.strip() for c in (couches or "").split(",") if c.strip()]
+    bad = [c for c in extra if c not in ("agents", "outils")]
+    if bad:
+        raise HTTPException(400, f"Couches possibles : agents, outils (re\u00e7u : {', '.join(bad)})")
+    return ("managers",) + (("agents",) if extra else ()) + (("outils",) if "outils" in extra else ())
+
+
+def _mesh(org: dict | None, layers=("managers", "agents")) -> dict:
     from ui.denf_mesh import NODE_PAGES, payload
-    svc, reg = _service()
-    m = _manifest(svc, wid)
-    org = _org(reg, m)
     if not org:
-        return ok({"root": None, "nodes": [], "edges": [], "info": "Organisation non g\u00e9n\u00e9r\u00e9e."})
+        return {"root": None, "nodes": [], "edges": [], "info": "Organisation non g\u00e9n\u00e9r\u00e9e."}
     try:
-        data = payload(org)
+        data = payload(org, layers)
     except ValueError as e:
-        return ok({"root": None, "nodes": [], "edges": [], "info": str(e)})
+        return {"root": None, "nodes": [], "edges": [], "info": str(e)}
     routes = {"views/agent_catalog.py": "/resources/agents", "views/equipes.py": "/resources/teams"}
     for n in data["nodes"]:
         page = (NODE_PAGES.get(n["type"]) or (None,))[0]
         n["route"] = routes.get(page or "")
-    return ok(data)
+    return data
+
+
+@app.get("/api/workspaces/{wid}/mesh")
+def workspace_mesh(wid: str, couches: str = "agents", sess: H.UserSession = Depends(session)):
+    """Agent Mesh genere a partir de l'organisation liee (AG10), filtre par couches (agents, outils)."""
+    layers = _layers(couches)
+    svc, reg = _service()
+    m = _manifest(svc, wid)
+    return ok(_mesh(_org(reg, m), layers))
+
+
+# --- Business Portal, organisation (AG10) et registre des KPI (business_portal.py, factory_portal.py) -------------
+@app.get("/api/workspaces/{wid}/portal")
+def workspace_portal(wid: str, sess: H.UserSession = Depends(session)):
+    """Objectifs, alertes, KPI candidats et agents porteurs, agents (PO.business_portal) + registre des KPI."""
+    from backend.factory import portal_ops as PO
+    svc, reg = _service()
+    m = _manifest(svc, wid)
+    out = PO.business_portal(svc, m.workspace_id, _org(reg, m))
+    try:
+        out["registre"] = {"lignes": H.kpi_registry().list(m.workspace_id), "erreur": ""}
+    except Exception as e:  # noqa: BLE001 - registre indisponible : signale, le portail reste affiche
+        out["registre"] = {"lignes": [], "erreur": f"Registre des KPI indisponible : {e}"}
+    out["organisation"] = {"org_ref": m.org_ref or None, "connue": bool(m.org_ref and reg.known(m.org_ref))}
+    out["sources"] = list(m.sources)
+    return ok(out)
+
+
+def _user_discovery(sess: H.UserSession):
+    """Decouverte des sources avec les droits de l'utilisateur (statistiques agregees, aucune ligne copiee)."""
+    from backend.factory.discovery import user_discovery
+    from tools.common import reader, table_lister
+    ctx = sess.tool_context()
+    return user_discovery(table_lister(ctx), reader(ctx))
+
+
+@app.post("/api/workspaces/{wid}/org/generate")
+def workspace_org_generate(wid: str, sess: H.UserSession = Depends(session)):
+    """Organisation proposee par AG10 (apercu sans ecriture), conservee en session jusqu'a la liaison."""
+    import time
+    from backend.factory import portal_ops as PO
+    svc, _ = _service()
+    m = _manifest(svc, wid)
+    try:
+        org = PO.generate_org(svc, m.workspace_id, _user_discovery(sess))
+    except PO.PortalError as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:  # noqa: BLE001 - decouverte ou conception en echec : message explicite
+        raise HTTPException(502, f"G\u00e9n\u00e9ration de l'organisation impossible : {e}") from e
+    sess.values["wf_org_preview"] = (time.monotonic(), org)
+    eia = org.get("eia") or {}
+    return ok({"workspace_id": m.workspace_id, "agents": len(eia.get("agents") or {}),
+               "equipes": len(eia.get("equipes") or []), "kpis": len(org.get("kpi_candidats") or []),
+               "avertissements": [str(w) for w in org.get("avertissements") or []], "mesh": _mesh(org)})
+
+
+@app.post("/api/workspaces/{wid}/org/link")
+def workspace_org_link(wid: str, sess: H.UserSession = Depends(session)):
+    """Decision humaine (confirmee cote React) : lie l'organisation proposee au Workspace (proprietaire ou admin),
+    puis enregistre ses KPI candidats dans le registre (etape distincte, comme factory_portal.py)."""
+    from backend.factory import portal_ops as PO
+    svc, reg = _service()
+    m = _manifest(svc, wid)
+    org = (sess.values.get("wf_org_preview") or (0, None))[1]
+    if not org or org.get("workspace_id") != m.workspace_id:
+        raise HTTPException(400, "G\u00e9n\u00e9rez d'abord l'organisation de ce Workspace.")
+    try:
+        PO.link_org(svc, reg, m.workspace_id, org, sess.email, PO.roles(sess.is_admin()))
+    except PO.PortalError as e:
+        raise HTTPException(403, str(e)) from e
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, f"Liaison impossible : {e}") from e
+    note = PO.register_kpis(H.kpi_registry(), m.workspace_id, org, sess.email)
+    sess.values.pop("wf_org_preview", None)
+    return ok({"lie": True, "org_ref": svc.engine.get(m.workspace_id).org_ref,
+               "message": "Organisation li\u00e9e au Workspace et sauvegard\u00e9e." + (f" {note}" if note else ""),
+               "registre_ok": not note})
 
 
 @app.get("/api/resources/{kind}")

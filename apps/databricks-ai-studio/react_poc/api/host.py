@@ -68,6 +68,13 @@ def org_registry():
 
 
 @functools.lru_cache(maxsize=1)
+def kpi_registry():
+    """Registre des KPI des Workspaces (wf_kpi_registry, compte de service) : meme construction que ui/state."""
+    from backend.factory.kpi_registry import KpiRegistry
+    return KpiRegistry(app_providers().data, settings().full_name)
+
+
+@functools.lru_cache(maxsize=1)
 def transformation_service():
     from backend.transformation import SqlTransformationStore, TransformationService
     return TransformationService(SqlTransformationStore(repository().sql, settings().table))

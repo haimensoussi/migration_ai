@@ -47,6 +47,7 @@ MENU: tuple[Group, ...] = (
         Entry("missions", "Missions et pr\u00e9dictions", "Target", route="/run/missions", core=E),
         Entry("alertes", "Alertes intelligentes", "BellRing", route="/run/alertes", core=E),
         Entry("business_portal", "Business Portal", "Store", route="/run/business-portal", core=E),
+        Entry("domain_cockpit", "Cockpit de domaine", "Gauge", route="/run/domain-cockpit", core=E),
         Entry("physical_twin", "Jumeaux num\u00e9riques", "Box", capability="PHYSICAL_CORE", core=P),
     )),
     Group("transform", "TRANSFORM", "Workflow", pillar="Transformer l'entreprise", entries=(
@@ -101,7 +102,7 @@ PAGE_ROUTES: dict[str, str | int] = {
     "views/agent_builder.py": "/transform/maker/agents", "views/mes_agents.py": "/transform/maker/agents",
     "views/agent_catalog.py": "/resources/agents", "views/chat.py": "/transform/maker/agents",
     "views/tool_catalog.py": "/transform/maker/tools", "views/flux.py": "/transform/maker/flux",
-    "views/marketplace.py": "/marketplace", "views/cockpit.py": 1, "views/decisions.py": "/run/decisions",
+    "views/marketplace.py": "/marketplace", "views/cockpit.py": "/run/domain-cockpit", "views/decisions.py": "/run/decisions",
     "views/action_center.py": "/run/actions", "views/missions.py": "/run/missions",
     "views/notifications.py": "/run/alertes", "views/validation.py": "/governance/validation",
     "views/agent_mesh.py": "/transform/mesh", "views/assessment.py": "/etat/assessment",

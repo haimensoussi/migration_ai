@@ -11,6 +11,8 @@ import { ActionCenter, BusinessCockpits, BusinessPortal, DecisionCenter, Learnin
 import { AgentBuilder, AgentEditor, FluxBuilder, PublicationValidation, ToolBuilder } from "@/pages/MakerPages";
 import { AlertsPage, MissionsPage, PoliciesPage, ProvidersPage } from "@/pages/OpsPages";
 import { EiaFactory } from "@/pages/TeamPages";
+import { DomainCockpit } from "@/pages/DomainCockpit";
+import { WorkspacePortal } from "@/pages/WorkspacePortal";
 import {
   AgentMeshIndex, BusinessSkills, Capabilities, EtatPage, GrowCenter, Knowledge, MakerStudio, Marketplace, Monitoring,
   SectorPacks, TransformationPlans,
@@ -37,8 +39,10 @@ export default function App() {
         <Route path="/" element={<EnterpriseHome />} />
         <Route path="/hakim" element={<HakimPage />} />
         <Route path="/workspaces/:id" element={<WorkspaceHome />} />
+        <Route path="/workspaces/:id/portal" element={<WorkspacePortal />} />
         {/* RUN */}
         <Route path="/run/cockpit" element={<EnterpriseCockpit />} />
+        <Route path="/run/domain-cockpit" element={<DomainCockpit />} />
         <Route path="/run/business-cockpits" element={<BusinessCockpits />} />
         <Route path="/run/decisions" element={<DecisionCenter />} />
         <Route path="/run/actions" element={<ActionCenter />} />

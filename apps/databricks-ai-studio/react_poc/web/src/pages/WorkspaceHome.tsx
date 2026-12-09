@@ -22,6 +22,7 @@ export default function WorkspaceHome() {
   const [cockpit, setCockpit] = useState<Cockpit | null>(null);
   const [mesh, setMesh] = useState<Mesh | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [outils, setOutils] = useState(false);       // couches de l'organigramme : managers + agents (+ outils)
   const [error, setError] = useState("");
   const [computing, setComputing] = useState(false);
 
@@ -50,9 +51,17 @@ export default function WorkspaceHome() {
     setSelected(null);
     setError("");
     api.workspace(id).then(setHome).catch((e: Error) => setError(e.message));
-    api.mesh(id).then(setMesh).catch((e: Error) => setMesh({ root: null, nodes: [], edges: [], info: e.message }));
     loadCockpit(false);
   }, [id, loadCockpit]);
+
+  useEffect(() => {
+    setMesh(null);
+    setSelected(null);
+    api
+      .mesh(id, outils ? "agents,outils" : "agents")
+      .then(setMesh)
+      .catch((e: Error) => setMesh({ root: null, nodes: [], edges: [], info: e.message }));
+  }, [id, outils]);
 
   const list = (shell?.workspaces ?? []).filter((w) => w.statut !== "archive");
   const idx = list.findIndex((w) => w.workspace_id === id);
@@ -137,6 +146,15 @@ export default function WorkspaceHome() {
           Agent Mesh{" "}
           {home?.principal && <span className="text-xxs font-normal text-muted">Manager principal : {home.principal} · organisation conçue par AG10, à valider</span>}
         </h2>
+        <div className="mb-2 flex flex-wrap items-center gap-4 text-xs">
+          <label className="flex items-center gap-1.5">
+            <input type="checkbox" checked={outils} onChange={(e) => setOutils(e.target.checked)} className="accent-brand-green" />
+            Afficher les outils des agents
+          </label>
+          <Link to={`/workspaces/${encodeURIComponent(id)}/portal`} className="underline">
+            Business Portal du Workspace : objectifs, alertes, KPI, agents et organisation
+          </Link>
+        </div>
         {mesh && mesh.nodes.length === 0 && (
           <p className="text-xs">{mesh.info || "Organisation non générée"} L'EIA Architect (AG10) la conçoit à partir des données, depuis la Workspace Factory.</p>
         )}

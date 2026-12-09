@@ -4,7 +4,8 @@ Source : bilan fonctionnel AS IS / TO BE (2026-12-09). Etats :
 - M : migree, branchee sur le service reel du Core (recette navigateur au lot 11) ;
 - P : partiellement migree ;
 - X : manquante dans React.
-lot : lot V1.1 qui livre ou complete la fonctionnalite (0 = deja livree au lot 0, None = migree avant le plan).
+lot : lot V1.1 qui livre ou complete la fonctionnalite (0 = livree au lot 0, None = migree avant le plan).
+F25 : classee M dans le bilan alors que seule la lecture etait migree ; generation et liaison livrees au lot 1.
 Une fonctionnalite ne passe a M que lorsque son code est livre : ce registre remplace le comptage par page.
 """
 from __future__ import annotations
@@ -30,17 +31,17 @@ FEATURES: tuple[tuple[str, str, str, str, int | None], ...] = (
     ("F19", FAC, "Accueil Factory", M, None), ("F20", FAC, "Cr\u00e9ation guid\u00e9e d'un Workspace", M, None),
     ("F21", FAC, "D\u00e9couverte des sources avec les droits de l'utilisateur", X, 5),
     ("F22", FAC, "Supervision et validation des propositions", M, None), ("F23", FAC, "Journal des ex\u00e9cutions", M, None),
-    ("F24", FAC, "Badge et frise d'\u00e9tat des workflows", P, 5), ("F25", FAC, "Organisation des agents (AG10) li\u00e9e au Workspace", M, None),
-    ("F26", FAC, "Registre des KPI d'un Workspace", X, 1), ("F27", FAC, "Workspaces de d\u00e9monstration", X, 5),
+    ("F24", FAC, "Badge et frise d'\u00e9tat des workflows", P, 5), ("F25", FAC, "Organisation des agents (AG10) : g\u00e9n\u00e9ration et liaison au Workspace", M, 1),
+    ("F26", FAC, "Registre des KPI d'un Workspace", M, 1), ("F27", FAC, "Workspaces de d\u00e9monstration", X, 5),
     ("F28", FAC, "Services de la Factory", X, 5),
     ("F29", WS, "Les 4 dimensions", M, None), ("F30", WS, "Organigramme : rendu, d\u00e9tail, zoom", M, None),
-    ("F31", WS, "Filtre de l'organigramme", X, 1), ("F32", WS, "Travaux r\u00e9cents", M, None),
-    ("F33", WS, "Ressources du Workspace", M, None), ("F34", WS, "Objectifs", X, 1), ("F35", WS, "Alertes du Workspace", X, 1),
-    ("F36", WS, "KPI candidats et agents porteurs", X, 1), ("F37", WS, "Agents du Workspace", P, 1),
-    ("F38", WS, "Business Cockpit : KPI r\u00e9els", M, None), ("F39", WS, "Pr\u00e9vision des KPI", X, 1),
-    ("F40", WS, "Business Portal", P, 1),
+    ("F31", WS, "Filtre de l'organigramme", M, 1), ("F32", WS, "Travaux r\u00e9cents", M, None),
+    ("F33", WS, "Ressources du Workspace", M, None), ("F34", WS, "Objectifs", M, 1), ("F35", WS, "Alertes du Workspace", M, 1),
+    ("F36", WS, "KPI candidats et agents porteurs", M, 1), ("F37", WS, "Agents du Workspace", M, 1),
+    ("F38", WS, "Business Cockpit : KPI r\u00e9els", M, None), ("F39", WS, "Pr\u00e9vision des KPI", M, 1),
+    ("F40", WS, "Business Portal", M, 1),
     ("F41", RUN, "Enterprise Cockpit transverse", M, None), ("F42", RUN, "Suivi des workflows", M, None),
-    ("F43", RUN, "Cockpit de domaine", X, 1), ("F44", RUN, "D\u00e9cisions \u00e0 traiter", M, None), ("F45", RUN, "Historique des d\u00e9cisions", M, None),
+    ("F43", RUN, "Cockpit de domaine", M, 1), ("F44", RUN, "D\u00e9cisions \u00e0 traiter", M, None), ("F45", RUN, "Historique des d\u00e9cisions", M, None),
     ("F46", RUN, "Validation par lot", X, 2), ("F47", RUN, "Renvoyer ou relancer dans HAKIM", X, 2),
     ("F48", RUN, "D\u00e9cisions de politique", X, 2), ("F49", RUN, "Classes d'\u00e9criture", X, 2),
     ("F50", RUN, "Actions : promouvoir, ex\u00e9cuter, annuler", M, None), ("F51", RUN, "Cr\u00e9er une action", X, 2),

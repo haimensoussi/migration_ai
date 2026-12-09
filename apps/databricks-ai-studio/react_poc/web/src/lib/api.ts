@@ -82,6 +82,47 @@ export type MeshNode = {
 
 export type Mesh = { root: string | null; nodes: MeshNode[]; edges: [string, string][]; info?: string };
 
+/** Business Portal d'un Workspace (portal_ops.business_portal) + registre des KPI (wf_kpi_registry). */
+export type WorkspacePortal = {
+  workspace: string;
+  objectifs: string[];
+  alertes: { niveau: "erreur" | "attention" | "info"; message: string }[];
+  kpis: { kpi: string; agents: string[] }[];
+  agents: { cle: string; nom: string; role: string; mission: string; statut: string }[];
+  registre: { lignes: Record<string, unknown>[]; erreur: string };
+  organisation: { org_ref: string | null; connue: boolean };
+  sources: string[];
+};
+
+export type OrgPreview = { workspace_id: string; agents: number; equipes: number; kpis: number; avertissements: string[]; mesh: Mesh };
+
+/** Cockpit KPI du domaine (backend/cockpit.py) : lecture seule, seuils et previsions avec leur statut. */
+export type DomainCard = {
+  kpi: string;
+  libelle: string;
+  unite: string;
+  erreurs: string[];
+  periode?: string;
+  valeur?: number;
+  variation_mensuelle_pct?: number | null;
+  tendance?: string;
+  source?: string;
+  serie?: { periode: string; valeur: number }[];
+  prevision?: { points?: Record<string, unknown>[]; methode?: string; fiable?: boolean; note?: string; indisponible?: string };
+  alertes?: { severite: string; titre: string; message: string }[];
+};
+export type DomainCockpit = {
+  equipe: string;
+  nom: string;
+  kpis: DomainCard[];
+  alertes: number;
+  critiques: number;
+  statut_seuils: string;
+  equipes: string[];
+  horizon: number;
+  cache: { reutilises: number; lus: number };
+};
+
 export type SearchHit = { type: string; label: string; detail: string; route: string | null; workspace_id?: string };
 
 export type Proposition = {
@@ -188,7 +229,14 @@ export const api = {
     }),
   workspace: (id: string) => request<WorkspaceHome>(`/api/workspaces/${encodeURIComponent(id)}`),
   cockpit: (id: string, refresh = false) => request<Cockpit>(`/api/workspaces/${encodeURIComponent(id)}/cockpit?refresh=${refresh}`),
-  mesh: (id: string) => request<Mesh>(`/api/workspaces/${encodeURIComponent(id)}/mesh`),
+  mesh: (id: string, couches = "agents") =>
+    request<Mesh>(`/api/workspaces/${encodeURIComponent(id)}/mesh?couches=${encodeURIComponent(couches)}`),
+  portal: (id: string) => request<WorkspacePortal>(`/api/workspaces/${encodeURIComponent(id)}/portal`),
+  orgGenerate: (id: string) => request<OrgPreview>(`/api/workspaces/${encodeURIComponent(id)}/org/generate`, { method: "POST" }),
+  orgLink: (id: string) =>
+    request<{ lie: boolean; org_ref: string; message: string; registre_ok: boolean }>(`/api/workspaces/${encodeURIComponent(id)}/org/link`, { method: "POST" }),
+  domainCockpit: (team: string, horizon: number, refresh = false) =>
+    request<DomainCockpit>(`/api/eia/cockpit?team=${encodeURIComponent(team)}&horizon=${horizon}&refresh=${refresh}`),
   resources: (kind: string) => request<{ type: string; elements: Ressource[] }>(`/api/resources/${encodeURIComponent(kind)}`),
   hakim: () => request<HakimState>("/api/hakim"),
   hakimReset: () => request<HakimState>("/api/hakim/reset", { method: "POST" }),

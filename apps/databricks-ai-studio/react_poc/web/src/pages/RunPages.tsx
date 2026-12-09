@@ -189,5 +189,5 @@ export function BusinessCockpits() {
 
 export function BusinessPortal() {
   usePageContext({ page: "Business Portal" }, ["Quels agents métiers puis-je utiliser ?"]);
-  return <WorkspaceList title="Business Portal" subtitle="Agents, équipes, KPI et actions de chaque Workspace métier." target={(id) => `/workspaces/${encodeURIComponent(id)}`} />;
+  return <WorkspaceList title="Business Portal" subtitle="Objectifs, alertes, KPI, agents et organisation de chaque Workspace métier." target={(id) => `/workspaces/${encodeURIComponent(id)}/portal`} />;
 }

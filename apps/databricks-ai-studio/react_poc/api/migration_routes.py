@@ -413,6 +413,25 @@ def _team(sess: H.UserSession, team_id: str):
     return cfg, repo, teams
 
 
+@router.get("/eia/cockpit")
+def eia_domain_cockpit(team: str = "", horizon: int = 3, refresh: bool = False,
+                       sess: H.UserSession = Depends(session)):
+    """Cockpit KPI du domaine (views/cockpit.py) : valeurs, variations, tendance, prevision et alertes, lecture seule
+    avec les droits de l'utilisateur ; seuils et previsions gardent leur statut ("a valider")."""
+    import datetime as dt
+    from backend import cockpit as CP
+    from backend.eia.adapters import SqlKpiSource
+    if not 1 <= horizon <= 6:
+        raise HTTPException(400, "Horizon de pr\u00e9vision : 1 \u00e0 6 mois.")
+    cfg, _, teams = _team(sess, team)
+    cache = sess.sql_result_cache()
+    if refresh:
+        cache.store.clear()
+    cp = _call("Cockpit", lambda: CP.cockpit(cfg, SqlKpiSource(cache), dt.date.today(), horizon))
+    return ok({**cp, "equipes": teams, "horizon": horizon,
+               "cache": {"reutilises": cache.hits, "lus": cache.misses}})
+
+
 @router.get("/eia/missions")
 def eia_missions(team: str = "", sess: H.UserSession = Depends(session)):
     from backend.eia import console as cs
