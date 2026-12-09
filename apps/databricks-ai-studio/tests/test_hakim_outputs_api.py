@@ -67,3 +67,24 @@ def test_mesh_view_keeps_route_delegation_and_outputs(env):
     assert v["type"] == "smartart" and v["forme"] == "processus" and len(v["elements"]) == 3
     assert c.get("/api/hakim/files/F1").content == XLSX
     assert HO.mesh_view(s, None) is None
+
+
+def test_report_download_html_and_markdown(env):
+    """F13 : memes telechargements que report_view.render_report (contenu et nom de fichier)."""
+    c, s = env
+    s["reports"]["R1"] = {"titre": "Bilan T3 : Finance", "markdown": "# Bilan\n\u00e9t\u00e9", "html": "<h1>Bilan</h1>"}
+    h = c.get("/api/hakim/reports/R1/download?format=html")
+    assert h.status_code == 200 and h.text == "<h1>Bilan</h1>" and h.headers["content-type"].startswith("text/html")
+    assert "Bilan_T3___Finance.html" in h.headers["content-disposition"]
+    m = c.get("/api/hakim/reports/R1/download?format=md")
+    assert m.status_code == 200 and m.content.decode("utf-8") == "# Bilan\n\u00e9t\u00e9"
+    assert "Bilan_T3___Finance.md" in m.headers["content-disposition"]
+    assert c.get("/api/hakim/reports/R1/download?format=pdf").status_code == 404
+    assert c.get("/api/hakim/reports/R9/download?format=html").status_code == 404
+    # rapport produit par un agent de l'equipe : conserve cote serveur, meme telechargement
+    mv = HO.mesh_view(s, {"acheminement": "x", "events": [{"tool_id": "generate_report", "status": "succes", "arguments": {},
+                         "result": {"_ui_report": {"titre": "R", "markdown": "m", "html": "<p>h</p>"}}}]})
+    ref = mv["etapes"][0]["rapports"][0]
+    assert ref == {"id": "MR1", "titre": "R"} and "markdown" not in ref
+    assert c.get("/api/hakim/reports/MR1/download?format=html").text == "<p>h</p>"
+    assert c.get("/api/hakim/reports/MR1").json()["markdown"] == "m"

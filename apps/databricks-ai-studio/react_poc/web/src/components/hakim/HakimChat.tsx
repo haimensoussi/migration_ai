@@ -3,13 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
-import { ExcelFile, MeshResult } from "@/components/hakim/HakimOutputs";
+import { ExcelFile, MeshResult, ReportBlock } from "@/components/hakim/HakimOutputs";
 import { HakimVisual } from "@/components/hakim/HakimVisual";
 import { Badge, statusDot } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { api, type HakimEvent, type HakimMessage, type HakimState } from "@/lib/api";
+import type { HakimEvent, HakimMessage, HakimState } from "@/lib/api";
 import { useStore } from "@/lib/store";
-import { cn, routeForPage } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 function Markdown({ text }: { text: string }) {
   return (
@@ -36,35 +36,6 @@ function stepLabel(s: Record<string, unknown>): string {
   return String(s.libelle ?? s.etape ?? s.titre ?? s.description ?? "");
 }
 
-function Report({ id, title }: { id: string; title: string }) {
-  const [md, setMd] = useState<string | null>(null);
-  const [err, setErr] = useState("");
-  return (
-    <div className="mt-1.5">
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          md === null
-            ? api
-                .hakimReport(id)
-                .then((r) => setMd(r.markdown))
-                .catch((e: Error) => setErr(e.message))
-            : setMd(null)
-        }
-      >
-        {md === null ? `Rapport : ${title || id}` : "Masquer le rapport"}
-      </Button>
-      {err && <p className="mt-1 text-xxs">{err}</p>}
-      {md !== null && (
-        <div className="mt-1.5 max-h-80 overflow-y-auto rounded-md border border-hair p-2">
-          <Markdown text={md} />
-        </div>
-      )}
-    </div>
-  );
-}
-
 function Message({ m, state }: { m: HakimMessage; state: HakimState }) {
   if (m.role === "user") {
     return (
@@ -89,20 +60,19 @@ function Message({ m, state }: { m: HakimMessage; state: HakimState }) {
       )}
       <Tools events={m.events ?? []} />
       {m.warning && <p className="mt-1.5 border-l-2 border-brand-orange pl-2 text-xs">{m.warning}</p>}
-      {(m.nav ?? []).map((n) => {
-        const to = routeForPage(n.path);
-        return to ? (
-          <Link key={n.path} to={to} className="mt-1 block text-xs underline">
+      {(m.nav ?? []).map((n) =>
+        n.route ? (
+          <Link key={n.path} to={n.route} className="mt-1 block text-xs underline" title={n.reason}>
             {n.title || n.path}
           </Link>
         ) : (
           <p key={n.path} className="mt-1 text-xxs text-muted">
-            {n.title || n.path} (page pas encore disponible dans DISCOVERY)
+            {n.detail || `${n.title || n.path} : pas encore disponible.`}
           </p>
-        );
-      })}
+        ),
+      )}
       {(m.reports ?? []).map((id) => (
-        <Report key={id} id={id} title={state.rapports[id]?.titre ?? ""} />
+        <ReportBlock key={`${state.conversation}-${id}`} id={id} title={state.rapports[id]?.titre ?? ""} />
       ))}
       {(m.visuals ?? []).map((id) => (
         <HakimVisual key={`${state.conversation}-${id}`} id={id} />

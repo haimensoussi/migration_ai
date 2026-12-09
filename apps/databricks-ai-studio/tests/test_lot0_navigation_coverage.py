@@ -1,0 +1,112 @@
+"""Lot 0 : navigation HAKIM vers React (F09) et registre de couverture fonctionnelle."""
+import re
+from pathlib import Path
+
+from react_poc.api import navigation as NAV
+from tools.hakim_tools import PAGES
+
+ROOT = Path(__file__).resolve().parents[1]
+APP_TSX = (ROOT / "react_poc" / "web" / "src" / "App.tsx").read_text(encoding="utf-8")
+OLD_MENU = sorted(set(re.findall(r"views/[a-z_]+\.py", (ROOT / "ui" / "navigation.py").read_text(encoding="utf-8"))))
+
+
+def _react_route_exists(route: str) -> bool:
+    for pat in re.findall(r'path="([^"]+)"', APP_TSX):
+        if pat == "*":
+            continue
+        rx = "^" + re.sub(r":[a-zA-Z]+", "[^/]+", pat) + "$"
+        if re.match(rx, route):
+            return True
+    return False
+
+
+def test_every_old_page_has_a_route_or_a_lot():
+    assert len(OLD_MENU) == 32            # menu de l'ancienne application (ui/navigation.py), HakimAI Voix compris
+    missing = [p for p in OLD_MENU if p not in NAV.PAGE_ROUTES]
+    assert missing == []
+
+
+def test_routes_exist_in_react_app():
+    bad = [(p, r) for p, r in NAV.PAGE_ROUTES.items() if isinstance(r, str) and not _react_route_exists(r)]
+    assert bad == []
+
+
+def test_every_hakim_target_resolves():
+    for key, (path, title, _) in PAGES.items():
+        t = NAV.page_target(path, title)
+        assert t["route"] or "lot" in t["detail"], key
+    assert NAV.page_target("views/chat.py", "Chat & Test")["route"] == "/transform/maker/agents"
+    assert NAV.page_target("views/parametres.py", "Param\u00e8tres") == {
+        "route": None, "detail": "Param\u00e8tres : pas encore disponible, livr\u00e9 au lot 8 de V1.1."}
+    assert NAV.page_target("views/inconnue.py")["route"] is None
+
+
+def test_snapshot_adds_route_to_navigation(monkeypatch):
+    from react_poc.api import hakim_service as HS
+    s = HS.new_state()
+    s["display"] = [{"role": "assistant", "content": "Voici", "nav": [
+        {"path": "views/flux.py", "title": "Flux Builder", "reason": "r"},
+        {"path": "views/hakim_voix.py", "title": "HakimAI Voix", "reason": ""}]}]
+    nav = HS.snapshot(s)["display"][0]["nav"]
+    assert nav[0]["route"] == "/transform/maker/flux" and nav[0]["reason"] == "r"
+    assert nav[1]["route"] is None and "lot 9" in nav[1]["detail"]
+    assert "route" not in s["display"][0]["nav"][0]          # l'etat de la conversation n'est pas modifie
+
+
+# --- Registre de couverture fonctionnelle ---------------------------------------------------------------------------
+def test_coverage_registry_matches_the_audit():
+    from react_poc.api import coverage_registry as COV
+    ids = [f[0] for f in COV.FEATURES]
+    assert len(ids) == 132 and len(set(ids)) == 132
+    s = COV.summary()
+    # bilan : 61 M, 12 P, 59 X ; F09 et F13 livrees au lot 0 passent de P a M
+    assert (s["M"], s["P"], s["X"]) == (63, 10, 59)
+    assert (s["stricte"], s["ponderee"]) == (47.7, 51.5)
+    sp = {e["espace"]: (e["total"], e["M"], e["P"], e["X"]) for e in s["espaces"]}
+    assert sp == {"Accueil et param\u00e8tres": (4, 3, 0, 1), "HAKIM": (14, 11, 1, 2), "Factory": (10, 5, 1, 4),
+                  "Workspace": (12, 5, 2, 5), "RUN": (22, 13, 0, 9), "Transformation et Skills": (18, 2, 1, 15),
+                  "Agent Mesh": (3, 0, 1, 2), "Maker Studio": (18, 11, 1, 6), "Team Builder et \u00c9quipes": (14, 7, 3, 4),
+                  "Knowledge Center": (7, 1, 0, 6), "Marketplace": (2, 2, 0, 0), "Gouvernance": (8, 3, 0, 5)}
+    for i, _, _, etat, lot in COV.FEATURES:            # chaque ecart a son lot ; le lot 0 est livre
+        assert (etat == COV.M) or (lot in range(1, 10)), i
+        assert lot != 0 or etat == COV.M, i
+    assert sum(x["fonctionnalites"] for x in s["restant_par_lot"]) == 69
+
+
+def test_coverage_route_and_home():
+    import pytest
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+    from backend.security import UserIdentity
+    from react_poc.api import host as H
+    from react_poc.api import main as M
+    sess = H.UserSession("k", None, None, UserIdentity(email="dev@test.local", mode="developpement"))
+    orig = H.session_for
+    H.session_for = lambda headers: sess
+    try:
+        r = TestClient(M.app).get("/api/coverage").json()
+    finally:
+        H.session_for = orig
+    assert r["resume"]["total"] == 132 and len(r["fonctionnalites"]) == 132
+    f13 = next(f for f in r["fonctionnalites"] if f["id"] == "F13")
+    assert f13["etat"] == "M" and f13["lot"] == 0 and f13["etat_libelle"] == "migr\u00e9e"
+
+
+# --- Plus aucun renvoi vers Streamlit dans l'interface React ni dans l'API ------------------------------------------
+def _strip_comments(src: str) -> str:
+    src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
+    return "\n".join(re.sub(r"(^|\s)//.*$", "", line) for line in src.splitlines())
+
+
+def test_no_streamlit_in_react_ui():
+    web = ROOT / "react_poc" / "web" / "src"
+    hits = [p.name for p in list(web.rglob("*.tsx")) + list(web.rglob("*.ts"))
+            if re.search(r"streamlit", _strip_comments(p.read_text(encoding="utf-8")), re.I)]
+    assert hits == []
+
+
+def test_no_streamlit_link_in_api():
+    api = ROOT / "react_poc" / "api"
+    hits = [p.name for p in api.glob("*.py")
+            if re.search(r"DISCOVERY_STREAMLIT_URL|streamlit_url\(", p.read_text(encoding="utf-8"))]
+    assert hits == []

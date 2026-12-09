@@ -126,7 +126,8 @@ def env(monkeypatch):
 
 def test_navigation_has_no_streamlit_entry_left():
     states = {e.id: NAV.entry_state(e, NAV.reserved_capabilities())["etat"] for g in NAV.MENU for e in g.entries}
-    assert [k for k, s in states.items() if s == NAV.STREAMLIT] == []
+    assert set(states.values()) <= {NAV.OPERATIONNEL, NAV.A_VENIR}   # plus aucun etat ni lien Streamlit
+    assert not hasattr(NAV, "STREAMLIT") and not hasattr(NAV, "streamlit_url")
     assert states["assessment"] == NAV.A_VENIR          # page Streamlit sans fonction : pas presentee comme migree
     for k in ("missions", "alertes", "eia_factory", "policies", "providers", "agent_builder", "validation"):
         assert states[k] == NAV.OPERATIONNEL

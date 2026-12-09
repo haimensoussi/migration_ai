@@ -105,11 +105,15 @@ export default function EnterpriseHome() {
               <p className="text-xs">{data.grow.detail}</p>
               <button type="button" className="mt-1 text-xs underline" onClick={() => nav("/grow")}>Strategy & Growth Center</button>
             </Section>
-            <Section title="Migration React" accent="ink">
+            <Section title="Couverture fonctionnelle V1.1" accent="ink">
               <p className="text-xs">
-                Opérationnel : <b>{data.couverture.operationnel}</b> · dans Streamlit : <b>{data.couverture.streamlit}</b> · à venir : <b>{data.couverture.a_venir}</b>
+                <b>{data.fonctionnel.M}</b> migrées · <b>{data.fonctionnel.P}</b> partielles · <b>{data.fonctionnel.X}</b> manquantes, sur{" "}
+                <b>{data.fonctionnel.total}</b> fonctionnalités de l'ancienne version.
               </p>
-              <Note>Les capacités « à venir » ne sont pas développées ; elles sont affichées comme telles.</Note>
+              <p className="text-xs">
+                Couverture stricte <b>{data.fonctionnel.stricte} %</b> · pondérée <b>{data.fonctionnel.ponderee} %</b>
+              </p>
+              <Note>Comptée fonctionnalité par fonctionnalité, pas par page. Les capacités « à venir » ne sont pas développées ; elles sont affichées comme telles.</Note>
             </Section>
           </div>
         </>

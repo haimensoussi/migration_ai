@@ -204,7 +204,7 @@ export function AgentChat({ agentId, name }: { agentId: string; name: string }) 
   const decide = (approuver: boolean) => act.run(() => api.post<ChatReply>(`maker/agents/${encodeURIComponent(agentId)}/chat/decision`, { approuver }), apply);
   return (
     <Section title={`Tester ${name || "l'agent"}`} accent="purple" right={<Button size="sm" variant="ghost" onClick={() => { setMsgs([]); setPending(null); setFresh(true); }}><RotateCcw /> Nouvelle conversation</Button>}>
-      <Note>Même runtime que Chat & Test, avec vos droits. Les conversations et appels d'outils sont journalisés. Les mentions @agent restent disponibles dans HAKIM.</Note>
+      <Note>Même runtime que Chat & Test, avec vos droits. Les conversations et appels d'outils sont journalisés. Les mentions @agent (Chat & Test et HAKIM) arrivent au lot 7 de V1.1.</Note>
       <div className="mb-2 max-h-[420px] space-y-2 overflow-auto">
         {msgs.length === 0 && <p className="text-xs text-muted">Posez une question à l'agent.</p>}
         {msgs.map((m, i) => (

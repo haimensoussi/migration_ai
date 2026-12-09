@@ -1,5 +1,5 @@
 /** Composants transverses DISCOVERY (Develop Once - Use Everywhere) : chargement API, etats, tableaux, en-tetes. */
-import { ExternalLink, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Breadcrumb, type Crumb } from "@/components/shell/Breadcrumb";
 import { Badge, statusDot } from "@/components/ui/badge";
@@ -30,7 +30,7 @@ export function useApi<T>(load: () => Promise<T>, deps: unknown[] = []) {
   return { data, error, loading, reload };
 }
 
-/** Action d'ecriture : confirmation explicite facultative (comme confirm_button de Streamlit), message, erreur. */
+/** Action d'ecriture : confirmation explicite facultative, message, erreur. */
 export function useAction() {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -81,7 +81,6 @@ export function BlockView<T>({ block, children }: { block: Block<T>; children: (
 
 const ETAT: Record<Etat, { label: string; dot: "green" | "purple" | "orange" }> = {
   operationnel: { label: "Opérationnel", dot: "green" },
-  streamlit: { label: "Dans Streamlit", dot: "purple" },
   a_venir: { label: "À venir", dot: "orange" },
 };
 
@@ -95,20 +94,15 @@ export function StatutBadge({ statut }: { statut: unknown }) {
 }
 
 /** Encart d'une capacite non developpee : jamais presentee comme operationnelle. */
-export function Planned({ title, detail, url }: { title: string; detail: string; url?: string | null }) {
+export function Planned({ title, detail }: { title: string; detail: string }) {
   return (
     <Card accent="orange" className="mb-3">
       <CardContent className="pt-3">
         <div className="flex items-center gap-2">
           <p className="font-semibold">{title}</p>
-          <EtatBadge etat={url ? "streamlit" : "a_venir"} />
+          <EtatBadge etat="a_venir" />
         </div>
         <p className="mt-1 text-xs">{detail}</p>
-        {url && (
-          <a href={url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs underline">
-            Ouvrir dans Streamlit <ExternalLink className="size-3" />
-          </a>
-        )}
       </CardContent>
     </Card>
   );

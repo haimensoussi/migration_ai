@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from react_poc.api import coverage_registry as COV
 from react_poc.api import host as H
 from react_poc.api import navigation as NAV
 
@@ -113,7 +114,13 @@ def home(sess: H.UserSession = Depends(session)):
                "apprentissage": _block(lambda: len(sess.learning_center().inbox(sess.email, keys, may))),
                "grow": {"etat": NAV.A_VENIR if "GROWTH_STRATEGY" in NAV.reserved_capabilities() else NAV.OPERATIONNEL,
                         "detail": CK.GROWTH_STRATEGY},
-               "couverture": NAV.coverage()})
+               "couverture": NAV.coverage(), "fonctionnel": COV.summary()})
+
+
+@router.get("/coverage")
+def coverage(sess: H.UserSession = Depends(session)):
+    """Couverture fonctionnelle V1.1 : 132 fonctionnalites de l'ancienne application, etat et lot (recette)."""
+    return ok({"resume": COV.summary(), "fonctionnalites": COV.features()})
 
 
 # --- RUN : Decision Center ------------------------------------------------------------------------------------------
@@ -286,7 +293,7 @@ def sector_packs(sess: H.UserSession = Depends(session)):
 def knowledge(sess: H.UserSession = Depends(session)):
     kc = _call("Knowledge Center", sess.knowledge_center)
     cols = _call("Knowledge Center", lambda: kc.visible(sess.email, sess.workspace_keys(), H.knowledge_admin(sess.email)))
-    return ok({"collections": cols, "edition": NAV.streamlit_url("views/knowledge_center.py")})
+    return ok({"collections": cols})
 
 
 # --- Gouvernance ----------------------------------------------------------------------------------------------------

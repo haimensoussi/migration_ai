@@ -10,7 +10,7 @@ export type Shell = {
   workspaces: WorkspaceRef[];
   workspace_actif: string;
   erreur: string;
-  actions: { libelle: string; page: string; url: string | null }[];
+  actions: { libelle: string; page: string; route: string | null }[];
   marque: { nom: string; signature: string; piliers: string[] };
 };
 
@@ -104,7 +104,7 @@ export type HakimMessage = {
   content: string;
   events?: HakimEvent[];
   steps?: Record<string, unknown>[];
-  nav?: { path: string; title: string; reason: string }[];
+  nav?: { path: string; title: string; reason: string; route?: string | null; detail?: string }[];
   warning?: string | null;
   visuals?: string[];
   reports?: string[];
@@ -119,7 +119,7 @@ export type HakimMeshStep = {
   outil: string; statut: string; erreur?: string | null; duree_ms?: number | null;
   agent?: string; question?: string; reponse?: string; echange?: unknown; validation_requise?: boolean;
   outils?: { outil: string; statut: string }[];
-  visuels: string[]; excels: HakimExcel[]; kpis: HakimKpi[]; rapports: { titre: string; markdown: string }[];
+  visuels: string[]; excels: HakimExcel[]; kpis: HakimKpi[]; rapports: { id: string; titre: string }[];
 };
 /** Resultat d'une delegation a une equipe (demander_a_equipe) : acheminement puis etapes de l'equipe. */
 export type HakimMesh = { acheminement: string; etapes: HakimMeshStep[] };
@@ -192,6 +192,7 @@ export const api = {
   resources: (kind: string) => request<{ type: string; elements: Ressource[] }>(`/api/resources/${encodeURIComponent(kind)}`),
   hakim: () => request<HakimState>("/api/hakim"),
   hakimReset: () => request<HakimState>("/api/hakim/reset", { method: "POST" }),
+  hakimReportUrl: (id: string, format: "html" | "md") => `/api/hakim/reports/${encodeURIComponent(id)}/download?format=${format}`,
   hakimFileUrl: (id: string) => `/api/hakim/files/${encodeURIComponent(id)}`,
   hakimVisual: (id: string) => request<HakimVisualData>(`/api/hakim/visuals/${encodeURIComponent(id)}`),
   hakimReport: (id: string) => request<{ titre: string; markdown: string; html: string }>(`/api/hakim/reports/${encodeURIComponent(id)}`),
@@ -204,11 +205,18 @@ export const api = {
 };
 
 /** Etat declare par l'API pour chaque entree : jamais de capacite future presentee comme operationnelle. */
-export type Etat = "operationnel" | "streamlit" | "a_venir";
+export type Etat = "operationnel" | "a_venir";
 
-export type NavEntry = { id: string; label: string; icon: string; route: string | null; etat: Etat; detail: string; url?: string | null; core?: string };
+export type NavEntry = { id: string; label: string; icon: string; route: string | null; etat: Etat; detail: string; core?: string };
 export type NavGroup = { id: string; label: string; icon: string; pilier?: string; entries: NavEntry[] };
 export type Navigation = { groupes: NavGroup[]; couverture: Record<Etat, number>; erreur: string };
+
+/** Couverture fonctionnelle V1.1 (coverage_registry.py) : fonctionnalites de l'ancienne version, etat et lot. */
+export type CoverageStats = { total: number; M: number; P: number; X: number; stricte: number; ponderee: number };
+export type Coverage = CoverageStats & {
+  espaces: (CoverageStats & { espace: string })[];
+  restant_par_lot: { lot: number; fonctionnalites: number }[];
+};
 
 /** Bloc d'une page de synthese : valeur ou erreur (un bloc en erreur n'empeche pas les autres). */
 export type Block<T> = { valeur: T | null; erreur: string };
@@ -220,6 +228,7 @@ export type Home = {
   apprentissage: Block<number>;
   grow: { etat: Etat; detail: string };
   couverture: Record<Etat, number>;
+  fonctionnel: Coverage;
 };
 
 export type SseHandlers = {

@@ -8,7 +8,6 @@ Le frontend compile (react_poc/web/dist) est servi par la meme application : un 
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from react_poc.api import hakim_service as HS
 from react_poc.api import host as H
+from react_poc.api import navigation as NAV
 
 WEB_DIST = Path(__file__).resolve().parents[1] / "web" / "dist"
 BRAND = {"nom": "DISCOVERY", "signature": "The Enterprise Copilot", "piliers": ["RUN", "TRANSFORM", "GROW"]}
@@ -64,10 +64,8 @@ def _manifest(svc, wid: str):
     return m
 
 
-def _streamlit_url(page: str) -> str | None:
-    """Lien vers une page de l'application Streamlit existante (DISCOVERY_STREAMLIT_URL) ; None si non configure."""
-    base = os.environ.get("DISCOVERY_STREAMLIT_URL", "").strip().rstrip("/")
-    return f"{base}/{Path(page).stem}" if base and page else None
+# Actions du bandeau (ui/denf_pages.ACTIONS) : routes React (Maker Studio est le hub des builders).
+ACTION_ROUTES = {"Maker Studio": "/transform/maker", "Business Portal": "/run/business-portal"}
 
 
 def _visible(rows, email: str):
@@ -99,7 +97,9 @@ def shell(sess: H.UserSession = Depends(session)):
     return ok({"utilisateur": {"email": sess.email, "nom": sess.display_name(), "mode": sess.ident.mode,
                                "admin": sess.is_admin()},
                "workspaces": workspaces, "workspace_actif": sess.workspace_id, "erreur": error,
-               "actions": [{"libelle": label, "page": page, "url": _streamlit_url(page)} for page, label, _ in ACTIONS],
+               "actions": [{"libelle": label, "page": page,
+                            "route": ACTION_ROUTES.get(label) or NAV.page_target(page, label)["route"]}
+                           for page, label, _ in ACTIONS],
                "marque": BRAND})
 
 
@@ -329,6 +329,20 @@ def hakim_file(file_id: str, sess: H.UserSession = Depends(session)):
     name, data = f
     return Response(data, media_type=XLSX_MIME, headers={
         "Content-Disposition": f"attachment; filename=\"export.xlsx\"; filename*=UTF-8''{quote(name)}",
+        "Cache-Control": "no-store"})
+
+
+@app.get("/api/hakim/reports/{report_id}/download")
+def hakim_report_download(report_id: str, format: str = "html", sess: H.UserSession = Depends(session)):
+    """Telechargement d'un rapport en HTML ou Markdown (equivalent des download_button de report_view)."""
+    from urllib.parse import quote
+    from fastapi.responses import Response
+    f = HS.report_file(sess, report_id, format)
+    if f is None:
+        raise HTTPException(404, "Rapport ou format introuvable (formats : html, md).")
+    name, data, mime = f
+    return Response(data, media_type=mime, headers={
+        "Content-Disposition": f"attachment; filename=\"rapport.{format}\"; filename*=UTF-8''{quote(name)}",
         "Cache-Control": "no-store"})
 
 

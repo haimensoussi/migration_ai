@@ -23,7 +23,7 @@ export function TransformationPlans() {
           <DataTable rows={data.plans} empty="Aucun plan. Demandez à HAKIM d'en créer un." columns={[{ key: "name", label: "Plan" }, { key: "owner", label: "Propriétaire" }, { key: "status", label: "Statut", render: (r) => <StatutBadge statut={r.status} /> }, { key: "updated_at", label: "Mis à jour" }]} />
         </Section>
       )}
-      <Note>La découverte détaillée et les portes de validation restent dans l'application Streamlit jusqu'à leur migration.</Note>
+      <Note>L'édition des plans étape par étape, la découverte détaillée et les portes de validation arrivent au lot 3 de V1.1.</Note>
     </div>
   );
 }
@@ -139,7 +139,7 @@ export function SectorPacks() {
 
 export function Knowledge() {
   usePageContext({ page: "Knowledge Center" }, ["Quelles collections documentaires puis-je consulter ?"]);
-  const { data, error, loading } = useApi(() => api.get<{ collections: Row[]; edition: string | null }>("knowledge"));
+  const { data, error, loading } = useApi(() => api.get<{ collections: Row[] }>("knowledge"));
   return (
     <div>
       <PageHeader crumbs={[HOME, { label: "Ressources partagées" }, { label: "Knowledge Center" }]} title="Knowledge Center" subtitle="Collections documentaires visibles selon vos droits." />
@@ -147,7 +147,7 @@ export function Knowledge() {
       {data && (
         <>
           <Section title={`Collections (${data.collections.length})`} accent="green"><DataTable rows={data.collections} columns={autoColumns(data.collections, 6)} /></Section>
-          <Planned title="Dépôt et indexation de documents" detail="Le dépôt, l'indexation et l'analyse restent dans l'application Streamlit jusqu'à leur migration." url={data.edition} />
+          <Planned title="Dépôt, indexation et recherche citée" detail="Création de collections, dépôt et indexation de documents, recherche citée, analyse, évaluation et Knowledge Agent : lot 4 de V1.1." />
         </>
       )}
     </div>
@@ -198,7 +198,7 @@ export function EtatPage() {
       <PageHeader crumbs={[HOME, { label: e?.label ?? id }]} title={e?.label ?? id} />
       <Status loading={loading} error={error} />
       {data && !e && <Note tone="warn">Entrée inconnue : {id}</Note>}
-      {e && <Planned title={e.label} detail={e.detail} url={e.url} />}
+      {e && <Planned title={e.label} detail={e.detail} />}
     </div>
   );
 }

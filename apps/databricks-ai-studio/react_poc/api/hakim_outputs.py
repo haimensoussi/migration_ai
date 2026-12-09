@@ -57,8 +57,19 @@ def _kpi(k: dict | None) -> dict | None:
                              "ecart": it.get("ecart_affiche")} for it in k.get("indicateurs") or []]}
 
 
-def _report(r: dict | None) -> dict | None:
-    return {"titre": r.get("titre", ""), "markdown": r.get("markdown", "")} if isinstance(r, dict) else None
+def _report(s: dict, r: dict | None) -> dict | None:
+    """Rapport produit par un agent de l'equipe : conserve cote serveur (affichage et telechargement HTML / Markdown)."""
+    if not isinstance(r, dict):
+        return None
+    reps = s.setdefault("mesh_reports", {})
+    rid = f"MR{len(reps) + 1}"
+    reps[rid] = {"titre": r.get("titre", ""), "markdown": r.get("markdown", ""), "html": r.get("html", "")}
+    return {"id": rid, "titre": reps[rid]["titre"]}
+
+
+def report_file_name(title: str) -> str:
+    """Meme nom de fichier que ui/report_view.render_report (Streamlit)."""
+    return "".join(ch if ch.isalnum() else "_" for ch in title or "")[:60] or "rapport"
 
 
 def _outputs(s: dict, step: dict, res: dict, who: str) -> None:
@@ -74,7 +85,7 @@ def _outputs(s: dict, step: dict, res: dict, who: str) -> None:
     for k in res.get("_ui_kpis") or []:
         step["kpis"].append(_kpi(k))
     for r in res.get("_ui_reports") or []:
-        step["rapports"].append(_report(r))
+        step["rapports"].append(_report(s, r))
 
 
 def mesh_view(s: dict, mesh: dict | None) -> dict | None:
@@ -107,7 +118,7 @@ def mesh_view(s: dict, mesh: dict | None) -> dict | None:
         elif ok and tool == "export_excel":
             step["excels"].append(register_excel(s, res.get("_ui_excel")))
         elif ok and tool == "generate_report":
-            step["rapports"].append(_report(res.get("_ui_report")))
+            step["rapports"].append(_report(s, res.get("_ui_report")))
         for k in ("visuels", "excels", "kpis", "rapports"):
             step[k] = [x for x in step[k] if x]
         steps.append(step)

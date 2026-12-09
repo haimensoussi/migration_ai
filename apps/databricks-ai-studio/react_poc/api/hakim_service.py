@@ -158,7 +158,10 @@ def snapshot(s: dict) -> dict:
                 "resume": hakim.describe_action(call.get("tool", ""), args, s.get("drafts"))}
     reports = {k: {"titre": r.get("titre", ""), "markdown": r.get("markdown", "")} for k, r in (s.get("reports") or {}).items()}
     visuals = {k: {"type": v.get("type", ""), "titre": v.get("titre", "")} for k, v in (s.get("visuals") or {}).items()}
-    return _jsonable({"conversation": s["conv"], "tours": s["turns"], "limite": hakim.max_turns(), "display": s["display"],
+    from react_poc.api import navigation as NAV
+    display = [{**m, "nav": [{**n, **NAV.page_target(n.get("path", ""), n.get("title", ""))} for n in m["nav"]]}
+               if m.get("nav") else m for m in s["display"]]      # F09 : route React (ou lot) de chaque page proposee
+    return _jsonable({"conversation": s["conv"], "tours": s["turns"], "limite": hakim.max_turns(), "display": display,
                       "pending": pend, "rapports": reports, "visuels": visuals, "actif": hakim.enabled()})
 
 
@@ -309,5 +312,18 @@ def excel(sess: H.UserSession, file_id: str) -> tuple[str, bytes] | None:
 
 
 def report(sess: H.UserSession, report_id: str) -> dict | None:
-    r = (state(sess).get("reports") or {}).get(report_id)
+    """Rapport de HAKIM (generer_rapport) ou d'un agent de l'equipe (mesh_reports)."""
+    s = state(sess)
+    r = (s.get("reports") or {}).get(report_id) or (s.get("mesh_reports") or {}).get(report_id)
     return _jsonable({"titre": r.get("titre", ""), "markdown": r.get("markdown", ""), "html": r.get("html", "")}) if r else None
+
+
+REPORT_FORMATS = {"html": ("html", "text/html; charset=utf-8"), "md": ("markdown", "text/markdown; charset=utf-8")}
+
+
+def report_file(sess: H.UserSession, report_id: str, fmt: str) -> tuple[str, bytes, str] | None:
+    """Rapport a telecharger (HTML ou Markdown), meme nom de fichier que Streamlit."""
+    r, f = report(sess, report_id), REPORT_FORMATS.get(fmt)
+    if not r or not f:
+        return None
+    return f"{HO.report_file_name(r['titre'])}.{fmt}", (r.get(f[0]) or "").encode("utf-8"), f[1]

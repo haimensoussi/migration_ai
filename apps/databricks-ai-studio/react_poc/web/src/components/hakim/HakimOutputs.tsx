@@ -49,14 +49,25 @@ function Kpis({ k, caption }: { k: HakimKpi; caption: string }) {
   );
 }
 
-function ReportInline({ r, caption }: { r: { titre: string; markdown: string }; caption: string }) {
-  const [open, setOpen] = useState(false);
+const LINK = "inline-flex items-center gap-1 rounded-md border border-hair px-2 py-0.5 text-xs hover:border-brand-green";
+
+/** Rapport (generer_rapport de HAKIM ou d'un agent) : equivalent de report_view.render_report.
+ *  Telechargement HTML et Markdown (servis par l'API, meme nom de fichier que Streamlit), apercu depliable. */
+export function ReportBlock({ id, title, caption = "" }: { id: string; title: string; caption?: string }) {
+  const [md, setMd] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+  const toggle = () =>
+    md === null ? api.hakimReport(id).then((r) => setMd(r.markdown)).catch((e: Error) => setErr(e.message)) : setMd(null);
   return (
-    <div className="mt-1.5">
-      <button type="button" className="text-xs underline" onClick={() => setOpen(!open)}>
-        {open ? "Masquer le rapport" : `${caption ? `${caption} · ` : ""}Rapport : ${r.titre}`}
-      </button>
-      {open && <div className="mt-1 max-h-80 overflow-y-auto rounded-md border border-hair p-2"><Md text={r.markdown} /></div>}
+    <div className="mt-1.5 rounded-md border border-hair px-2 py-1.5">
+      <p className="text-xs font-medium">{caption ? `${caption} · ` : ""}Rapport : {title || id}</p>
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        <a href={api.hakimReportUrl(id, "html")} className={LINK}><Download className="size-3" /> Télécharger en HTML</a>
+        <a href={api.hakimReportUrl(id, "md")} className={LINK}><Download className="size-3" /> Télécharger en Markdown</a>
+        <button type="button" className={LINK} onClick={() => void toggle()}>{md === null ? "Aperçu du rapport" : "Masquer l'aperçu"}</button>
+      </div>
+      {err && <p className="mt-1 text-xxs">{err}</p>}
+      {md !== null && <div className="mt-1.5 max-h-80 overflow-y-auto rounded-md border border-hair p-2"><Md text={md} /></div>}
     </div>
   );
 }
@@ -73,7 +84,7 @@ function StepOutputs({ st, who }: { st: HakimMeshStep; who: string }) {
       ))}
       {st.excels.map((x) => <ExcelFile key={x.id} x={x} caption={who} />)}
       {st.kpis.map((k, i) => <Kpis key={`k${i}`} k={k} caption={who} />)}
-      {st.rapports.map((r, i) => <ReportInline key={`r${i}`} r={r} caption={who} />)}
+      {st.rapports.map((r) => <ReportBlock key={r.id} id={r.id} title={r.titre} caption={who} />)}
     </>
   );
 }

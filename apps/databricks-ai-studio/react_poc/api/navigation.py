@@ -2,18 +2,17 @@
 
 Chaque entree declare honnetement son etat :
 - "operationnel" : page React branchee sur un service existant du Core ;
-- "streamlit"    : fonctionnalite existante non encore migree, ouverte dans l'application Streamlit de reference ;
 - "a_venir"      : capacite future, non developpee (jamais presentee comme operationnelle).
+La couverture fonctionnelle detaillee (fonctionnalite par fonctionnalite) est dans coverage_registry.py.
 L'etat "a_venir" des capacites reservees est lu dans le registre de capacites du Core (capabilities.RESERVED),
 pas code en dur : quand une capacite sera publiee, l'entree changera d'etat sans modifier le frontend.
 """
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-OPERATIONNEL, STREAMLIT, A_VENIR = "operationnel", "streamlit", "a_venir"
+OPERATIONNEL, A_VENIR = "operationnel", "a_venir"
 
 
 @dataclass(frozen=True)
@@ -22,7 +21,6 @@ class Entry:
     label: str
     icon: str                       # nom d'icone Lucide
     route: str = ""                 # route React (etat operationnel)
-    page: str = ""                  # page Streamlit de reference (etat streamlit)
     capability: str = ""            # capacite du registre Core (etat a_venir si reservee)
     core: str = ""                  # Core fonctionnel concerne (6 Cores DISCOVERY)
 
@@ -91,10 +89,36 @@ MENU: tuple[Group, ...] = (
 )
 
 
-def streamlit_url(page: str) -> str | None:
-    """Lien vers la page Streamlit de reference (DISCOVERY_STREAMLIT_URL) ; None si non configure."""
-    base = os.environ.get("DISCOVERY_STREAMLIT_URL", "").strip().rstrip("/")
-    return f"{base}/{Path(page).stem}" if base and page else None
+# Pages de l'ancienne application (ui/navigation.py) -> route React, ou lot V1.1 qui livrera la fonctionnalite.
+# Sert a HAKIM (ouvrir_page) : une cible sans route affiche son lot, jamais un lien mort. Teste sur tout le menu.
+PAGE_ROUTES: dict[str, str | int] = {
+    "views/accueil.py": "/", "views/hakim.py": "/hakim", "views/hakim_voix.py": 9,
+    "views/factory_home.py": "/transform/factory", "views/workspace_home.py": "/run/business-portal",
+    "views/factory_portal.py": "/transform/factory", "views/business_portal.py": "/run/business-portal",
+    "views/factory_cockpit.py": "/run/cockpit", "views/transformation.py": "/transform/plans",
+    "views/team_builder.py": "/transform/eia-factory", "views/business_skills.py": "/transform/skills",
+    "views/knowledge_center.py": "/resources/knowledge", "views/equipes.py": "/resources/teams",
+    "views/agent_builder.py": "/transform/maker/agents", "views/mes_agents.py": "/transform/maker/agents",
+    "views/agent_catalog.py": "/resources/agents", "views/chat.py": "/transform/maker/agents",
+    "views/tool_catalog.py": "/transform/maker/tools", "views/flux.py": "/transform/maker/flux",
+    "views/marketplace.py": "/marketplace", "views/cockpit.py": 1, "views/decisions.py": "/run/decisions",
+    "views/action_center.py": "/run/actions", "views/missions.py": "/run/missions",
+    "views/notifications.py": "/run/alertes", "views/validation.py": "/governance/validation",
+    "views/agent_mesh.py": "/transform/mesh", "views/assessment.py": "/etat/assessment",
+    "views/learning.py": "/run/learning", "views/monitoring.py": "/governance/monitoring",
+    "views/parametres.py": 8, "views/providers.py": "/governance/providers",
+}
+
+
+def page_target(page: str, title: str = "") -> dict:
+    """Route React d'une page de l'ancienne application, ou message indiquant le lot V1.1 qui la livrera."""
+    t = PAGE_ROUTES.get(page)
+    if isinstance(t, str):
+        return {"route": t, "detail": ""}
+    name = title or Path(page).stem or "Cette page"
+    if isinstance(t, int):
+        return {"route": None, "detail": f"{name} : pas encore disponible, livr\u00e9 au lot {t} de V1.1."}
+    return {"route": None, "detail": f"{name} : page inconnue."}
 
 
 def reserved_capabilities() -> dict[str, dict]:
@@ -115,11 +139,6 @@ def entry_state(e: Entry, reserved: dict[str, dict]) -> dict:
         return {"etat": A_VENIR, "detail": f"{r['nom']} : {r['description']} (cible {r['version_cible']})."}
     if e.route:
         return {"etat": OPERATIONNEL, "detail": ""}
-    if e.page:
-        url = streamlit_url(e.page)
-        return {"etat": STREAMLIT, "url": url,
-                "detail": "Fonctionnalit\u00e9 existante, pas encore migr\u00e9e : disponible dans l'application Streamlit."
-                          + ("" if url else " (DISCOVERY_STREAMLIT_URL non configur\u00e9)")}
     return {"etat": A_VENIR, "detail": "Capacit\u00e9 non d\u00e9velopp\u00e9e."}
 
 
@@ -145,7 +164,7 @@ def menu(workspaces: list[dict]) -> list[dict]:
 def coverage() -> dict:
     """Etat de la migration : nombre d'entrees par etat (pour la recette de parite fonctionnelle)."""
     reserved = reserved_capabilities()
-    counts = {OPERATIONNEL: 0, STREAMLIT: 0, A_VENIR: 0}
+    counts = {OPERATIONNEL: 0, A_VENIR: 0}
     for g in MENU:
         for e in g.entries:
             counts[entry_state(e, reserved)["etat"]] += 1

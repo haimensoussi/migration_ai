@@ -1,8 +1,9 @@
-import { Briefcase, ExternalLink, Hammer } from "lucide-react";
+import { Briefcase, Hammer } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/lib/store";
 
-/** Accès à Maker Studio et Business Portal : pages de l'application Streamlit existante (DISCOVERY_STREAMLIT_URL). */
+/** Accès à Maker Studio et Business Portal (routes React fournies par /api/shell). */
 export function ActionBar() {
   const { shell } = useStore();
   const actions = shell?.actions ?? [];
@@ -11,14 +12,14 @@ export function ActionBar() {
       {actions.map((a, i) => {
         const Icon = i === 0 ? Hammer : Briefcase;
         const variant = i === 0 ? "default" : "secondary";
-        return a.url ? (
+        return a.route ? (
           <Button key={a.page} variant={variant} asChild>
-            <a href={a.url} target="_blank" rel="noreferrer">
-              <Icon /> {a.libelle} <ExternalLink className="!size-3" />
-            </a>
+            <Link to={a.route}>
+              <Icon /> {a.libelle}
+            </Link>
           </Button>
         ) : (
-          <Button key={a.page} variant={variant} disabled title="Définissez DISCOVERY_STREAMLIT_URL (adresse de l'application Streamlit) pour activer ce lien.">
+          <Button key={a.page} variant={variant} disabled title="Pas encore disponible.">
             <Icon /> {a.libelle}
           </Button>
         );

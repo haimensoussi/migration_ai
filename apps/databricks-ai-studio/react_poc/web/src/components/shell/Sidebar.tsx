@@ -1,6 +1,6 @@
 import {
   Activity, BarChart3, BellRing, BookOpen, Bot, Box, Boxes, Building2, ChevronDown, ChevronRight, ClipboardCheck,
-  ClipboardList, Compass, Cpu, ExternalLink, Factory, FileLock, Gauge, GraduationCap, Hammer, Home, Layers, LayoutGrid,
+  ClipboardList, Compass, Cpu, Factory, FileLock, Gauge, GraduationCap, Hammer, Home, Layers, LayoutGrid,
   Library, LineChart, Network, Package, PanelLeftClose, PanelLeftOpen, Plug, Plus, Puzzle, Route, Scale, ShieldCheck,
   ShoppingBag, Sparkles, Store, Target, TrendingUp, Users, Workflow, Wrench, Zap, type LucideIcon,
 } from "lucide-react";
@@ -18,14 +18,14 @@ export const ICONS: Record<string, LucideIcon> = {
 };
 export const iconFor = (name: string): LucideIcon => ICONS[name] ?? LayoutGrid;
 
-const ETAT_DOT: Record<string, string> = { streamlit: "bg-brand-purple", a_venir: "bg-brand-orange" };
+const ETAT_DOT: Record<string, string> = { a_venir: "bg-brand-orange" };
 
 function Item({ to, icon: Icon, label, collapsed, end, etat }: { to: string; icon: LucideIcon; label: string; collapsed: boolean; end?: boolean; etat?: string }) {
   return (
     <NavLink
       to={to}
       end={end}
-      title={etat && etat !== "operationnel" ? `${label} (${etat === "a_venir" ? "à venir" : "dans Streamlit"})` : label}
+      title={etat === "a_venir" ? `${label} (à venir)` : label}
       className={({ isActive }) =>
         cn(
           "flex h-8 items-center gap-2.5 border-l-[3px] px-3 text-[13px] text-ink",
@@ -40,18 +40,9 @@ function Item({ to, icon: Icon, label, collapsed, end, etat }: { to: string; ico
   );
 }
 
-/** Entree non migree : lien externe vers Streamlit si configure, sinon page d'etat React. */
+/** Entree du menu : route React, ou page d'etat React pour une capacite a venir. */
 function EntryLink({ e, collapsed }: { e: NavEntry; collapsed: boolean }) {
   const Icon = iconFor(e.icon);
-  if (e.etat === "streamlit" && e.url) {
-    return (
-      <a href={e.url} target="_blank" rel="noreferrer" title={`${e.label} (dans Streamlit)`} className="flex h-8 items-center gap-2.5 border-l-[3px] border-transparent px-3 text-[13px] text-ink hover:border-hair">
-        <Icon className="size-4 shrink-0" strokeWidth={1.75} />
-        {!collapsed && <span className="flex-1 truncate">{e.label}</span>}
-        {!collapsed && <ExternalLink className="size-3 text-muted" />}
-      </a>
-    );
-  }
   const to = e.route ?? `/etat/${encodeURIComponent(e.id)}`;
   return <Item to={to} end={to === "/"} icon={Icon} label={e.label} collapsed={collapsed} etat={e.etat} />;
 }
