@@ -91,6 +91,12 @@ function Message({ m, state }: { m: HakimMessage; state: HakimState }) {
 export function HakimChat({ variant }: { variant: "panel" | "page" }) {
   const { hakim, live, busy, hakimError, ask, decide, resetHakim, page, suggestions, setHakimOpen } = useStore();
   const [q, setQ] = useState("");
+  useEffect(() => {
+    // Demande pre-remplie par une autre page (ex. Decision Center) : jamais envoyee automatiquement.
+    const onPrefill = (e: Event) => setQ(String((e as CustomEvent<string>).detail ?? ""));
+    window.addEventListener("discovery:hakim-prefill", onPrefill);
+    return () => window.removeEventListener("discovery:hakim-prefill", onPrefill);
+  }, []);
   const end = useRef<HTMLDivElement>(null);
   const msgs = hakim?.display ?? [];
   const scope = page.workspace_nom ? `${page.workspace_nom}${page.ressource ? ` · ${page.ressource}` : ""}` : "global";

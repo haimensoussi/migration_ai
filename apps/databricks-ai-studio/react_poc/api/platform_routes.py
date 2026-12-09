@@ -196,6 +196,188 @@ def learning_decide(lesson_id: str, body: Verdict, sess: H.UserSession = Depends
         raise HTTPException(400, str(e)) from e
 
 
+# --- Lot 2 : Decision Center (views/decisions.py) -------------------------------------------------------------------
+class BatchBody(BaseModel):
+    ids: list[str]
+
+
+@router.post("/decisions-batch")
+def decisions_batch(body: BatchBody, sess: H.UserSession = Depends(session)):
+    """F46 : validation par lot (RV7) ; le Core n'accepte que des decisions M1 de meme type."""
+    may = sess.may_validate()
+    if not may:
+        raise HTTPException(403, "Validation par lot r\u00e9serv\u00e9e aux valideurs.")
+    if not body.ids:
+        raise HTTPException(400, "S\u00e9lectionnez au moins une d\u00e9cision.")
+    center = _call("Decision Center", sess.decision_center)
+    try:
+        res = center.decide_batch(body.ids, sess.email, "validee", "Validation par lot", may_validate=may)
+    except Exception as e:  # noqa: BLE001 - regle RV7 ou droits : message d'origine
+        raise HTTPException(400, str(e)) from e
+    return ok({"validees": len(res), "resultats": res})
+
+
+@router.get("/decisions/{decision_id}/hakim")
+def decision_hakim(decision_id: str, sess: H.UserSession = Depends(session)):
+    """F47 : texte pre-rempli pour HAKIM (relancer une decision validee, renvoyer une variante avec le commentaire).
+    Rien n'est execute : l'utilisateur envoie la demande puis confirme dans HAKIM."""
+    center = _call("Decision Center", sess.decision_center)
+    r = _call("Decision Center", lambda: center.get(decision_id))
+    if r is None:
+        raise HTTPException(404, f"D\u00e9cision introuvable : {decision_id}")
+    if (r.get("requested_by") or "").lower() != sess.email.lower():
+        raise HTTPException(403, "R\u00e9serv\u00e9 au demandeur de la d\u00e9cision.")
+    if r.get("status") == "validee":
+        text = (f"La d\u00e9cision {r['decision_id']} ({r['title']}) est valid\u00e9e : "
+                f"ex\u00e9cute-la avec les m\u00eames arguments : {r.get('payload_json')}")
+    elif r.get("status") == "variante":
+        text = (f"Variante demand\u00e9e pour {r['decision_id']} ({r['title']}) : "
+                f"{r.get('decision_comment')}. Propose une nouvelle version.")
+    else:
+        raise HTTPException(400, "Seules les d\u00e9cisions valid\u00e9es ou en variante se relancent dans HAKIM.")
+    return ok({"texte": text, "statut": r["status"]})
+
+
+@router.get("/decisions-policy")
+def decisions_policy(sess: H.UserSession = Depends(session)):
+    """F48 : journal du moteur de politiques (200 dernieres decisions), reserve aux valideurs et administrateurs."""
+    if not sess.may_validate():
+        raise HTTPException(403, "R\u00e9serv\u00e9 aux valideurs et administrateurs.")
+    gate = _call("Moteur de politiques", sess.policy_gate)
+    rows = _call("Journal des politiques", lambda: H.app_providers().data.query(
+        "SELECT decided_at, principal, action, resource, allowed, enforced, mode, policy_id, reason FROM "
+        f"{H.settings().full_name('policy_decisions')} ORDER BY decided_at DESC LIMIT 200").get("rows") or [])
+    return ok({"mode": gate.mode, "decisions": rows})
+
+
+@router.get("/write-classes")
+def write_classes(sess: H.UserSession = Depends(session)):
+    """F49 : classes d'ecriture (FB42) et classe declaree de chaque outil (lecture seule)."""
+    from backend import write_classes as WC
+    return ok({"classes": [{"classe": k, "libelle": WC.LABELS[k], **WC.RULES[k]} for k in WC.CLASSES],
+               "outils": sorted(({"outil": t, "classe": c} for t, c in WC.EXPLICIT.items()),
+                                key=lambda x: (x["classe"], x["outil"]))})
+
+
+# --- Lot 2 : Action Center, creation d'actions et de missions (views/action_center.py) ----------------------------
+def _wk(sess: H.UserSession) -> str:
+    aw = sess.active_workspace()
+    return aw.workspace.key if aw else ""
+
+
+@router.get("/actions-form")
+def actions_form(sess: H.UserSession = Depends(session)):
+    """Listes des formulaires Nouvelle action et Mission (memes filtres que l'Action Center)."""
+    me, may = sess.email.lower(), sess.may_validate()
+    center = _call("Decision Center", sess.decision_center)
+    hist = _call("Historique des d\u00e9cisions", lambda: center.history(200))
+    mine = [d for d in hist if (d.get("requested_by") or "").lower() == me or may]
+    flux = [t.tool_id for t in H.cached_tools() if t.category == "Flux" and t.status == "publie"]
+    pick = lambda d: {"decision_id": d["decision_id"], "titre": d.get("title"), "statut": d.get("status")}  # noqa: E731
+    return ok({"decisions": [pick(d) for d in mine], "flux": flux,
+               "validees": [pick(d) for d in mine if d.get("status") in ("validee", "executee")],
+               "workspace": _wk(sess)})
+
+
+class ActionBody(BaseModel):
+    titre: str
+    type: str
+    niveau: str = "N2"
+    decision_id: str = ""
+    flux_id: str = ""
+    job_id: int = 0
+    parametres: dict = {}
+
+
+@router.post("/actions")
+def action_create(body: ActionBody, sess: H.UserSession = Depends(session)):
+    """F51 : nouvelle action (ac.propose) ; N3 cree la decision a valider, N4 refuse par le Core."""
+    ac = _call("Action Center", sess.action_center)
+    p = body.parametres or {}
+    payload = ({"flux_id": body.flux_id, "arguments": p} if body.type == "flux" else
+               {"job_id": int(body.job_id), "parameters": p} if body.type == "job" else p)
+    try:
+        a = ac.propose(title=body.titre, kind=body.type, level=body.niveau, user=sess.email,
+                       decision_id=body.decision_id, payload=payload, workspace_key=_wk(sess))
+    except Exception as e:  # noqa: BLE001 - regle de l'Action Center : message d'origine
+        raise HTTPException(400, str(e)) from e
+    return ok(a)
+
+
+class MissionBody(BaseModel):
+    decision_id: str
+    titre: str = ""
+    objectif: str = ""
+    taches: list[str] = []
+
+
+@router.post("/missions")
+def mission_create(body: MissionBody, sess: H.UserSession = Depends(session)):
+    """F52 : mission depuis une decision validee (ac.mission_from_decision), taches preparees (N2)."""
+    ac = _call("Action Center", sess.action_center)
+    try:
+        m = ac.mission_from_decision(body.decision_id, sess.email, body.titre or "Mission", body.objectif,
+                                     [t for t in body.taches if t.strip()], _wk(sess))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, str(e)) from e
+    return ok(m)
+
+
+# --- Lot 2 : bilans et enseignements (views/learning.py) -----------------------------------------------------------
+def _action_bilans(sess: H.UserSession) -> list[dict]:
+    from backend import learning as LN
+    may, keys = sess.may_validate(), sess.workspace_keys()
+    ac = _call("Action Center", sess.action_center)
+    ms = _call("Missions", lambda: ac.missions(sess.email, keys, may))[:20]
+    return [{"mission": m.get("title"), **LN.bilan_action_mission(m, ac.list(sess.email, keys, may, mission_id=m["mission_id"]))}
+            for m in ms]
+
+
+@router.get("/learning-bilans")
+def learning_bilans(sess: H.UserSession = Depends(session)):
+    """F60 : bilans prevu / realise des missions de l'Action Center (20 dernieres)."""
+    from backend import learning as LN
+    return ok({"bilans": _action_bilans(sess), "types": LN.KINDS, "portees": list(LN.SCOPES), "limite": LN.LIMIT,
+               "workspace": _wk(sess)})
+
+
+class LessonBody(BaseModel):
+    source: str                     # "action" (mission de l'Action Center) ou "eia" (bilan LEARN calcule)
+    mission_id: str
+    titre: str
+    enseignement: str
+    type: str
+    portee: str = "projet"
+
+
+@router.post("/learning-propose")
+def learning_propose(body: LessonBody, sess: H.UserSession = Depends(session)):
+    """F61 : proposer un enseignement depuis un bilan recalcule cote serveur (jamais fourni par le client) ;
+    valide ensuite par un valideur (second regard)."""
+    if body.source == "action":
+        b = next((x for x in _action_bilans(sess) if str(x.get("source_id")) == body.mission_id), None)
+        if b is None:
+            raise HTTPException(404, f"Mission introuvable : {body.mission_id}")
+        if not b.get("evaluable"):
+            raise HTTPException(400, "Mission non termin\u00e9e : bilan non \u00e9valuable.")
+    elif body.source == "eia":
+        b = sess.values.get("ln_eia_b")
+        if not b or str(b.get("source_id")) != body.mission_id:
+            raise HTTPException(400, "Calculez d'abord le bilan de cette mission EIA.")
+    else:
+        raise HTTPException(400, "Source : action ou eia.")
+    lc = _call("Learning Center", sess.learning_center)
+    wk = _wk(sess)
+    try:
+        r = lc.propose(title=body.titre, enseignement=body.enseignement, kind=body.type, user=sess.email,
+                       source_kind=b["source_kind"], source_id=str(b.get("source_id") or ""),
+                       constat=" ".join(b.get("constats") or []), bilan=b, scope=body.portee,
+                       workspace_key="" if body.portee == "entreprise" else wk)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, str(e)) from e
+    return ok(r)
+
+
 # --- RUN : Business Cockpits (liste ; le detail reste /api/workspaces/{id}/cockpit) --------------------------------
 @router.get("/business-cockpits")
 def business_cockpits(sess: H.UserSession = Depends(session)):

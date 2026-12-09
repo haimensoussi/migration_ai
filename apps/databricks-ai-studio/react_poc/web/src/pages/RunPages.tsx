@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { usePageContext } from "@/lib/store";
+import { ActionForms, DecisionExtras, LearningBilans } from "@/pages/RunLot2";
 
 type Row = Record<string, unknown>;
 const RUN = { label: "RUN" };
@@ -63,6 +64,7 @@ export function DecisionCenter() {
           <Section title="Historique" accent="ink">
             <DataTable rows={data.historique} columns={[{ key: "decided_at", label: "Date" }, { key: "title", label: "Décision" }, { key: "status", label: "Statut", render: (r) => <StatutBadge statut={r.status} /> }, { key: "decided_by", label: "Par" }]} />
           </Section>
+          <DecisionExtras rows={data.boite} valideur={data.valideur} onChange={reload} />
         </>
       )}
     </div>
@@ -111,6 +113,7 @@ export function ActionCenter() {
           <Section title={`Missions (${data.missions.length})`} accent="ink">
             <DataTable rows={data.missions} columns={[{ key: "title", label: "Mission" }, { key: "status", label: "Statut", render: (r) => <StatutBadge statut={r.status} /> }, { key: "created_at", label: "Créée le" }]} />
           </Section>
+          <ActionForms niveaux={data.niveaux} types={data.types} onChange={reload} />
         </>
       )}
     </div>
@@ -145,6 +148,7 @@ export function Learning() {
               ]}
             />
           </Section>
+          <LearningBilans />
           <Section title="Mémoire de l'entreprise" accent="green" right={<Input className="h-7 w-56" placeholder="Rechercher" value={q} onChange={(e) => setQ(e.target.value)} />}>
             <DataTable rows={data.memoire} columns={[{ key: "title", label: "Enseignement" }, { key: "enseignement", label: "Contenu" }, { key: "status", label: "Statut", render: (r) => <StatutBadge statut={r.status} /> }]} />
           </Section>

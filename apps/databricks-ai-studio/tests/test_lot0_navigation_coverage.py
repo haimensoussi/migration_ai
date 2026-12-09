@@ -60,21 +60,25 @@ def test_coverage_registry_matches_the_audit():
     assert len(ids) == 132 and len(set(ids)) == 132
     s = COV.summary()
     # bilan : 61 M, 12 P, 59 X ; lot 0 : F09 F13 (P -> M) ; lot 1 : F37 F40 (P -> M), F26 F31 F34 F35 F36 F39 F43 (X -> M)
-    assert (s["M"], s["P"], s["X"]) == (72, 8, 52)
-    assert (s["stricte"], s["ponderee"]) == (54.5, 57.6)
+    # lot 2 : F46 F47 F48 F49 F51 F52 F60 F61 (X -> M)
+    assert (s["M"], s["P"], s["X"]) == (80, 8, 44)
+    assert (s["stricte"], s["ponderee"]) == (60.6, 63.6)
+    lot2 = {i for i, _, _, e, lo in COV.FEATURES if lo == 2}
+    assert lot2 == {"F46", "F47", "F48", "F49", "F51", "F52", "F60", "F61"}
+    assert all(e == COV.M for i, _, _, e, lo in COV.FEATURES if lo == 2)
     lot1 = {i for i, _, _, e, lo in COV.FEATURES if lo == 1}
     assert lot1 == {"F25", "F26", "F31", "F34", "F35", "F36", "F37", "F39", "F40", "F43"}
     assert all(e == COV.M for i, _, _, e, lo in COV.FEATURES if lo == 1)            # lot 1 entierement livre
     sp = {e["espace"]: (e["total"], e["M"], e["P"], e["X"]) for e in s["espaces"]}
     assert sp == {"Accueil et param\u00e8tres": (4, 3, 0, 1), "HAKIM": (14, 11, 1, 2), "Factory": (10, 6, 1, 3),
-                  "Workspace": (12, 12, 0, 0), "RUN": (22, 14, 0, 8), "Transformation et Skills": (18, 2, 1, 15),
+                  "Workspace": (12, 12, 0, 0), "RUN": (22, 22, 0, 0), "Transformation et Skills": (18, 2, 1, 15),
                   "Agent Mesh": (3, 0, 1, 2), "Maker Studio": (18, 11, 1, 6), "Team Builder et \u00c9quipes": (14, 7, 3, 4),
                   "Knowledge Center": (7, 1, 0, 6), "Marketplace": (2, 2, 0, 0), "Gouvernance": (8, 3, 0, 5)}
     for i, _, _, etat, lot in COV.FEATURES:            # chaque ecart a son lot ; le lot 0 est livre
         assert (etat == COV.M) or (lot in range(1, 10)), i
         assert lot != 0 or etat == COV.M, i
-    assert sum(x["fonctionnalites"] for x in s["restant_par_lot"]) == 60
-    assert 1 not in {x["lot"] for x in s["restant_par_lot"]}
+    assert sum(x["fonctionnalites"] for x in s["restant_par_lot"]) == 52
+    assert not {1, 2} & {x["lot"] for x in s["restant_par_lot"]}
 
 
 def test_coverage_route_and_home():

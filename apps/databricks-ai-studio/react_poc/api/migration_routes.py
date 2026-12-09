@@ -495,6 +495,18 @@ def eia_learn(mission_id: str, team: str = "", sess: H.UserSession = Depends(ses
     return ok(_call("Bilan", lambda: engine.learn_mission(cfg, repo, SqlKpiSource(sess.sql), mission_id), 400))
 
 
+@router.post("/eia/missions/{mission_id}/bilan")
+def eia_learning_bilan(mission_id: str, team: str = "", sess: H.UserSession = Depends(session)):
+    """F60 : bilan LEARN d'une mission EIA cloturee (LN.bilan_eia_mission), conserve en session pour F61."""
+    from backend import learning as LN
+    from backend.eia import engine
+    from backend.eia.adapters import SqlKpiSource
+    cfg, repo, _ = _team(sess, team)
+    b = _call("Bilan", lambda: LN.bilan_eia_mission(engine.learn_mission(cfg, repo, SqlKpiSource(sess.sql), mission_id)), 400)
+    sess.values["ln_eia_b"] = b
+    return ok(b)
+
+
 @router.get("/eia/alerts")
 def eia_alerts(team: str = "", sess: H.UserSession = Depends(session)):
     from backend.eia import console as cs
