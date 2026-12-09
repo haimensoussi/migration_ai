@@ -1,0 +1,465 @@
+"""Lot 3 : Transformation Center (views/transformation.py, ui/transformation_center_ui.py, ui/eia_architect_ui.py).
+
+Memes services du Core que Streamlit : TransformationService, transformation_center (portes VR), mesh_architect
+(AG10), org_designer (AG09), business_skills. Les graphes Graphviz du Core sont rendus au format SmartArt (React Flow).
+Toute ecriture est une decision du proprietaire du plan, confirmee cote React ; les regles restent dans le Core.
+"""
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from react_poc.api import host as H
+from react_poc.api.migration_routes import _eia_repo, ok, session
+
+router = APIRouter(prefix="/api/tc")
+ITEM_STATUS = {"propose": "Propos\u00e9", "valide": "Valid\u00e9", "rejete": "Rejet\u00e9"}
+ST_LABEL = {"fait": "Fait", "en_cours": "En cours", "a_faire": "\u00c0 faire", "lot_b2": "Lot B2"}
+
+
+def _errors() -> tuple:
+    from backend import transformation as T
+    from backend.eia import mesh_architect as ma
+    from backend.eia import org_designer as od
+    from backend.eia.contracts import ContractError
+    return (T.TransformationError, ma.MeshError, od.OrgError, ContractError, ValueError, PermissionError, KeyError)
+
+
+def _do(label: str, fn: Callable[[], Any]) -> Any:
+    """Regle du Core refusee : 400 avec le message d'origine ; service indisponible : 503."""
+    try:
+        return fn()
+    except HTTPException:
+        raise
+    except _errors() as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(503, f"{label} : {e}") from e
+
+
+def _svc():
+    return _do("Transformation Center indisponible", H.transformation_service)
+
+
+def _plan(sess: H.UserSession, pid: str, owner: bool = False) -> dict:
+    p = _do("Lecture du plan impossible", lambda: _svc().get(pid, sess.email, sess.is_admin()))
+    if owner and (p.get("owner") or "").lower() != sess.email.lower():
+        raise HTTPException(403, "Seul le propri\u00e9taire du plan le modifie et d\u00e9cide.")
+    return p
+
+
+def _catalog(sess: H.UserSession) -> dict:
+    from backend import transformation as T
+    return T.platform_catalog(sess.agents(), list(H.cached_tools()), sess.teams())
+
+
+def _wk(sess: H.UserSession) -> str:
+    aw = sess.active_workspace()
+    return aw.workspace.key if aw else ""
+
+
+def _short(t: str) -> str:
+    return str(t).split(".")[-1]
+
+
+# --- Graphes du Core au format SmartArt (elements, parent, liens) ---------------------------------------------------
+def heritage_art(d: dict | None) -> dict | None:
+    if not d:
+        return None
+    ok_t = [t for t in d.get("tables", []) if "erreur" not in t]
+    names = {t["table"] for t in ok_t}
+    links = []
+    for l in d.get("liens_probables") or []:
+        a, b = l["de"].rsplit(".", 1)[0], l["vers"].rsplit(".", 1)[0]
+        if a in names and b in names and a != b:
+            links.append({"de": _short(a), "vers": _short(b), "libelle": l["de"].rsplit(".", 1)[1]})
+    return {"id": "heritage", "type": "smartart", "forme": "relation", "titre": "Cartographie du patrimoine",
+            "elements": [{"texte": _short(t["table"]), "detail": f"{t.get('lignes')} lignes"} for t in ok_t], "liens": links}
+
+
+def org_art(chart: dict) -> dict | None:
+    nodes = chart.get("nodes") or {}
+    if len(nodes) <= 1:
+        return None
+    parent = {b: a for a, b in chart.get("edges") or []}
+    label = lambda k: nodes[k]["nom"] if k == "root" else f"{nodes[k]['nom']} ({nodes[k]['type']})"  # noqa: E731
+    return {"id": "to-be", "type": "smartart", "forme": "hierarchie", "titre": "Organigramme de la cible", "liens": [],
+            "elements": [{"texte": label(k), "detail": ITEM_STATUS.get(n.get("statut") or "", "existant"),
+                          **({"parent": label(parent[k])} if k in parent and parent[k] in nodes else {})}
+                         for k, n in nodes.items()]}
+
+
+def mesh_art(mesh: dict) -> dict:
+    root = mesh.get("entreprise") or "Entreprise"
+    els = [{"texte": root}]
+    for x in mesh["domaines"]:
+        els.append({"texte": f"Domaine {x['nom']}", "detail": f"{len(x['tables'])} table(s)", "parent": root})
+        els += [{"texte": p["nom"], "detail": p["type"], "parent": f"Domaine {x['nom']}"} for p in x["data_products"]]
+    return {"id": "mesh", "type": "smartart", "forme": "hierarchie", "titre": "D\u00e9coupage Data Mesh", "elements": els, "liens": []}
+
+
+def eia_art(eia: dict) -> dict:
+    els = [{"texte": "HAKIM", "detail": "superviseur"}]
+    for e in eia.get("equipes", []):
+        els.append({"texte": e["nom"], "detail": f"chef @{e['chef_handle']}", "parent": "HAKIM"})
+        els += [{"texte": eia["agents"][k].get("nom", k), "detail": eia["agents"][k].get("categorie", ""), "parent": e["nom"]}
+                for k in e.get("membres", []) if k in eia["agents"]]
+    return {"id": "eia", "type": "smartart", "forme": "hierarchie", "titre": "Architecture EIA", "elements": els, "liens": []}
+
+
+# --- Lecture complete d'un plan -------------------------------------------------------------------------------------
+@router.get("/plans/{pid}")
+def plan_view(pid: str, sess: H.UserSession = Depends(session)):
+    from backend import provenance as PV
+    from backend import transformation as T
+    from backend import transformation_center as TC
+    from backend.eia import mesh_architect as ma
+    from backend.eia import team_builder as tb
+    svc, me = _svc(), sess.email
+    plan = _plan(sess, pid)
+    items = _do("Lecture des \u00e9l\u00e9ments impossible", lambda: svc.items(pid, me, sess.is_admin()))
+    catalog = _catalog(sess)
+    steps = svc.progress(plan, items, catalog)
+    try:
+        arch = _eia_repo(sess).current_architecture(pid)
+    except Exception:  # noqa: BLE001 - table absente : pas encore d'architecture (comme Streamlit)
+        arch = None
+    stages = ma.stages(plan, arch)
+    try:
+        gates = TC.gate_statuses(sess.decision_center(), pid)
+    except Exception:  # noqa: BLE001
+        gates = {}
+    d = plan.get("discovery")
+    cands = tb.kpi_candidates(d) if d else []
+    s = H.settings()
+    pend = sum(1 for i in items if i["status"] == "propose")
+    eia = (arch or {}).get("eia") or {}
+    return ok({
+        "plan": plan, "items": items, "proprietaire": (plan.get("owner") or "").lower() == me.lower(),
+        "etapes": [{**ph, "statut_libelle": ST_LABEL.get(ph["statut"], ph["statut"])} for ph in stages],
+        "onglets": TC.tab_states(stages, gates),
+        "prochaine_action": T.next_action(steps) + (f" \u2014 {pend} \u00e9l\u00e9ment(s) en attente de votre d\u00e9cision." if pend else ""),
+        "coherence": svc.coherence(items), "perimetre": T.perimeter_args(plan["context"], s.catalog, s.schema),
+        "asis": T.asis_summary(d, items), "cartographie": heritage_art(d),
+        "provenance_decouverte": PV.for_discovery(d) if d else None,
+        "lecture_ag10": ma.insights(d, cands) if d else None,
+        "opportunites": T.opportunities(items), "cible": org_art(T.org_chart(items, plan["name"], catalog)),
+        "ecarts": svc.gaps(items, catalog), "suivi": svc.tracking(items, catalog),
+        "architecture": arch, "mesh_graphe": mesh_art(arch["mesh"]) if arch and arch.get("mesh") else None,
+        "eia_graphe": eia_art(eia) if eia.get("agents") else None,
+        "ref": {"contexte": T.CONTEXT_FIELDS, "types": T.ITEM_LABELS, "pluriels": T.ITEM_PLURALS, "cible": list(T.TARGET_TYPES),
+                "modes": T.MODES, "niveaux": list(T.LEVELS), "priorites": list(T.PRIORITIES),
+                "categories": T.OPPORTUNITY_CATEGORIES, "suivi": T.TRACK_LABELS, "max_tables": T.MAX_TABLES,
+                "regle_priorite": T.PRIORITY_RULE, "statuts": ITEM_STATUS}})
+
+
+class NameBody(BaseModel):
+    name: str
+
+
+@router.post("/plans")
+def plan_create(body: NameBody, sess: H.UserSession = Depends(session)):
+    return ok(_do("Cr\u00e9ation impossible", lambda: _svc().create(body.name, sess.email)))
+
+
+class FieldsBody(BaseModel):
+    fields: dict
+
+
+@router.put("/plans/{pid}/context")
+def plan_context(pid: str, body: FieldsBody, sess: H.UserSession = Depends(session)):
+    """F64 : cadrage."""
+    _plan(sess, pid, owner=True)
+    return ok(_do("Enregistrement impossible", lambda: _svc().set_context(pid, sess.email, body.fields)))
+
+
+# --- F66 : perimetre et decouverte (droits de l'utilisateur, aucune ligne lue) -------------------------------------
+@router.get("/catalogs")
+def catalogs(sess: H.UserSession = Depends(session)):
+    from backend.providers.catalog import catalog_ops
+    dp = sess.providers().data
+    ops = catalog_ops(dp)
+    return ok(_do("Liste des catalogues impossible", lambda: ops.catalog_kinds() if ops is not None else
+                  {c: "" for c in dp.list_catalogs()}))
+
+
+@router.get("/catalogs/{cat}/schemas")
+def schemas(cat: str, sess: H.UserSession = Depends(session)):
+    dp = sess.providers().data
+    return ok(sorted(s for s in _do("Liste des sch\u00e9mas impossible", lambda: dp.list_schemas(cat)) if s != "information_schema"))
+
+
+@router.get("/catalogs/{cat}/schemas/{sch}/tables")
+def tables(cat: str, sch: str, sess: H.UserSession = Depends(session)):
+    dp = sess.providers().data
+    rows = _do("Liste des tables impossible", lambda: dp.list_tables(cat, sch, details=True))
+    return ok(sorted(({"nom": t["name"], "commentaire": t.get("comment") or ""} for t in rows), key=lambda x: x["nom"]))
+
+
+@router.post("/plans/{pid}/discover")
+def plan_discover(pid: str, body: dict, sess: H.UserSession = Depends(session)):
+    from backend import transformation as T
+    cat, sch, sel = str(body.get("catalog") or ""), str(body.get("schema") or ""), list(body.get("tables") or [])
+    if not sel or len(sel) > T.MAX_TABLES:
+        raise HTTPException(400, f"S\u00e9lectionnez de 1 \u00e0 {T.MAX_TABLES} tables.")
+    _plan(sess, pid, owner=True)
+    svc, me = _svc(), sess.email
+
+    def run():
+        svc.set_perimeter(pid, me, cat, sch, sel)
+        dp = sess.providers().data                    # R6 : identite de l'utilisateur
+        svc.set_discovery(pid, me, T.discover(T.provider_lister(dp), dp, cat, sch, prefix=None, tables=sel,
+                                              tags=T.provider_tags(dp)))
+        return {"ok": True}
+    return ok(_do("D\u00e9couverte impossible", run))
+
+
+@router.put("/plans/{pid}/notes")
+def plan_notes(pid: str, body: FieldsBody, sess: H.UserSession = Depends(session)):
+    _plan(sess, pid, owner=True)
+    return ok(_do("Enregistrement impossible", lambda: _svc().set_business_notes(pid, sess.email, body.fields)))
+
+
+# --- F72 et F69 : decisions sur les elements, opportunites ---------------------------------------------------------
+class DecideBody(BaseModel):
+    status: str
+    note: str = ""
+
+
+@router.post("/plans/{pid}/items/{iid}/decide")
+def item_decide(pid: str, iid: str, body: DecideBody, sess: H.UserSession = Depends(session)):
+    if body.status not in ITEM_STATUS:
+        raise HTTPException(400, "Statut : propose, valide ou rejete.")
+    _plan(sess, pid, owner=True)
+    _do("D\u00e9cision impossible", lambda: _svc().decide(pid, iid, sess.email, body.status, body.note))
+    return ok({"ok": True})
+
+
+class ManyBody(BaseModel):
+    ids: list[str]
+    status: str
+
+
+@router.post("/plans/{pid}/items/decide-many")
+def items_decide(pid: str, body: ManyBody, sess: H.UserSession = Depends(session)):
+    if body.status not in ITEM_STATUS or not body.ids:
+        raise HTTPException(400, "S\u00e9lection vide ou statut inconnu.")
+    _plan(sess, pid, owner=True)
+    return ok({"n": _do("D\u00e9cision impossible", lambda: _svc().decide_many(pid, sess.email, body.ids, body.status))})
+
+
+@router.put("/plans/{pid}/opportunities/{iid}")
+def opp_update(pid: str, iid: str, body: FieldsBody, sess: H.UserSession = Depends(session)):
+    _plan(sess, pid, owner=True)
+    return ok(_do("Modification impossible", lambda: _svc().update_opportunity(pid, sess.email, iid, body.fields)))
+
+
+@router.post("/plans/{pid}/opportunities")
+def opp_add(pid: str, body: FieldsBody, sess: H.UserSession = Depends(session)):
+    _plan(sess, pid, owner=True)
+    el = {**body.fields, "type": "cas_usage"}
+    return ok(_do("Ajout impossible", lambda: _svc().propose(pid, sess.email, [el], origin="utilisateur")))
+
+
+# --- F72 portes VR, F126 partage, F74 Find Skills ------------------------------------------------------------------
+@router.post("/plans/{pid}/gates/{vr}")
+def gate_submit(pid: str, vr: str, sess: H.UserSession = Depends(session)):
+    from backend import transformation_center as TC
+    from backend.eia import mesh_architect as ma
+    plan = _plan(sess, pid, owner=True)
+    center = _do("Decision Center indisponible", sess.decision_center)
+    try:
+        arch = _eia_repo(sess).current_architecture(pid)
+    except Exception:  # noqa: BLE001
+        arch = None
+    states = TC.tab_states(ma.stages(plan, arch), TC.gate_statuses(center, pid))
+    return ok(_do("Soumission impossible", lambda: TC.submit_gate(center, plan, states, vr, sess.email, workspace_key=_wk(sess))))
+
+
+@router.post("/plans/{pid}/share")
+def share_discovery(pid: str, sess: H.UserSession = Depends(session)):
+    from backend import provenance as PV
+    from backend.runtime.artifacts import ArtifactStore
+    plan = _plan(sess, pid, owner=True)
+    d = plan.get("discovery")
+    if not d:
+        raise HTTPException(400, "Lancez d'abord la d\u00e9couverte.")
+    prov, wk = PV.for_discovery(d), _wk(sess)
+    summary = {"plan": plan.get("name"), "tables": [t.get("full_name") or t.get("name") or t.get("table") for t in d.get("tables", [])][:200],
+               "constats": d.get("findings", [])[:50], "provenance": prov}
+    return ok(_do("Partage impossible", lambda: ArtifactStore(H.app_providers().data, H.settings().full_name).share(
+        kind="decouverte", title=f"D\u00e9couverte \u2014 {plan.get('name')}", owner=sess.email, payload=summary,
+        workspace_key=wk, visibility="workspace" if wk else "prive", nature=prov["nature"], source_ref=f"plan:{pid}")))
+
+
+@router.get("/skills")
+def find_skills(need: str = "", sess: H.UserSession = Depends(session)):
+    from backend import business_skills as BS
+    from tools.catalog import BUILTIN_TOOLS
+    specs = list(H.cached_tools())
+    known = {s.tool_id for s in specs}
+    specs += [t for t in BUILTIN_TOOLS if t.tool_id not in known]
+    out = {"skills": BS.business_view({s.tool_id for s in specs}, "technique" if sess.is_admin() else "metier"), "proposition": None}
+    if need.strip():
+        out["proposition"] = _do("Find Skills", lambda: BS.find_skills(need, specs, sess.agents(), sess.teams()))
+    return ok(out)
+
+# --- F127 a F131 : architecture (memoire EIA sous l'identite de l'utilisateur) ------------------------------------
+def _arch(sess: H.UserSession, pid: str, owner: bool = True) -> tuple[dict, dict, Any]:
+    plan = _plan(sess, pid, owner=owner)
+    if not plan.get("discovery"):
+        raise HTTPException(400, "Lancez d'abord la d\u00e9couverte (onglet Data Discovery).")
+    repo = _do("M\u00e9moire EIA indisponible", lambda: _eia_repo(sess))
+    try:
+        arch = repo.current_architecture(pid)
+    except Exception:  # noqa: BLE001 - table absente : pas encore d'architecture (comme Streamlit)
+        arch = None
+    return plan, arch, repo
+
+
+def _cands(plan: dict) -> list[dict]:
+    from backend.eia import team_builder as tb
+    return tb.kpi_candidates(plan["discovery"])
+
+
+class EntBody(BaseModel):
+    entreprise: str = ""
+
+
+@router.post("/plans/{pid}/mesh")
+def mesh_propose(pid: str, body: EntBody, sess: H.UserSession = Depends(session)):
+    """F127 : decoupage Data Mesh propose par AG10 et enregistre en brouillon ; ou recalcule s'il est en brouillon."""
+    from backend.eia import mesh_architect as ma
+    plan, arch, repo = _arch(sess, pid)
+    d, c = plan["discovery"], _cands(plan)
+    if arch is None:
+        ent = (body.entreprise or plan["name"][:60]).strip() or "Entreprise"
+        return ok({"arch_id": _do("Proposition impossible", lambda: repo.save_architecture(pid, ent, ma.propose_mesh(d, c, ent), sess.email))})
+    if arch["status"] != "brouillon":
+        raise HTTPException(400, "D\u00e9coupage valid\u00e9 : rouvrez-le avant de le recalculer.")
+    _do("Proposition impossible", lambda: repo.update_architecture(
+        arch["arch_id"], "mesh", ma.propose_mesh(d, c, arch["mesh"]["entreprise"]), sess.email))
+    return ok({"arch_id": arch["arch_id"]})
+
+
+class MeshEdit(BaseModel):
+    op: str                       # move | rename | merge
+    table: str = ""
+    domaine: str = ""             # cle du domaine cible (move), domaine a renommer (rename), a conserver (merge)
+    nom: str = ""                 # nouveau domaine (move vers __new__) ou nouveau nom (rename)
+    absorber: str = ""            # merge : domaine absorbe
+
+
+@router.post("/plans/{pid}/mesh/edit")
+def mesh_edit(pid: str, body: MeshEdit, sess: H.UserSession = Depends(session)):
+    """F128 : deplacer une table, renommer ou fusionner des domaines (decoupage en brouillon seulement)."""
+    from backend.eia import mesh_architect as ma
+    plan, arch, repo = _arch(sess, pid)
+    if arch is None or arch["status"] != "brouillon":
+        raise HTTPException(400, "Le d\u00e9coupage n'est modifiable qu'en brouillon.")
+    m, d, c = arch["mesh"], plan["discovery"], _cands(plan)
+    if body.op == "move":
+        new = lambda: ma.move_table(m, d, c, body.table, body.nom if body.domaine == "__new__" else body.domaine)  # noqa: E731
+    elif body.op == "rename":
+        new = lambda: ma.rename_domain(m, d, c, body.domaine, body.nom)  # noqa: E731
+    elif body.op == "merge":
+        if body.domaine == body.absorber:
+            raise HTTPException(400, "Choisissez deux domaines diff\u00e9rents.")
+        new = lambda: ma.merge_domains(m, d, c, body.domaine, body.absorber)  # noqa: E731
+    else:
+        raise HTTPException(400, "Op\u00e9ration : move, rename ou merge.")
+    _do("Modification impossible", lambda: repo.update_architecture(arch["arch_id"], "mesh", new(), sess.email))
+    return ok({"ok": True})
+
+
+# Transitions autorisees, identiques aux boutons de Streamlit (valider, rouvrir, retirer)
+TRANSITIONS = {("brouillon", "mesh_valide"), ("mesh_valide", "brouillon"), ("mesh_valide", "eia_valide"),
+               ("eia_valide", "mesh_valide"), ("eia_valide", "retiree"), ("deployee", "retiree")}
+
+
+class StatusBody(BaseModel):
+    status: str
+
+
+@router.post("/plans/{pid}/arch/status")
+def arch_status(pid: str, body: StatusBody, sess: H.UserSession = Depends(session)):
+    """F129 et F128 : valider, rouvrir le decoupage ou l'architecture, retirer l'architecture."""
+    _, arch, repo = _arch(sess, pid)
+    if arch is None:
+        raise HTTPException(400, "Aucune architecture pour ce plan.")
+    if (arch["status"], body.status) not in TRANSITIONS:
+        raise HTTPException(400, f"Transition impossible : {arch['status']} vers {body.status}.")
+    if body.status == "eia_valide" and not (arch.get("eia") or {}).get("agents"):
+        raise HTTPException(400, "Concevez d'abord l'architecture EIA.")
+    _do("Changement de statut impossible", lambda: repo.set_architecture_status(arch["arch_id"], body.status, sess.email))
+    return ok({"status": body.status})
+
+
+@router.get("/eia-ref")
+def eia_ref(sess: H.UserSession = Depends(session)):
+    from backend import teams as TM
+    from backend.eia import agent_models as am
+    from backend.eia import mesh_architect as ma
+    return ok({"filieres": list(TM.FILIERES), "mutualisables": [{"code": x, "nom": am.CATEGORIES[x]["nom"]} for x in ma.SHAREABLE]})
+
+
+class DesignBody(BaseModel):
+    filiere: str = "Transverse"
+    mutualiser: list[str] = []
+    reutiliser: bool = True
+
+
+@router.post("/plans/{pid}/eia/design")
+def eia_design(pid: str, body: DesignBody, sess: H.UserSession = Depends(session)):
+    """F130 : conception et optimisation de l'EIA par AG10 (decoupage valide)."""
+    from backend.eia import mesh_architect as ma
+    _, arch, repo = _arch(sess, pid)
+    if arch is None or arch["status"] != "mesh_valide":
+        raise HTTPException(400, "Validez d'abord le d\u00e9coupage Data Mesh.")
+    agents = sess.agents()
+    taken = [a.get("handle") for a in agents] + [t.get("handle") for t in sess.teams()]
+    _do("Conception impossible", lambda: repo.update_architecture(arch["arch_id"], "eia", ma.design_eia(
+        arch["mesh"], mutualiser=body.mutualiser, filiere=body.filiere, owner=sess.email, taken=taken, existing=agents,
+        reuse=body.reutiliser), sess.email))
+    return ok({"ok": True})
+
+
+@router.get("/plans/{pid}/eia/agents/{key}")
+def eia_agent(pid: str, key: str, sess: H.UserSession = Depends(session)):
+    """F130 : fiche d'un agent et instructions generees."""
+    from backend.eia import org_designer as od
+    _, arch, _r = _arch(sess, pid, owner=False)
+    eia = (arch or {}).get("eia") or {}
+    a = (eia.get("agents") or {}).get(key)
+    if a is None:
+        raise HTTPException(404, f"Agent introuvable : {key}")
+    return ok({"agent": a, "instructions": od.instructions(a, eia)})
+
+
+class DeployBody(BaseModel):
+    selection: list[str]
+
+
+@router.post("/plans/{pid}/deploy")
+def deploy(pid: str, body: DeployBody, sess: H.UserSession = Depends(session)):
+    """F131 : AG09 cree en brouillon les agents choisis, leurs chefs et equipes, puis controle les interactions."""
+    from backend.eia import mesh_architect as ma
+    from backend.eia import org_designer as od
+    _, arch, repo = _arch(sess, pid)
+    if arch is None or arch["status"] != "eia_valide":
+        raise HTTPException(400, "Validez d'abord l'architecture EIA.")
+    eia = arch["eia"]
+    deployable = {k for k, a in eia["agents"].items() if a.get("deployable")}
+    sel = [k for k in body.selection if k in deployable]
+    if not sel:
+        raise HTTPException(400, "S\u00e9lectionnez au moins un agent d\u00e9ployable.")
+    res = _do("D\u00e9ploiement impossible", lambda: od.deploy(eia, sel, H.repository(), H.team_repository(), sess.email))
+    checks = ma.verify(eia, res, sess.agents(force=True), sess.teams(force=True))
+    _do("Enregistrement impossible", lambda: repo.update_architecture(
+        arch["arch_id"], "deployment", {**res, "selection": sel, "controles": checks}, sess.email))
+    if res.get("statut") != "brouillon":
+        raise HTTPException(400, f"\u00c9chec partiel : {res.get('erreur')}. {res.get('suite') or ''}".strip())
+    _do("Changement de statut impossible", lambda: repo.set_architecture_status(arch["arch_id"], "deployee", sess.email))
+    return ok({**res, "controles": checks})

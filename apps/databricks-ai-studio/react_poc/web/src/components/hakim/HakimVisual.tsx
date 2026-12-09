@@ -132,7 +132,7 @@ function SmartArtView({ sa }: { sa: SmartArt }) {
   );
 }
 
-function SmartArtBlock({ sa }: { sa: SmartArt }) {
+export function SmartArtBlock({ sa }: { sa: SmartArt }) {
   return (
     <div>
       <p className="mb-1 text-xs font-semibold">{sa.titre}</p>

@@ -2,9 +2,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { autoColumns, DataTable, EtatBadge, Note, PageHeader, Planned, Section, StatutBadge, Status, useApi } from "@/components/common/kit";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, type Block, type Etat, type Libelle, type Navigation } from "@/lib/api";
 import { usePageContext } from "@/lib/store";
+import { FindSkills } from "@/pages/TransformationPlan";
 import { fmt } from "@/lib/utils";
 
 type Row = Record<string, unknown>;
@@ -14,16 +16,30 @@ const HOME = { label: "Accueil", to: "/" };
 export function TransformationPlans() {
   usePageContext({ page: "Transformation Center" }, ["Où en sont mes plans de transformation ?", "Identifier des opportunités IA"]);
   const { data, error, loading } = useApi(() => api.get<{ plans: Row[] }>("transformation/plans"));
+  const nav = useNavigate();
+  const [name, setName] = useState("");
+  const [err, setErr] = useState("");
+  const create = () =>
+    api
+      .post<{ plan_id: string }>("tc/plans", { name })
+      .then((p) => nav(`/transform/plans/${encodeURIComponent(p.plan_id)}`))
+      .catch((e: Error) => setErr(e.message));
   return (
     <div>
       <PageHeader crumbs={[HOME, { label: "TRANSFORM" }, { label: "Transformation Center" }]} title="Transformation Center" subtitle="Plans de transformation : découverte du SI, opportunités IA, portes de validation." />
       <Status loading={loading} error={error} />
       {data && (
         <Section title={`Plans (${data.plans.length})`} accent="green">
-          <DataTable rows={data.plans} empty="Aucun plan. Demandez à HAKIM d'en créer un." columns={[{ key: "name", label: "Plan" }, { key: "owner", label: "Propriétaire" }, { key: "status", label: "Statut", render: (r) => <StatutBadge statut={r.status} /> }, { key: "updated_at", label: "Mis à jour" }]} />
+          <DataTable rows={data.plans} onRow={(r) => nav(`/transform/plans/${encodeURIComponent(String(r.plan_id))}`)} empty="Aucun plan. Créez-en un, ou demandez à HAKIM : « Guide-moi pour transformer mon activité avec l'IA »." columns={[{ key: "name", label: "Plan" }, { key: "owner", label: "Propriétaire" }, { key: "status", label: "Statut", render: (r) => <StatutBadge statut={r.status} /> }, { key: "updated_at", label: "Mis à jour" }]} />
         </Section>
       )}
-      <Note>L'édition des plans étape par étape, la découverte détaillée et les portes de validation arrivent au lot 3 de V1.1.</Note>
+      <Section title="Nouveau plan" accent="purple">
+        {err && <Note tone="warn">{err}</Note>}
+        <div className="flex items-center gap-2">
+          <Input className="h-8 w-96" maxLength={120} placeholder="Transformation IA - Gares et Connexions" value={name} onChange={(e) => setName(e.target.value)} />
+          <Button size="sm" disabled={!name.trim()} onClick={create}>Créer</Button>
+        </div>
+      </Section>
     </div>
   );
 }
@@ -72,6 +88,8 @@ export function BusinessSkills() {
       <PageHeader crumbs={[HOME, { label: "TRANSFORM" }, { label: "Business Skills" }]} title="Business Skills" subtitle="Catalogue des compétences métier ; statut de validation affiché tel quel." />
       <Status loading={loading} error={error} />
       {data && <Section title={`Skills (${data.skills.length})`} accent="green"><DataTable rows={data.skills} columns={autoColumns(data.skills, 9)} /></Section>}
+      <FindSkills showList={false} />
+      <Note>Find Skills propose de réutiliser, adapter ou créer ; la décision passe par la porte VR04 du Transformation Center.</Note>
     </div>
   );
 }

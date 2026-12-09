@@ -446,6 +446,11 @@ from react_poc.api.migration_routes import router as migration_router  # noqa: E
 
 app.include_router(migration_router)
 
+# --- Lot 3 : Transformation Center ---------------------------------------------------------------------------------
+from react_poc.api.transformation_routes import router as transformation_router  # noqa: E402
+
+app.include_router(transformation_router)
+
 
 # --- Frontend compile (production : meme port que l'API) ----------------------------------------------------------
 if (WEB_DIST / "assets").is_dir():

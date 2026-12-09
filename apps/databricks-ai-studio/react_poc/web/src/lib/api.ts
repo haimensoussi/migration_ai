@@ -250,6 +250,8 @@ export const api = {
   get: <T = Record<string, unknown>>(path: string) => request<T>(`/api/${path}`),
   post: <T = Record<string, unknown>>(path: string, body: unknown = {}) =>
     request<T>(`/api/${path}`, { method: "POST", body: JSON.stringify(body) }),
+  put: <T = Record<string, unknown>>(path: string, body: unknown = {}) =>
+    request<T>(`/api/${path}`, { method: "PUT", body: JSON.stringify(body) }),
 };
 
 /** Etat declare par l'API pour chaque entree : jamais de capacite future presentee comme operationnelle. */
