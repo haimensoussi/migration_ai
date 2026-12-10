@@ -99,12 +99,14 @@ def execute(request: str, spec: dict, *, user: str, workspace_keys: Iterable[str
                         memo[key] = results[d["id"]] = rec
                         step.update(statut="produit", preuve="L1", compute=cid, ref=rec.get("ref", ""))
                         counts["calculs"] += 1
-            elif runner is not None:
-                text = runner(emps[emp], m, upstream)
+            elif runner is not None and (text := runner(emps[emp], m, upstream)) is not None:
                 counts["appels_modele"] += 1
                 results[d["id"]] = {"id": d["id"], "preuve": "L0", "texte": text}
                 step.update(statut="reponse_texte", preuve="L0", texte=text,
                             raison="réponse de l'agent : non publiée comme livrable produit")
+            elif runner is not None:                 # le runner renvoie None : employé sans agent exécutable
+                step.update(statut="non_execute", raison="aucun agent déployé et accessible pour cet employé")
+                counts["non_executes"] += 1
             else:
                 step.update(statut="non_execute", raison="aucune entrée de calcul fournie et aucun agent disponible")
                 counts["non_executes"] += 1

@@ -369,6 +369,27 @@ TOOLS += [
           module="transformation_center_tools", write=True),
 ]
 
+# EIA Factory : AI Workforce d'un plan (routage minimal, exécution par les employés déployés, évaluation)
+_PLAN = _s("Identifiant du plan (tp_...)")
+TOOLS += [
+    _spec("workforce_routage", "Routage de l'AI Workforce", "Pour une demande, liste le nombre minimal d'employés de "
+          "l'AI Workforce du plan (capacités, dépendances amont, vagues parallèles), ceux qui sont déployés et les "
+          "capacités sans porteur. Aucun appel de modèle, aucune exécution.",
+          {"plan_id": _PLAN, "demande": _s("Demande de l'utilisateur"), "domaine": _s("Domaine (facultatif)")},
+          ["plan_id", "demande"], module="hakim_workforce_tools"),
+    _spec("workforce_executer", "Exécuter avec l'AI Workforce", "Fait traiter la demande par les employés déployés "
+          "retenus par le routage, vague par vague (droits de l'utilisateur). Réutilise les livrables déjà publiés ; "
+          "les réponses des employés sont des textes (L0) ; une mission N2/N3 attend une validation humaine ; aucune "
+          "action réelle n'est exécutée.",
+          {"plan_id": _PLAN, "demande": _s("Demande autonome, avec le contexte nécessaire"),
+           "domaine": _s("Domaine (facultatif)"),
+           "validations": {**_LIST, "description": "Missions N2/N3 explicitement approuvées par l'utilisateur"}},
+          ["plan_id", "demande"], module="hakim_workforce_tools"),
+    _spec("workforce_evaluation", "Évaluation de l'AI Workforce", "Workforce Assessment du plan : 14 dimensions "
+          "mesurées avec leur preuve et portes non compensatoires (aucun score global).",
+          {"plan_id": _PLAN}, ["plan_id"], module="hakim_workforce_tools"),
+]
+
 # V1 L3 : aiguillage (FB41) et agents système (FB02), lecture seule
 TOOLS += [
     _spec("aiguiller_demande", "Aiguiller la demande", "Qualifie une demande : parcours A à I, intention (lecture / "
@@ -409,6 +430,9 @@ Aiguillage et agents système (V1) :
 - Indique toujours la provenance d'un résultat : réel (tables, sources citées) ou hypothèse (FB16).
 - Une demande simple (parcours B) se traite seule ou avec l'équipe du domaine : n'appelle pas d'agent système
   sans raison (OPT-17).
+- AI Workforce d'un plan : workforce_routage pour savoir qui mobiliser, workforce_executer pour faire traiter la
+  demande par les employés déployés (réponses = textes L0, à présenter comme tels), workforce_evaluation pour
+  l'évaluation. Ne passe une mission dans validations que si l'utilisateur l'a explicitement approuvée.
 
 Copilotage métier (EIA) - équipe sales (données fictives Horizon Équipements) :
 - KPI : eia_kpi ; prévisions : eia_forecast. Cite uniquement les valeurs renvoyées, avec leur période ; une
