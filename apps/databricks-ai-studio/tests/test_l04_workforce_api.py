@@ -1,5 +1,6 @@
 """EIA Factory L04 : parcours API complet de l'AI Workforce (routes /api/tc/.../workforce), Core réel."""
 import importlib.util
+import json
 import pathlib
 from types import SimpleNamespace as NS
 
@@ -23,6 +24,7 @@ t_lot3 = _load("t_lot3_l04", "test_lot3_transformation_api.py")
 t_mesh = _load("t_mesh_l04", "test_eia_mesh.py")
 t_l02 = _load("t_l02_l04", "test_l02_dynamic_skills.py")
 world = t_lot3.world
+USER = t_lot3.USER
 PERIODS = [f"{2024 + (i // 12)}-{i % 12 + 1:02d}" for i in range(24)]
 VALUES = [100 + 10 * (i % 12) + 2 * i for i in range(24)]
 
@@ -34,7 +36,8 @@ def ready(world, monkeypatch):
     m = ma.propose_mesh(d, cands, "Horizon")
     a = ma.design_eia(m)
     svc.plan["discovery"] = d
-    repo.arch = {"arch_id": "A1", "status": "mesh_valide", "mesh": m, "eia": a, "deployment": {}, "name": "x"}
+    repo.arch = {"arch_id": "A1", "status": "mesh_valide", "mesh": m, "eia": a, "deployment": {}, "workforce": {},
+                 "name": "x"}
     data = t_l02.FakeData()
     monkeypatch.setattr(H, "app_providers", lambda: NS(data=data))
     monkeypatch.setattr(H, "settings", lambda: NS(full_name=lambda n: f"c.s.{n}", default_model="m"))
@@ -52,7 +55,7 @@ def test_full_workforce_journey(ready, monkeypatch):
     # relancer la conception EIA conserve la WorkforceSpec
     monkeypatch.setattr(ma, "design_eia", lambda mesh, **kw: a)
     assert c.post("/api/tc/plans/P1/eia/design", json={"filiere": "Transverse"}).status_code == 200
-    assert repo.arch["eia"]["workforce"]["fingerprint"] == spec["fingerprint"]
+    assert repo.arch["workforce"]["spec"]["fingerprint"] == spec["fingerprint"] and "workforce" not in repo.arch["eia"]
     # Skills (sans modèle), injectées dans les agents
     s = c.post("/api/tc/plans/P1/workforce/skills", json={})
     assert s.status_code == 200 and s.json()["ecarts"] == [] and s.json()["skills"]
@@ -104,6 +107,42 @@ def test_skill_validation_by_the_owner(ready):
     svc.plan["owner"] = "autre@test.local"
     other = skills[1]["skill_id"]
     assert c.post(f"/api/tc/plans/P1/workforce/skills/{other}/decision", json={"decision": "valide"}).status_code in (403, 404)
+
+
+def test_workforce_is_piloted_on_a_deployed_architecture(ready):
+    """Option A : la conception EIA reste figée ; la WorkforceSpec et ses Skills restent pilotables."""
+    c, sess, svc, repo, a = ready
+    repo.arch["status"] = "deployee"
+    frozen = json.dumps(repo.arch["eia"], sort_keys=True)
+    assert c.post("/api/tc/plans/P1/workforce", json={}).status_code == 200
+    s = c.post("/api/tc/plans/P1/workforce/skills", json={}).json()
+    assert s["skills"] and s["injectees"] is False
+    sid = s["skills"][0]["skill_id"]
+    d = c.post(f"/api/tc/plans/P1/workforce/skills/{sid}/decision", json={"decision": "valide"}).json()
+    assert d["skill"]["statut"] == "valide" and d["injectees"] is False
+    assert json.dumps(repo.arch["eia"], sort_keys=True) == frozen               # conception intacte
+    assert ("update", "eia") not in repo.calls
+    g = c.get("/api/tc/plans/P1/workforce").json()
+    assert g["conception_figee"] is True and len(g["skills"]) == len(s["skills"])
+    assert c.get("/api/tc/plans/P1/workforce/assessment").status_code == 200
+    repo.arch["status"] = "retiree"
+    assert c.post("/api/tc/plans/P1/workforce/skills", json={}).status_code == 400   # architecture retirée
+
+
+def test_store_allows_workforce_after_validation_but_keeps_eia_frozen():
+    from backend.eia.store import ContractError, EiaRepository, MemoryEiaStore
+    r = EiaRepository(MemoryEiaStore())
+    aid = r.save_architecture("P", "x", {"domaines": []}, USER)
+    assert r.architecture(aid)["workforce"] == {}
+    r.set_architecture_status(aid, "mesh_valide", USER)
+    r.update_architecture(aid, "eia", {"agents": {"a": {}}}, USER)
+    r.set_architecture_status(aid, "eia_valide", USER)
+    r.update_architecture(aid, "workforce", {"spec": {"v": 1}, "skills": []}, USER)
+    assert r.architecture(aid)["workforce"]["spec"] == {"v": 1}
+    with pytest.raises(ContractError):
+        r.update_architecture(aid, "eia", {"agents": {}}, USER)
+    with pytest.raises(ContractError):
+        r.update_architecture(aid, "workforce", {}, "agent:x")                    # humain identifié requis
 
 
 def test_preconditions_and_owner_rules(ready):

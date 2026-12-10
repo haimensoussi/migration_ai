@@ -427,10 +427,9 @@ def eia_design(pid: str, body: DesignBody, sess: H.UserSession = Depends(session
         raise HTTPException(400, "Validez d'abord le d\u00e9coupage Data Mesh.")
     agents = sess.agents()
     taken = [a.get("handle") for a in agents] + [t.get("handle") for t in sess.teams()]
-    prev_spec = (arch.get("eia") or {}).get("workforce")      # L01 : la WorkforceSpec garde son historique de versions
-    _do("Conception impossible", lambda: repo.update_architecture(arch["arch_id"], "eia", {**ma.design_eia(
+    _do("Conception impossible", lambda: repo.update_architecture(arch["arch_id"], "eia", ma.design_eia(
         arch["mesh"], mutualiser=body.mutualiser, filiere=body.filiere, owner=sess.email, taken=taken, existing=agents,
-        reuse=body.reutiliser), **({"workforce": prev_spec} if prev_spec else {})}, sess.email))
+        reuse=body.reutiliser), sess.email))       # la WorkforceSpec (colonne workforce) n'est pas touchee
     return ok({"ok": True})
 
 
@@ -446,9 +445,34 @@ def eia_agent(pid: str, key: str, sess: H.UserSession = Depends(session)):
     return ok({"agent": a, "instructions": od.instructions(a, eia)})
 
 
-# --- EIA Factory L01 : WorkforceSpec (contrat central), stockee dans la partie eia de l'architecture ---------------
+# --- EIA Factory L01 : WorkforceSpec (contrat central), stockee dans la colonne workforce de l'architecture --------
+# La conception EIA (colonne eia) reste figee apres sa validation ; la WorkforceSpec et ses Skills vivent a cote et
+# restent pilotables apres validation et deploiement (decision utilisateur, option A).
+WF_STATUSES = ("mesh_valide", "eia_valide", "deployee")
+
+
 class WorkforceBody(BaseModel):
     objectifs: list[dict] = []
+
+
+def _wf(arch: dict | None) -> tuple[dict | None, list[dict]]:
+    w = (arch or {}).get("workforce") or {}
+    return w.get("spec"), list(w.get("skills") or [])
+
+
+def _save_wf(repo, arch: dict, spec: dict, skills: list[dict], user: str) -> bool:
+    """Enregistre la WorkforceSpec ; injecte les Skills dans la conception EIA seulement tant qu'elle est modifiable.
+
+    Renvoie True si les instructions des agents de la conception ont ete mises a jour (avant validation de l'EIA).
+    """
+    from backend.eia import skills_engine as se
+    _do("Enregistrement impossible", lambda: repo.update_architecture(
+        arch["arch_id"], "workforce", {"spec": spec, "skills": skills}, user))
+    if arch["status"] != "mesh_valide" or not skills:
+        return False
+    _do("Enregistrement impossible", lambda: repo.update_architecture(
+        arch["arch_id"], "eia", se.apply_to_eia(arch.get("eia") or {}, spec, skills), user))
+    return True
 
 
 @router.get("/plans/{pid}/workforce")
@@ -456,12 +480,11 @@ def workforce_get(pid: str, sess: H.UserSession = Depends(session)):
     """WorkforceSpec enregistree (aucun recalcul) et ecarts de contrat."""
     from backend.eia import workforce_spec as ws
     _, arch, _r = _arch(sess, pid, owner=False)
-    eia = (arch or {}).get("eia") or {}
-    spec = eia.get("workforce")
+    spec, skills = _wf(arch)
     if not spec:
         return ok({"workforce": None, "ecarts": [], "skills": []})
     return ok({"workforce": spec, "ecarts": ws.validate(spec, {t.tool_id for t in H.cached_tools()} | _builtin_ids()),
-               "skills": eia.get("skills") or []})
+               "skills": skills, "conception_figee": arch["status"] != "mesh_valide"})
 
 
 def _builtin_ids() -> set[str]:
@@ -474,16 +497,16 @@ def workforce_build(pid: str, body: WorkforceBody, sess: H.UserSession = Depends
     """Construit (ou reutilise si les entrees n'ont pas change) la WorkforceSpec a partir de la conception AG10."""
     from backend.eia import workforce_spec as ws
     plan, arch, repo = _arch(sess, pid)
-    if arch is None or arch["status"] != "mesh_valide" or not (arch.get("eia") or {}).get("agents"):
+    if arch is None or arch["status"] not in WF_STATUSES or not (arch.get("eia") or {}).get("agents"):
         raise HTTPException(400, "Concevez d'abord l'EIA (AG10) sur un d\u00e9coupage Data Mesh valid\u00e9.")
-    eia = arch["eia"]
+    prev, skills = _wf(arch)
     spec = _do("WorkforceSpec impossible", lambda: ws.build(
-        plan_id=pid, discovery=plan["discovery"], mesh=arch["mesh"], eia=eia, objectives=body.objectifs,
-        owner=sess.email, previous=eia.get("workforce")))
+        plan_id=pid, discovery=plan["discovery"], mesh=arch["mesh"], eia=arch["eia"], objectives=body.objectifs,
+        owner=sess.email, previous=prev))
     ecarts = ws.validate(spec, {t.tool_id for t in H.cached_tools()} | _builtin_ids())
     if not spec.get("reutilisee"):
         _do("Enregistrement impossible", lambda: repo.update_architecture(
-            arch["arch_id"], "eia", {**eia, "workforce": spec}, sess.email))
+            arch["arch_id"], "workforce", {"spec": spec, "skills": skills}, sess.email))
     return ok({"workforce": spec, "ecarts": ecarts})
 
 
@@ -498,21 +521,20 @@ def workforce_skills(pid: str, body: SkillsBody, sess: H.UserSession = Depends(s
     from backend.eia import skills_engine as se
     from backend.runtime.artifacts import ArtifactStore
     _, arch, repo = _arch(sess, pid)
-    eia = (arch or {}).get("eia") or {}
-    if arch is None or arch["status"] != "mesh_valide" or not eia.get("workforce"):
+    wf_spec, prev_skills = _wf(arch)
+    if arch is None or arch["status"] not in WF_STATUSES or not wf_spec:
         raise HTTPException(400, "Construisez d'abord la WorkforceSpec sur un d\u00e9coupage Data Mesh valid\u00e9.")
     store = ArtifactStore(H.app_providers().data, H.settings().full_name)
     known = {t.tool_id for t in H.cached_tools()} | _builtin_ids()
     existing = _do("Registre des Skills indisponible", lambda: se.SkillRegistry(store).skills(sess.email, sess.workspace_keys()))
     llm = sess.llm() if body.generer_avec_modele else None
     spec, skills, journal = _do("Affectation des Skills impossible", lambda: se.equip(
-        eia["workforce"], existing, known, llm=llm, model=H.settings().default_model if llm else "", auteur=sess.email))
-    prev = {f"{s['skill_id']}@{s['version']}": s for s in eia.get("skills") or [] if s.get("statut") != "a_valider"}
+        wf_spec, existing, known, llm=llm, model=H.settings().default_model if llm else "", auteur=sess.email))
+    prev = {f"{s['skill_id']}@{s['version']}": s for s in prev_skills if s.get("statut") != "a_valider"}
     skills = [prev.get(f"{s['skill_id']}@{s['version']}", s) for s in skills]   # decisions humaines conservees
-    new_eia = {**se.apply_to_eia(eia, spec, skills), "workforce": spec, "skills": skills}
-    _do("Enregistrement impossible", lambda: repo.update_architecture(arch["arch_id"], "eia", new_eia, sess.email))
+    injected = _save_wf(repo, arch, spec, skills, sess.email)
     from backend.eia import workforce_spec as ws
-    return ok({"journal": journal, "skills": skills, "ecarts": ws.validate(spec, known)})
+    return ok({"journal": journal, "skills": skills, "ecarts": ws.validate(spec, known), "injectees": injected})
 
 
 class SkillDecisionBody(BaseModel):
@@ -527,10 +549,9 @@ def workforce_skill_decision(pid: str, skill_id: str, body: SkillDecisionBody, s
     from backend.eia import skills_engine as se
     from backend.runtime.artifacts import ArtifactStore
     _, arch, repo = _arch(sess, pid)
-    eia = (arch or {}).get("eia") or {}
-    skills = list(eia.get("skills") or [])
+    wf_spec, skills = _wf(arch)
     cur = next((s for s in skills if s.get("skill_id") == skill_id), None)
-    if arch is None or arch["status"] != "mesh_valide" or not eia.get("workforce") or cur is None:
+    if arch is None or arch["status"] not in WF_STATUSES or not wf_spec or cur is None:
         raise HTTPException(404, "Skill introuvable pour ce plan.")
     now = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
     try:
@@ -542,9 +563,8 @@ def workforce_skill_decision(pid: str, skill_id: str, body: SkillDecisionBody, s
         _do("Registre des Skills indisponible", lambda: se.SkillRegistry(ArtifactStore(
             H.app_providers().data, H.settings().full_name)).publish(new, sess.email, aw.workspace.key if aw else ""))
     skills = [new if s is cur else s for s in skills]
-    new_eia = {**se.apply_to_eia(eia, eia["workforce"], skills), "workforce": eia["workforce"], "skills": skills}
-    _do("Enregistrement impossible", lambda: repo.update_architecture(arch["arch_id"], "eia", new_eia, sess.email))
-    return ok({"skill": new})
+    injected = _save_wf(repo, arch, wf_spec, skills, sess.email)
+    return ok({"skill": new, "injectees": injected})
 
 
 class RouteBody(BaseModel):
@@ -557,7 +577,7 @@ def workforce_route(pid: str, body: RouteBody, sess: H.UserSession = Depends(ses
     """Apercu du routage minimal (aucun appel modele, aucune execution)."""
     from backend.eia import workforce_routing as wr
     _, arch, _r = _arch(sess, pid, owner=False)
-    spec = ((arch or {}).get("eia") or {}).get("workforce")
+    spec, _skills = _wf(arch)
     if not spec or not body.demande.strip():
         raise HTTPException(400, "WorkforceSpec et demande requises.")
     return ok(wr.route(body.demande, spec, body.domaine))
@@ -569,11 +589,11 @@ def workforce_assessment(pid: str, sess: H.UserSession = Depends(session)):
     """14 dimensions mesurees et portes non compensatoires (aucun score global)."""
     from backend.eia import workforce_assessment as wa
     plan, arch, _r = _arch(sess, pid, owner=False)
-    eia = (arch or {}).get("eia") or {}
-    if not eia.get("workforce"):
+    spec, skills = _wf(arch)
+    if not spec:
         raise HTTPException(400, "Construisez d'abord la WorkforceSpec.")
-    return ok(wa.assess(eia["workforce"], {t.tool_id for t in H.cached_tools()} | _builtin_ids(),
-                        discovery=(plan or {}).get("discovery"), skills=eia.get("skills") or []))
+    return ok(wa.assess(spec, {t.tool_id for t in H.cached_tools()} | _builtin_ids(),
+                        discovery=(plan or {}).get("discovery"), skills=skills))
 
 
 class SimulateBody(BaseModel):
@@ -615,7 +635,7 @@ def workforce_execute(pid: str, body: ExecuteBody, sess: H.UserSession = Depends
     from backend.eia import workforce_executor as wx
     from backend.runtime.artifacts import ArtifactStore
     _, arch, _r = _arch(sess, pid, owner=False)
-    spec = ((arch or {}).get("eia") or {}).get("workforce")
+    spec, _skills = _wf(arch)
     if not spec or not body.demande.strip():
         raise HTTPException(400, "WorkforceSpec et demande requises.")
     aw = sess.active_workspace()

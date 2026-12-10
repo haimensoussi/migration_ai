@@ -59,10 +59,10 @@ TABLES: dict[str, tuple[tuple[str, ...], tuple[str, ...], dict[str, str]]] = {
                          {"models": "j", "config": "j", "controls": "j", "recette": "j", "created_at": "ts",
                           "decided_at": "ts"}),
     "eia_architectures": (("arch_id",), ("arch_id", "plan_id", "name", "status", "mesh", "eia", "deployment",
-                                         "created_by", "created_at", "updated_by", "updated_at", "decided_by",
-                                         "decided_at"),
-                          {"mesh": "j", "eia": "j", "deployment": "j", "created_at": "ts", "updated_at": "ts",
-                           "decided_at": "ts"}),
+                                         "workforce", "created_by", "created_at", "updated_by", "updated_at",
+                                         "decided_by", "decided_at"),
+                          {"mesh": "j", "eia": "j", "deployment": "j", "workforce": "j", "created_at": "ts",
+                           "updated_at": "ts", "decided_at": "ts"}),
 }
 
 
@@ -526,7 +526,9 @@ class EiaRepository:
     # ---- architectures d'entreprise (AG10 : Data Mesh + EIA ; AG09 : déploiement) ----
     ARCH_TRANSITIONS = {"brouillon": ("mesh_valide", "retiree"), "mesh_valide": ("brouillon", "eia_valide", "retiree"),
                         "eia_valide": ("mesh_valide", "deployee", "retiree"), "deployee": ("retiree",), "retiree": ()}
-    ARCH_EDITABLE = {"mesh": ("brouillon",), "eia": ("mesh_valide",), "deployment": ("eia_valide", "deployee")}
+    # workforce : WorkforceSpec et Skills, pilotables apres validation et deploiement (la conception eia reste figee)
+    ARCH_EDITABLE = {"mesh": ("brouillon",), "eia": ("mesh_valide",), "deployment": ("eia_valide", "deployee"),
+                     "workforce": ("mesh_valide", "eia_valide", "deployee")}
 
     @staticmethod
     def _human(user: str) -> None:
@@ -534,7 +536,7 @@ class EiaRepository:
             raise ContractError("Action réservée à un utilisateur identifié")
 
     def _arch_row(self, r: dict) -> dict:
-        for k in ("mesh", "eia", "deployment"):
+        for k in ("mesh", "eia", "deployment", "workforce"):
             r[k] = _load(r.get(k), {})
         return r
 

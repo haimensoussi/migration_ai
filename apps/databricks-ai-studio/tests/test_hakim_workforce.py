@@ -27,6 +27,11 @@ def vocab():
 
 
 class Repo:
+    drafts: set = set()
+
+    def get_agent(self, aid):
+        return {"agent_id": aid, "name": aid, "status": "brouillon" if aid in self.drafts else "publie"}
+
     def get_config(self, aid):
         return SimpleNamespace(agent_id=aid, name=aid)
 
@@ -47,7 +52,7 @@ def _setup(monkeypatch, deployed=None, pending=None, runner=True):
     spec = ws.build(plan_id="tp_1", discovery=d, mesh=m, eia=a)
     keys = [e["id"] for e in spec["employes"] if e.get("role") != "manager"]
     agents = [{"cle": k, "agent_id": f"A-{k}"} for k in (keys if deployed is None else deployed)]
-    arch = {"eia": {"workforce": spec}, "deployment": {"agents": agents}}
+    arch = {"workforce": {"spec": spec, "skills": []}, "deployment": {"agents": agents}}
     seen = {"plans": []}
 
     class Svc:
@@ -89,6 +94,22 @@ def test_undeployed_employee_is_not_executed(monkeypatch):
     r = HW.workforce_executer(ctx, "tp_1", "Prévois les ventes des six prochains mois")
     st = {s["employe"]: s["statut"] for s in r["etapes"]}
     assert st == {"ag01-ventes": "reponse_texte", "ag02-ventes": "non_execute"} and len(calls) == 1
+
+
+def test_draft_agents_are_never_executed(monkeypatch):
+    ctx, calls, _ = _setup(monkeypatch)
+    ctx.platform.repo.drafts = {"A-ag02-ventes"}
+    r = HW.workforce_executer(ctx, "tp_1", "Prévois les ventes des six prochains mois")
+    assert [c[0] for c in calls] == ["A-ag01-ventes"]
+    assert r["agents_non_publies"] == [{"employe": "ag02-ventes", "agent": "A-ag02-ventes", "statut": "brouillon"}]
+    rt = HW.workforce_routage(ctx, "tp_1", "Prévois les ventes des six prochains mois")
+    assert rt["employes_publies"] == ["ag01-ventes"] and set(rt["employes_deployes"]) == {"ag01-ventes", "ag02-ventes"}
+
+
+def test_team_manager_maps_to_the_deployed_chef():
+    spec = {"equipes": [{"id": "equipe-ventes", "domaine": "ventes", "manager": "chef-equipe-ventes"}]}
+    arch = {"deployment": {"agents": [{"cle": "equipe-ventes-chef", "agent_id": "C1"}]}}  # forme réelle (plan déployé)
+    assert HW._deployed(arch, spec)["chef-equipe-ventes"] == "C1"
 
 
 def test_pending_tool_calls_and_n3_missions_are_never_executed(monkeypatch):

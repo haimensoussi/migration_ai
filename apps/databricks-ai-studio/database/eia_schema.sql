@@ -208,6 +208,7 @@ CREATE TABLE IF NOT EXISTS dataops_dev.ai_studio.eia_architectures (
   mesh STRING COMMENT 'JSON : Data Mesh (domaines, sous-domaines, data products, dépendances, justification)',
   eia STRING COMMENT 'JSON : architecture EIA optimisée (équipes, agents, mutualisation, cycle, validations)',
   deployment STRING COMMENT 'JSON : résultat du déploiement AG09, sélection et contrôles des interactions',
+  workforce STRING COMMENT 'JSON : WorkforceSpec et Skills (spec, skills), pilotables après validation et déploiement',
   created_by STRING NOT NULL,
   created_at TIMESTAMP NOT NULL,
   updated_by STRING,
@@ -216,3 +217,4 @@ CREATE TABLE IF NOT EXISTS dataops_dev.ai_studio.eia_architectures (
   decided_at TIMESTAMP,
   CONSTRAINT eia_architectures_pk PRIMARY KEY (arch_id)
 ) COMMENT 'EIA Factory : architectures d''entreprise (Data Mesh et Agent Mesh) conçues par AG10, déployées par AG09';
+-- Table existante (avant le 10/12/2026) : ALTER TABLE dataops_dev.ai_studio.eia_architectures ADD COLUMNS (workforce STRING)
