@@ -46,7 +46,8 @@ def test_vocabulary_comes_from_a_sector_pack(vocab):
 
 def test_capability_catalog_only_declares_existing_tools_and_templates():
     assert ws.check_catalog(KNOWN) == []
-    assert ws.capability("simulation")["statut"] == "a_construire" and not ws.capability("simulation")["producteurs"]
+    sim = ws.capability("simulation")                 # L03 : calcul déterministe, sans outil HAKIM dédié
+    assert sim["statut"] == "partiel" and not sim["producteurs"] and sim["limite"]
     with pytest.raises(ws.SpecError):
         ws.capability("inconnue")
 
@@ -91,8 +92,8 @@ def test_multi_domain_keeps_mutualised_employees_and_honest_coverage(vocab):
     assert len(s["equipes"]) == 2 and len(s["employes"]) == len(a["agents"]) + 2
     assert any(e["mutualise"] and len(e["equipes"]) == 2 for e in s["employes"])
     cov = s["couverture"]
-    assert "simulation" in cov["TRANSFORM"]["a_construire"] and "simulation" not in cov["TRANSFORM"]["verifiable"]
-    assert "strategy" in cov["GROW"]["texte_seulement"] and "simulation" in s["capacites_manquantes"]
+    assert "simulation" in cov["TRANSFORM"]["verifiable"] and "simulation" not in s["capacites_manquantes"]
+    assert "strategy" in cov["GROW"]["texte_seulement"] and "strategy" not in cov["GROW"]["verifiable"]
 
 
 def test_validation_rejects_broken_contracts(vocab):

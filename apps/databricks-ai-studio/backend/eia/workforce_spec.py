@@ -50,8 +50,10 @@ CAPABILITIES: tuple[dict, ...] = (
      "producteurs": ["eia_forecast"], "statut": "disponible",
      "livrables": ["prévision avec fiabilité mesurée (backtest)"], "preuve_max": "L1"},
     {"id": "simulation", "nom": "Simulation", "piliers": ["TRANSFORM", "GROW"], "templates": ["AG02", "AG03"],
-     "producteurs": [], "statut": "a_construire", "lot": "L03",
-     "livrables": ["simulateur what-if", "comparateur de scénarios"], "preuve_max": "L0"},
+     "producteurs": [], "statut": "partiel", "lot": "L03", "compute": ["scenario", "scenario_choice"],
+     "limite": "Hypothèses saisies appliquées à la prévision de référence (backend.eia.simulation) ; pas de modèle "
+               "causal ; pas encore d'outil HAKIM dédié.",
+     "livrables": ["simulateur what-if", "comparateur de scénarios"], "preuve_max": "L1"},
     {"id": "optimization", "nom": "Optimization", "piliers": ["TRANSFORM"], "templates": ["AG03"],
      "producteurs": ["eia_affectation"], "statut": "partiel", "lot": "L03",
      "livrables": ["affectation des ressources", "scénario optimisé (L03)"], "preuve_max": "L1"},

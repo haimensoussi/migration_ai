@@ -32,10 +32,13 @@ SKILL_COMPUTE = {
     "staffing_rank": ("backend.eia.staffing:rank_candidates", "Classement de ressources pour une tâche"),
     "profile_query": ("backend.transformation:profile_query", "Profil agrégé d'une table"),
     "excel_workbook": ("tools.excel_tools:build_workbook", "Classeur Excel réel (.xlsx)"),
+    "scenario": ("backend.eia.simulation:simulate", "Simulation d'hypothèses saisies sur la prévision (L03)"),
+    "scenario_choice": ("backend.eia.simulation:choose", "Choix d'un scénario simulé sous contraintes saisies (L03)"),
 }
 COMPUTE_BY_CAPABILITY = {"analytics": ["kpi_by_dimension", "profile_query"], "reporting": ["excel_workbook"],
                          "monitoring": ["kpi_compare", "alert_breach"], "prediction": ["forecast"],
-                         "optimization": ["staffing_rank"], "evaluation": ["kpi_compare"]}
+                         "optimization": ["staffing_rank", "scenario_choice"], "evaluation": ["kpi_compare"],
+                         "simulation": ["scenario", "scenario_choice"]}
 
 SKILL_SCHEMA = {"type": "object", "additionalProperties": False,
                 "required": ["nom", "description", "expertise", "instructions", "methodologie", "regles",

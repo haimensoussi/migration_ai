@@ -527,6 +527,69 @@ def workforce_route(pid: str, body: RouteBody, sess: H.UserSession = Depends(ses
     return ok(wr.route(body.demande, spec, body.domaine))
 
 
+# --- EIA Factory L03 : Workforce Assessment, simulation what-if, execution deterministe ----------------------------
+@router.get("/plans/{pid}/workforce/assessment")
+def workforce_assessment(pid: str, sess: H.UserSession = Depends(session)):
+    """14 dimensions mesurees et portes non compensatoires (aucun score global)."""
+    from backend.eia import workforce_assessment as wa
+    plan, arch, _r = _arch(sess, pid, owner=False)
+    eia = (arch or {}).get("eia") or {}
+    if not eia.get("workforce"):
+        raise HTTPException(400, "Construisez d'abord la WorkforceSpec.")
+    return ok(wa.assess(eia["workforce"], {t.tool_id for t in H.cached_tools()} | _builtin_ids(),
+                        discovery=(plan or {}).get("discovery"), skills=eia.get("skills") or []))
+
+
+class SimulateBody(BaseModel):
+    periodes: list[str]
+    valeurs: list[float]
+    horizon: int
+    scenarios: list[dict]
+    metrique: str = ""
+    objectif: str | None = None            # max | min : choix d'un scenario (comparaison, pas un solveur)
+    total_min: float | None = None
+    total_max: float | None = None
+
+
+@router.post("/workforce/simulate")
+def workforce_simulate(body: SimulateBody, sess: H.UserSession = Depends(session)):
+    """Simulation d'hypotheses saisies sur la prevision de reference (L1, aucun appel modele)."""
+    from backend.eia import simulation as sim
+    from backend.eia.forecast import ForecastError
+    try:
+        res = sim.simulate(body.periodes, body.valeurs, body.horizon, body.scenarios, metric=body.metrique)
+        if body.objectif:
+            res["choix"] = sim.choose(res, body.objectif, body.total_min, body.total_max)
+    except (sim.SimulationError, ForecastError) as e:
+        raise HTTPException(400, str(e)) from e
+    return ok(res)
+
+
+class ExecuteBody(BaseModel):
+    demande: str
+    domaine: str | None = None
+    entrees_calcul: dict = {}              # {capacite: {"compute": id, "args": {...}, "hypotheses": [...]}}
+    validations: list[str] = []            # missions N2/N3 approuvees par l'utilisateur
+
+
+@router.post("/plans/{pid}/workforce/execute")
+def workforce_execute(pid: str, body: ExecuteBody, sess: H.UserSession = Depends(session)):
+    """Execution deterministe : reutilisation, dedoublonnage et SkillCompute (L1). Aucun agent ni action reelle."""
+    from backend.eia import deliverables as dl
+    from backend.eia import workforce_executor as wx
+    from backend.runtime.artifacts import ArtifactStore
+    _, arch, _r = _arch(sess, pid, owner=False)
+    spec = ((arch or {}).get("eia") or {}).get("workforce")
+    if not spec or not body.demande.strip():
+        raise HTTPException(400, "WorkforceSpec et demande requises.")
+    aw = sess.active_workspace()
+    reg = dl.DeliverableRegistry(ArtifactStore(H.app_providers().data, H.settings().full_name))
+    return ok(_do("Ex\u00e9cution impossible", lambda: wx.execute(
+        body.demande, spec, user=sess.email, workspace_keys=sess.workspace_keys(), registry=reg,
+        compute_inputs=body.entrees_calcul, approvals=body.validations, domain=body.domaine,
+        workspace_key=aw.workspace.key if aw else "")))
+
+
 class DeployBody(BaseModel):
     selection: list[str]
 
