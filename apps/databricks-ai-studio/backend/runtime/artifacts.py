@@ -13,7 +13,8 @@ from typing import Any, Callable, Iterable
 
 from backend.providers.errors import DataNotFound, DataPermissionError, ProviderConfigError
 
-KINDS = ("decouverte", "table", "carte", "graphique", "rapport", "skill", "blueprint")
+KINDS = ("decouverte", "table", "carte", "graphique", "rapport", "skill", "blueprint",
+         "livrable")                     # EIA Factory L02 : Business Deliverables Registry (backend.eia.deliverables)
 VISIBILITY = ("prive", "workspace", "entreprise")
 MAX_PAYLOAD = 40000
 

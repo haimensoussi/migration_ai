@@ -107,6 +107,10 @@ STEP_RULES = {"CAPTER": ("recurrente", "planifie", "N0", "aucune (lecture)"),
               "APPRENDRE": ("evenementielle", "evenement", "N1", "enseignement validé par un humain")}
 
 
+STEP_ORDER = {"COORDONNER": -1, "CAPTER": 0, "COMPRENDRE": 1, "PRÉDIRE": 2, "ARBITRER": 3, "DÉCIDER": 4,
+              "EXÉCUTER": 5, "APPRENDRE": 6}
+
+
 class SpecError(ValueError):
     pass
 
@@ -286,6 +290,7 @@ def build(*, plan_id: str, discovery: dict, mesh: dict, eia: dict, objectives: A
             if a in employees and b in employees:
                 links.append({"de": a, "vers": b, "objet": f.get("objet", ""), "domaine": v["domaine"]})
                 employees[a]["collaboration"].append(b)
+    step_of = {m["id"]: STEP_ORDER.get(m["etape"], 0) for m in missions}
     for l in links:                                    # livrables du producteur (même domaine) -> consommateur
         ups = [d for d in deliverables if d["producteur"] == l["de"] and d["domaine"] == l["domaine"]]
         for d in ups:
@@ -293,8 +298,11 @@ def build(*, plan_id: str, discovery: dict, mesh: dict, eia: dict, objectives: A
                 d["consommateurs"].append(l["vers"])
         for m in missions:
             if m["employe"] == l["vers"] and m["domaine"] == l["domaine"] and l["vers"] != l["de"]:
-                m["entree"]["livrables_amont"] = sorted(set(m["entree"]["livrables_amont"]) | {d["id"] for d in ups})
-                m["dependances"] = sorted(set(m["dependances"]) | {d["mission"] for d in ups})
+                # dépendance seulement vers une étape antérieure du cycle : les retours d'apprentissage (APPRENDRE ->
+                # CAPTER) restent des liens de collaboration, sans cycle de dépendances
+                prior = [d for d in ups if step_of.get(d["mission"], 0) < step_of.get(m["id"], 0)]
+                m["entree"]["livrables_amont"] = sorted(set(m["entree"]["livrables_amont"]) | {d["id"] for d in prior})
+                m["dependances"] = sorted(set(m["dependances"]) | {d["mission"] for d in prior})
     objs = _objectives(objectives, mesh, eia)
     for o in objs:
         o["employes"] = o["employes"] or [k for k, e in employees.items()

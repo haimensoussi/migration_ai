@@ -485,6 +485,48 @@ def workforce_build(pid: str, body: WorkforceBody, sess: H.UserSession = Depends
     return ok({"workforce": spec, "ecarts": ecarts})
 
 
+# --- EIA Factory L02 : Dynamic Business Skills et routage minimal -------------------------------------------------
+class SkillsBody(BaseModel):
+    generer_avec_modele: bool = False      # False : brouillons deterministes (origine deduite), aucun appel modele
+
+
+@router.post("/plans/{pid}/workforce/skills")
+def workforce_skills(pid: str, body: SkillsBody, sess: H.UserSession = Depends(session)):
+    """Recherche, reutilise, adapte ou genere les Skills des employes (toutes a valider) et les injecte dans l'EIA."""
+    from backend.eia import skills_engine as se
+    from backend.runtime.artifacts import ArtifactStore
+    _, arch, repo = _arch(sess, pid)
+    eia = (arch or {}).get("eia") or {}
+    if arch is None or arch["status"] != "mesh_valide" or not eia.get("workforce"):
+        raise HTTPException(400, "Construisez d'abord la WorkforceSpec sur un d\u00e9coupage Data Mesh valid\u00e9.")
+    store = ArtifactStore(H.app_providers().data, H.settings().full_name)
+    known = {t.tool_id for t in H.cached_tools()} | _builtin_ids()
+    existing = _do("Registre des Skills indisponible", lambda: se.SkillRegistry(store).skills(sess.email, sess.workspace_keys()))
+    llm = sess.llm() if body.generer_avec_modele else None
+    spec, skills, journal = _do("Affectation des Skills impossible", lambda: se.equip(
+        eia["workforce"], existing, known, llm=llm, model=H.settings().default_model if llm else "", auteur=sess.email))
+    new_eia = {**se.apply_to_eia(eia, spec, skills), "workforce": spec, "skills": skills}
+    _do("Enregistrement impossible", lambda: repo.update_architecture(arch["arch_id"], "eia", new_eia, sess.email))
+    from backend.eia import workforce_spec as ws
+    return ok({"journal": journal, "skills": skills, "ecarts": ws.validate(spec, known)})
+
+
+class RouteBody(BaseModel):
+    demande: str
+    domaine: str | None = None
+
+
+@router.post("/plans/{pid}/workforce/route")
+def workforce_route(pid: str, body: RouteBody, sess: H.UserSession = Depends(session)):
+    """Apercu du routage minimal (aucun appel modele, aucune execution)."""
+    from backend.eia import workforce_routing as wr
+    _, arch, _r = _arch(sess, pid, owner=False)
+    spec = ((arch or {}).get("eia") or {}).get("workforce")
+    if not spec or not body.demande.strip():
+        raise HTTPException(400, "WorkforceSpec et demande requises.")
+    return ok(wr.route(body.demande, spec, body.domaine))
+
+
 class DeployBody(BaseModel):
     selection: list[str]
 

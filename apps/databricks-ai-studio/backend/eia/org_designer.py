@@ -212,6 +212,8 @@ def instructions(node: dict, org: dict) -> str:
         lines += ["## KPI candidats (à valider par le métier)", *[f"- {k}" for k in node["kpis"]], ""]
     if org.get("eia_team_id"):
         lines += [f"Équipe EIA de référence pour les outils eia_* : team_id = {org['eia_team_id']}.", ""]
+    if node.get("skills_prompt"):        # EIA Factory L02 : Business Skills affectées (skills_engine.prompt_block)
+        lines += ["## Business Skills (à valider par le métier)", node["skills_prompt"], ""]
     lines += ["## Règles", *[f"- {g}." for g in am.GUARDRAILS]]
     if node["categorie"] in RULES:
         lines.append(f"- {RULES[node['categorie']]}")
