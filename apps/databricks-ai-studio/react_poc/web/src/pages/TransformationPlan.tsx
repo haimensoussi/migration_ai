@@ -582,7 +582,8 @@ export function TransformationPlan() {
   return (
     <div>
       <PageHeader crumbs={[{ label: "Accueil", to: "/" }, { label: "TRANSFORM" }, { label: "Transformation Center", to: "/transform/plans" }, { label: v?.plan?.name ?? id }]} title={v?.plan?.name ?? "Plan"}
-        subtitle="Du patrimoine de données à l'architecture cible. HAKIM propose, vous décidez ici. Rien n'est créé sans votre validation." />
+        subtitle="Du patrimoine de données à l'architecture cible. HAKIM propose, vous décidez ici. Rien n'est créé sans votre validation."
+        actions={<Link to={`/transform/plans/${pid}/workforce`}><Button size="sm" variant="outline">AI Workforce</Button></Link>} />
       <Status loading={loading} error={error} />
       {msg && <Note tone="ok">{msg}</Note>}
       {err && <Note tone="warn">{err}</Note>}

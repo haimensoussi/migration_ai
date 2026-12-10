@@ -14,6 +14,7 @@ import { EiaFactory } from "@/pages/TeamPages";
 import { DomainCockpit } from "@/pages/DomainCockpit";
 import { WorkspacePortal } from "@/pages/WorkspacePortal";
 import { TransformationPlan } from "@/pages/TransformationPlan";
+import { AiWorkforce } from "@/pages/AiWorkforce";
 import {
   AgentMeshIndex, BusinessSkills, Capabilities, EtatPage, GrowCenter, Knowledge, MakerStudio, Marketplace, Monitoring,
   SectorPacks, TransformationPlans,
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="/transform/factory" element={<FactoryPortal />} />
         <Route path="/transform/plans" element={<TransformationPlans />} />
         <Route path="/transform/plans/:id" element={<TransformationPlan />} />
+        <Route path="/transform/plans/:id/workforce" element={<AiWorkforce />} />
         <Route path="/transform/mesh" element={<AgentMeshIndex />} />
         <Route path="/transform/maker" element={<MakerStudio />} />
         <Route path="/transform/skills" element={<BusinessSkills />} />
