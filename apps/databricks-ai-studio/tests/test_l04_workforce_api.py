@@ -44,7 +44,7 @@ def ready(world, monkeypatch):
 
 def test_full_workforce_journey(ready, monkeypatch):
     c, sess, svc, repo, a = ready
-    assert c.get("/api/tc/plans/P1/workforce").json() == {"workforce": None, "ecarts": []}
+    assert c.get("/api/tc/plans/P1/workforce").json() == {"workforce": None, "ecarts": [], "skills": []}
     r = c.post("/api/tc/plans/P1/workforce", json={"objectifs": []})
     assert r.status_code == 200 and r.json()["ecarts"] == []
     spec = r.json()["workforce"]
@@ -74,6 +74,36 @@ def test_full_workforce_journey(ready, monkeypatch):
     e1 = c.post("/api/tc/plans/P1/workforce/execute", json=body).json()
     e2 = c.post("/api/tc/plans/P1/workforce/execute", json=body).json()
     assert e1["compteurs"]["calculs"] == 1 and e2["compteurs"]["reutilisations"] == 1 and e2["actions_reelles"] == 0
+
+
+def test_skill_validation_by_the_owner(ready):
+    c, sess, svc, repo, a = ready
+    assert c.post("/api/tc/plans/P1/workforce", json={}).status_code == 200
+    skills = c.post("/api/tc/plans/P1/workforce/skills", json={}).json()["skills"]
+    sid = skills[0]["skill_id"]
+    url = f"/api/tc/plans/P1/workforce/skills/{sid}/decision"
+    assert c.post(url, json={"decision": "retire"}).status_code == 400                 # motif obligatoire
+    assert c.post(url, json={"decision": "publie"}).status_code == 400                 # transition inconnue
+    v = c.post(url, json={"decision": "valide"}).json()["skill"]
+    assert v["statut"] == "valide" and v["decisions"][0]["par"] == "dev@test.local" and v["version"] == skills[0]["version"]
+    assert c.post(url, json={"decision": "valide"}).status_code == 400                 # déjà validée
+    got = c.get("/api/tc/plans/P1/workforce").json()["skills"]
+    assert next(s for s in got if s["skill_id"] == sid)["statut"] == "valide"
+    # publiée au registre : réutilisée telle quelle à la prochaine affectation, décision conservée
+    j = c.post("/api/tc/plans/P1/workforce/skills", json={}).json()
+    assert any(x["decision"] == "reutilisee" and x["skill"].startswith(sid) for x in j["journal"])
+    assert next(s for s in j["skills"] if s["skill_id"] == sid)["statut"] == "valide"
+    # retrait : motif tracé, Skill retirée des instructions des agents
+    r = c.post(url, json={"decision": "retire", "motif": "règle métier erronée"}).json()["skill"]
+    assert r["statut"] == "retire" and [d["decision"] for d in r["decisions"]] == ["valide", "retire"]
+    assert all(sid not in (ag.get("skills_prompt") or "") for ag in repo.arch["eia"]["agents"].values())
+    j2 = c.post("/api/tc/plans/P1/workforce/skills", json={}).json()          # retirée : plus réutilisée, retrait conservé
+    assert not any(x["decision"] == "reutilisee" and x["skill"].startswith(sid) for x in j2["journal"])
+    assert next(s for s in j2["skills"] if s["skill_id"] == sid)["statut"] == "retire"
+    assert c.post("/api/tc/plans/P1/workforce/skills/inconnue/decision", json={"decision": "valide"}).status_code == 404
+    svc.plan["owner"] = "autre@test.local"
+    other = skills[1]["skill_id"]
+    assert c.post(f"/api/tc/plans/P1/workforce/skills/{other}/decision", json={"decision": "valide"}).status_code in (403, 404)
 
 
 def test_preconditions_and_owner_rules(ready):

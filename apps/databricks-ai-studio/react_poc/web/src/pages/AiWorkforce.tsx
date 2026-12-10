@@ -12,7 +12,8 @@ import { usePageContext } from "@/lib/store";
 import { Confirm } from "@/pages/TransformationPlan";
 
 type R = Record<string, any>;
-type X = { pid: string; owner: boolean; spec: R | null; act: (p: Promise<unknown>, ok: string) => void; busy: boolean; go: (n: number) => void };
+type X = { pid: string; owner: boolean; spec: R | null; skills: R[]; act: (p: Promise<unknown>, ok: string) => void; busy: boolean; go: (n: number) => void };
+const SKILL_STATUT: Record<string, string> = { a_valider: "À valider", valide: "Validée", retire: "Retirée" };
 
 const cols = (keys: string[]) => keys.map((k) => ({ key: k, label: k }));
 const list = (v: unknown) => (Array.isArray(v) ? v.join(", ") : "");
@@ -100,8 +101,35 @@ function ArchitectureTab({ x }: { x: X }) {
           </div>
         )}
         {journal.length > 0 && <DataTable rows={journal.map((j) => ({ Capacité: j.capacite, Domaine: j.domaine, Skill: j.skill, Décision: j.decision, Contrôles: j.test ? "réussis" : "en échec" }))} columns={cols(["Capacité", "Domaine", "Skill", "Décision", "Contrôles"])} />}
+        <SkillValidation x={x} />
       </Section>
     </>
+  );
+}
+
+/** Validation humaine des Skills : validée (publiée au registre, réutilisable) ou retirée (motif obligatoire). */
+function SkillValidation({ x }: { x: X }) {
+  const [motif, setMotif] = useState<Record<string, string>>({});
+  if (!x.skills.length) return null;
+  const decide = (s: R, decision: string) => x.act(api.post(`tc/plans/${x.pid}/workforce/skills/${encodeURIComponent(s.skill_id)}/decision`, { decision, motif: motif[s.skill_id] ?? "" }),
+    `« ${s.nom} » : ${SKILL_STATUT[decision] ?? decision}.`);
+  const counts = x.skills.reduce((a: Record<string, number>, s) => ({ ...a, [s.statut]: (a[s.statut] ?? 0) + 1 }), {});
+  return (
+    <div className="mt-2">
+      <p className="text-xxs text-muted">{Object.entries(counts).map(([k, n]) => `${SKILL_STATUT[k] ?? k} : ${n}`).join(" · ")}. Une Skill validée est publiée au registre et réutilisée telle quelle ; une Skill retirée n'est plus injectée dans les agents.</p>
+      <DataTable rows={x.skills.map((s) => ({ Skill: s.nom, Capacité: s.config?.capacite, Version: s.version, Origine: s.origine, Statut: SKILL_STATUT[s.statut] ?? s.statut, _s: s }))}
+        columns={[...cols(["Skill", "Capacité", "Version", "Origine", "Statut"]), { key: "_d", label: "Décision", render: (row: R) => {
+          const s = row._s as R;
+          if (!x.owner || s.statut === "retire") return <span className="text-xxs text-muted">{s.statut === "retire" ? "—" : "Propriétaire uniquement"}</span>;
+          return (
+            <span className="inline-flex items-center gap-1">
+              {s.statut === "a_valider" && <Confirm label="Valider" disabled={x.busy} ask="Valider et publier ?" onOk={() => decide(s, "valide")} />}
+              <Input className="w-40" placeholder="Motif du retrait" value={motif[s.skill_id] ?? ""} onChange={(e) => setMotif({ ...motif, [s.skill_id]: e.target.value })} />
+              <Confirm label="Retirer" variant="outline" disabled={x.busy || !(motif[s.skill_id] ?? "").trim()} ask="Retirer cette Skill ?" onOk={() => decide(s, "retire")} />
+            </span>
+          );
+        } }]} />
+    </div>
   );
 }
 
@@ -224,7 +252,7 @@ export function AiWorkforce() {
     p.then(() => { setMsg(okMsg); wf.reload(); }).catch((e: Error) => setErr(e.message)).finally(() => setBusy(false));
   };
   const v = plan.data as R | null;
-  const x: X = { pid, owner: !!v?.proprietaire, spec: (wf.data?.workforce as R) ?? null, act, busy, go: setTab };
+  const x: X = { pid, owner: !!v?.proprietaire, spec: (wf.data?.workforce as R) ?? null, skills: (wf.data?.skills as R[]) ?? [], act, busy, go: setTab };
   const Body = [DiscoveryTab, ArchitectureTab, SimulationTab, BuildTab][tab];
   return (
     <div>

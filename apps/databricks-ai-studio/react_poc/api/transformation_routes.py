@@ -456,10 +456,12 @@ def workforce_get(pid: str, sess: H.UserSession = Depends(session)):
     """WorkforceSpec enregistree (aucun recalcul) et ecarts de contrat."""
     from backend.eia import workforce_spec as ws
     _, arch, _r = _arch(sess, pid, owner=False)
-    spec = ((arch or {}).get("eia") or {}).get("workforce")
+    eia = (arch or {}).get("eia") or {}
+    spec = eia.get("workforce")
     if not spec:
-        return ok({"workforce": None, "ecarts": []})
-    return ok({"workforce": spec, "ecarts": ws.validate(spec, {t.tool_id for t in H.cached_tools()} | _builtin_ids())})
+        return ok({"workforce": None, "ecarts": [], "skills": []})
+    return ok({"workforce": spec, "ecarts": ws.validate(spec, {t.tool_id for t in H.cached_tools()} | _builtin_ids()),
+               "skills": eia.get("skills") or []})
 
 
 def _builtin_ids() -> set[str]:
@@ -505,10 +507,44 @@ def workforce_skills(pid: str, body: SkillsBody, sess: H.UserSession = Depends(s
     llm = sess.llm() if body.generer_avec_modele else None
     spec, skills, journal = _do("Affectation des Skills impossible", lambda: se.equip(
         eia["workforce"], existing, known, llm=llm, model=H.settings().default_model if llm else "", auteur=sess.email))
+    prev = {f"{s['skill_id']}@{s['version']}": s for s in eia.get("skills") or [] if s.get("statut") != "a_valider"}
+    skills = [prev.get(f"{s['skill_id']}@{s['version']}", s) for s in skills]   # decisions humaines conservees
     new_eia = {**se.apply_to_eia(eia, spec, skills), "workforce": spec, "skills": skills}
     _do("Enregistrement impossible", lambda: repo.update_architecture(arch["arch_id"], "eia", new_eia, sess.email))
     from backend.eia import workforce_spec as ws
     return ok({"journal": journal, "skills": skills, "ecarts": ws.validate(spec, known)})
+
+
+class SkillDecisionBody(BaseModel):
+    decision: str                          # valide | retire
+    motif: str = ""
+
+
+@router.post("/plans/{pid}/workforce/skills/{skill_id}/decision")
+def workforce_skill_decision(pid: str, skill_id: str, body: SkillDecisionBody, sess: H.UserSession = Depends(session)):
+    """Decision humaine du proprietaire sur une Skill : validee (publiee au registre, reutilisable) ou retiree."""
+    import datetime as _dt
+    from backend.eia import skills_engine as se
+    from backend.runtime.artifacts import ArtifactStore
+    _, arch, repo = _arch(sess, pid)
+    eia = (arch or {}).get("eia") or {}
+    skills = list(eia.get("skills") or [])
+    cur = next((s for s in skills if s.get("skill_id") == skill_id), None)
+    if arch is None or arch["status"] != "mesh_valide" or not eia.get("workforce") or cur is None:
+        raise HTTPException(404, "Skill introuvable pour ce plan.")
+    now = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+    try:
+        new = se.decide(cur, body.decision, sess.email, body.motif, now)
+    except se.SkillError as e:
+        raise HTTPException(400, str(e)) from e
+    aw = sess.active_workspace()
+    if new["statut"] == "valide" or cur["statut"] == "valide":      # registre : publication ou masquage du retrait
+        _do("Registre des Skills indisponible", lambda: se.SkillRegistry(ArtifactStore(
+            H.app_providers().data, H.settings().full_name)).publish(new, sess.email, aw.workspace.key if aw else ""))
+    skills = [new if s is cur else s for s in skills]
+    new_eia = {**se.apply_to_eia(eia, eia["workforce"], skills), "workforce": eia["workforce"], "skills": skills}
+    _do("Enregistrement impossible", lambda: repo.update_architecture(arch["arch_id"], "eia", new_eia, sess.email))
+    return ok({"skill": new})
 
 
 class RouteBody(BaseModel):

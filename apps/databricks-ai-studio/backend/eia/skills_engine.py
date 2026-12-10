@@ -312,13 +312,37 @@ def equip(spec: dict, existing: Iterable[dict] = (), known_tools: Iterable[str] 
     return spec, list({id(s): s for s in by_key.values()}.values()), journal
 
 
+TRANSITIONS = {"a_valider": ("valide", "retire"), "valide": ("retire",), "retire": ()}
+
+
+def decide(s: dict, decision: str, by: str, motif: str = "", now: str = "") -> dict:
+    """Décision humaine sur une Skill : valide ou retire (transitions contrôlées, décision tracée).
+
+    Le contenu n'est pas modifié : la version reste la même (une modification de contenu crée une nouvelle version).
+    Un retrait exige un motif ; une Skill retirée n'est plus injectée ni réutilisée.
+    """
+    by = str(by or "").strip().lower()
+    if not by:
+        raise SkillError("Décision sans auteur identifié.")
+    if decision not in TRANSITIONS.get(s.get("statut", ""), ()):
+        raise SkillError(f"Transition impossible : {s.get('statut')} -> {decision}.")
+    if decision == "retire" and not str(motif or "").strip():
+        raise SkillError("Motif obligatoire pour retirer une Skill.")
+    errs = validate_skill(s) if decision == "valide" else []
+    if errs:
+        raise SkillError("Skill non conforme, validation refusée : " + " ; ".join(errs))
+    hist = list(s.get("decisions") or []) + [{"decision": decision, "par": by, "motif": str(motif or "")[:500],
+                                               "le": now, "version": s["version"]}]
+    return {**s, "statut": decision, "decisions": hist, "valide_par": by if decision == "valide" else s.get("valide_par", "")}
+
+
 def apply_to_eia(eia: dict, spec: dict, skills: Iterable[dict]) -> dict:
     """Copie de la conception EIA où chaque agent porte le texte de ses Skills (injecté par org_designer.instructions)."""
     by_ref = {f"{s['skill_id']}@{s['version']}": s for s in skills}
     out = json.loads(json.dumps(eia, default=str))
     for e in spec["employes"]:
         if e["id"] in out.get("agents", {}):
-            mine = [by_ref[r] for r in e["skills"] if r in by_ref]
+            mine = [by_ref[r] for r in e["skills"] if r in by_ref and by_ref[r].get("statut") != "retire"]
             out["agents"][e["id"]]["skills"] = list(e["skills"])
             out["agents"][e["id"]]["skills_prompt"] = prompt_block(mine)
     return out
@@ -338,6 +362,10 @@ class SkillRegistry:
                                 payload=s, workspace_key=workspace_key, visibility=visibility, nature=s["origine"],
                                 source_ref=f"{s['skill_id']}@{s['version']}")
 
+    @staticmethod
+    def _rank(s: dict) -> tuple:
+        return tuple(map(int, s["version"].split("."))), len(s.get("decisions") or [])
+
     def skills(self, user: str, workspace_keys: Iterable[str] | None = None) -> list[dict]:
         """Dernière version de chaque Skill visible (les versions retirées sont ignorées)."""
         latest: dict[str, dict] = {}
@@ -346,9 +374,9 @@ class SkillRegistry:
                 s = json.loads(r.get("payload_json") or "{}")
             except ValueError:
                 continue
-            if not s.get("skill_id") or s.get("statut") == "retire":
+            if not s.get("skill_id"):
                 continue
-            cur = latest.get(s["skill_id"])
-            if cur is None or tuple(map(int, s["version"].split("."))) > tuple(map(int, cur["version"].split("."))):
+            cur = latest.get(s["skill_id"])      # à version égale, la décision la plus récente (historique le plus long)
+            if cur is None or self._rank(s) > self._rank(cur):
                 latest[s["skill_id"]] = s
-        return list(latest.values())
+        return [s for s in latest.values() if s.get("statut") != "retire"]   # un retrait masque la version retirée
