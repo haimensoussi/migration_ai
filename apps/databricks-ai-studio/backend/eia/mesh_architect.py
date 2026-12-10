@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from backend import sector_packs as SP
 from backend import teams as T
 from backend.eia import agent_models as am
 from backend.eia import org_designer as od
@@ -33,15 +34,8 @@ PREFIX = 5          # deux mots égaux sur leurs 5 premières lettres sont consi
 STOP = {"data", "demo", "dim", "fact", "fct", "stg", "raw", "bronze", "silver", "gold", "tbl", "vw", "v", "t"}
 GENERIC = {"id", "item", "items", "result", "results", "daily", "monthly", "mensuel", "mensuelle", "history",
            "historique", "log", "logs", "detail", "details", "line", "lines", "ligne", "lignes", "pred"}
-LABELS = {"sales": "Ventes", "sale": "Ventes", "vente": "Ventes", "ventes": "Ventes", "order": "Commandes",
-          "orders": "Commandes", "commandes": "Commandes", "opportunities": "Opportunités",
-          "opportunity": "Opportunités", "representatives": "Force de vente", "representative": "Force de vente",
-          "reps": "Force de vente", "targets": "Objectifs", "target": "Objectifs", "customers": "Clients",
-          "customer": "Clients", "clients": "Clients", "products": "Produits", "product": "Produits",
-          "marketing": "Marketing", "campaign": "Campagnes", "campaigns": "Campagnes",
-          "interactions": "Interactions clients", "suppliers": "Fournisseurs", "fournisseurs": "Fournisseurs",
-          "sc": "Supply Chain", "gares": "Gares", "frequentation": "Fréquentation", "maintenance": "Maintenance",
-          "rames": "Matériel roulant", "ponctualite": "Ponctualité", "regularite": "Régularité"}
+# EIA Factory L01 : aucun vocabulaire métier dans le Core. Les libellés viennent du glossaire (terme + alias) des
+# Sector Packs enregistrés (ex. backend/packs/demo_vocabulary.py) ; à défaut, le mot de la table mis en forme.
 STATUS_COLS = ("status", "statut", "stage", "etat", "state", "etape")
 DATE_TYPES = ("date", "timestamp")
 
@@ -97,8 +91,13 @@ def _overlap(a: list[str], b: list[str]) -> bool:
     return any(_same(x, y) for x in a for y in b)
 
 
-def label(word: str) -> str:
-    for k, v in LABELS.items():
+def vocabulary() -> list[tuple[str, str]]:
+    """(alias, terme) des glossaires des Sector Packs enregistrés, dans leur ordre de déclaration."""
+    return [(str(a).lower(), str(g["terme"])) for g in SP.contributions("glossaire") for a in g.get("alias") or ()]
+
+
+def label(word: str, vocab: list[tuple[str, str]] | None = None) -> str:
+    for k, v in (vocabulary() if vocab is None else vocab):
         if _same(k, word):
             return v
     return word.replace("_", " ").capitalize()

@@ -9,6 +9,17 @@ from backend.eia import org_designer as od
 from backend.eia import store as es
 from backend.eia.contracts import ContractError
 from backend import teams as T
+from backend import sector_packs as SP
+from backend.packs.demo_vocabulary import PACK as VOCAB
+
+
+@pytest.fixture(autouse=True)
+def _demo_vocabulary():
+    """L01 : le vocabulaire (Ventes, Commandes...) vient du pack de démonstration, comme au démarrage de l'App."""
+    SP.register(VOCAB)
+    yield
+    SP.unregister(VOCAB.manifest.pack_id)
+
 
 _spec = importlib.util.spec_from_file_location("t_org", pathlib.Path(__file__).with_name("test_eia_org.py"))
 t_org = importlib.util.module_from_spec(_spec)

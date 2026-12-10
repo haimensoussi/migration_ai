@@ -15,6 +15,13 @@ from react_poc.api import host as H
 from react_poc.api.migration_routes import _eia_repo, ok, session
 
 router = APIRouter(prefix="/api/tc")
+
+# EIA Factory L01 : vocabulaire de demonstration fourni par un Sector Pack (aucun vocabulaire dans le Core).
+# Enregistre au chargement des routes du Transformation Center (inclus au demarrage de l'App).
+from backend import sector_packs as _SP  # noqa: E402
+from backend.packs.demo_vocabulary import PACK as _VOCAB  # noqa: E402
+
+_SP.register(_VOCAB)
 ITEM_STATUS = {"propose": "Propos\u00e9", "valide": "Valid\u00e9", "rejete": "Rejet\u00e9"}
 ST_LABEL = {"fait": "Fait", "en_cours": "En cours", "a_faire": "\u00c0 faire", "lot_b2": "Lot B2"}
 
@@ -420,9 +427,10 @@ def eia_design(pid: str, body: DesignBody, sess: H.UserSession = Depends(session
         raise HTTPException(400, "Validez d'abord le d\u00e9coupage Data Mesh.")
     agents = sess.agents()
     taken = [a.get("handle") for a in agents] + [t.get("handle") for t in sess.teams()]
-    _do("Conception impossible", lambda: repo.update_architecture(arch["arch_id"], "eia", ma.design_eia(
+    prev_spec = (arch.get("eia") or {}).get("workforce")      # L01 : la WorkforceSpec garde son historique de versions
+    _do("Conception impossible", lambda: repo.update_architecture(arch["arch_id"], "eia", {**ma.design_eia(
         arch["mesh"], mutualiser=body.mutualiser, filiere=body.filiere, owner=sess.email, taken=taken, existing=agents,
-        reuse=body.reutiliser), sess.email))
+        reuse=body.reutiliser), **({"workforce": prev_spec} if prev_spec else {})}, sess.email))
     return ok({"ok": True})
 
 
@@ -436,6 +444,45 @@ def eia_agent(pid: str, key: str, sess: H.UserSession = Depends(session)):
     if a is None:
         raise HTTPException(404, f"Agent introuvable : {key}")
     return ok({"agent": a, "instructions": od.instructions(a, eia)})
+
+
+# --- EIA Factory L01 : WorkforceSpec (contrat central), stockee dans la partie eia de l'architecture ---------------
+class WorkforceBody(BaseModel):
+    objectifs: list[dict] = []
+
+
+@router.get("/plans/{pid}/workforce")
+def workforce_get(pid: str, sess: H.UserSession = Depends(session)):
+    """WorkforceSpec enregistree (aucun recalcul) et ecarts de contrat."""
+    from backend.eia import workforce_spec as ws
+    _, arch, _r = _arch(sess, pid, owner=False)
+    spec = ((arch or {}).get("eia") or {}).get("workforce")
+    if not spec:
+        return ok({"workforce": None, "ecarts": []})
+    return ok({"workforce": spec, "ecarts": ws.validate(spec, {t.tool_id for t in H.cached_tools()} | _builtin_ids())})
+
+
+def _builtin_ids() -> set[str]:
+    from tools.catalog import BUILTIN_TOOLS
+    return {t.tool_id for t in BUILTIN_TOOLS}
+
+
+@router.post("/plans/{pid}/workforce")
+def workforce_build(pid: str, body: WorkforceBody, sess: H.UserSession = Depends(session)):
+    """Construit (ou reutilise si les entrees n'ont pas change) la WorkforceSpec a partir de la conception AG10."""
+    from backend.eia import workforce_spec as ws
+    plan, arch, repo = _arch(sess, pid)
+    if arch is None or arch["status"] != "mesh_valide" or not (arch.get("eia") or {}).get("agents"):
+        raise HTTPException(400, "Concevez d'abord l'EIA (AG10) sur un d\u00e9coupage Data Mesh valid\u00e9.")
+    eia = arch["eia"]
+    spec = _do("WorkforceSpec impossible", lambda: ws.build(
+        plan_id=pid, discovery=plan["discovery"], mesh=arch["mesh"], eia=eia, objectives=body.objectifs,
+        owner=sess.email, previous=eia.get("workforce")))
+    ecarts = ws.validate(spec, {t.tool_id for t in H.cached_tools()} | _builtin_ids())
+    if not spec.get("reutilisee"):
+        _do("Enregistrement impossible", lambda: repo.update_architecture(
+            arch["arch_id"], "eia", {**eia, "workforce": spec}, sess.email))
+    return ok({"workforce": spec, "ecarts": ecarts})
 
 
 class DeployBody(BaseModel):
