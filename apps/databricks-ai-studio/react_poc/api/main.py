@@ -451,6 +451,11 @@ from react_poc.api.transformation_routes import router as transformation_router 
 
 app.include_router(transformation_router)
 
+# --- Lot 4 : Knowledge Center -------------------------------------------------------------------------------------
+from react_poc.api.knowledge_routes import router as knowledge_router  # noqa: E402
+
+app.include_router(knowledge_router)
+
 
 # --- Frontend compile (production : meme port que l'API) ----------------------------------------------------------
 if (WEB_DIST / "assets").is_dir():

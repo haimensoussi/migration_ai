@@ -148,6 +148,18 @@ def knowledge_admin(email: str) -> bool:
     return email.lower() in {x.strip().lower() for x in raw.split(",") if x.strip()}
 
 
+def evaluation_log():
+    """Journal des evaluations du Knowledge Center (meme construction que ui/state)."""
+    from backend.knowledge.evaluation import EvaluationLog
+    return EvaluationLog(app_providers().data, settings().full_name)
+
+
+def agent_extensions():
+    """Collections rattachees aux agents (meme construction que ui/state)."""
+    from backend.agent_extensions import AgentExtensions
+    return AgentExtensions(app_providers().data, settings().full_name)
+
+
 def team_repository():
     from backend.team_repository import TeamRepository
     r = TeamRepository(repository(), publication_service())

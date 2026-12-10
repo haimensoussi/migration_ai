@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { api, type Block, type Etat, type Libelle, type Navigation } from "@/lib/api";
 import { usePageContext } from "@/lib/store";
 import { FindSkills } from "@/pages/TransformationPlan";
+import { KnowledgeCenter } from "@/pages/KnowledgeCenter";
 import { fmt } from "@/lib/utils";
 
 type Row = Record<string, unknown>;
@@ -156,20 +157,7 @@ export function SectorPacks() {
 }
 
 export function Knowledge() {
-  usePageContext({ page: "Knowledge Center" }, ["Quelles collections documentaires puis-je consulter ?"]);
-  const { data, error, loading } = useApi(() => api.get<{ collections: Row[] }>("knowledge"));
-  return (
-    <div>
-      <PageHeader crumbs={[HOME, { label: "Ressources partagées" }, { label: "Knowledge Center" }]} title="Knowledge Center" subtitle="Collections documentaires visibles selon vos droits." />
-      <Status loading={loading} error={error} />
-      {data && (
-        <>
-          <Section title={`Collections (${data.collections.length})`} accent="green"><DataTable rows={data.collections} columns={autoColumns(data.collections, 6)} /></Section>
-          <Planned title="Dépôt, indexation et recherche citée" detail="Création de collections, dépôt et indexation de documents, recherche citée, analyse, évaluation et Knowledge Agent : lot 4 de V1.1." />
-        </>
-      )}
-    </div>
-  );
+  return <KnowledgeCenter />;
 }
 
 // --- Gouvernance ----------------------------------------------------------------------------------------------
