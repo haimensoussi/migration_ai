@@ -54,6 +54,13 @@ def policy_from_env(env: dict | None = None) -> au.Policy | None:
     return au.Policy.from_config(cfg)
 
 
+def autopilot_principals(env: dict | None = None) -> set[str]:
+    """Principaux techniques (service principal du job planifié) autorisés à appeler la route tick sans être
+    propriétaires du plan. Vide par défaut : seul le propriétaire déclenche. Le tick ne modifie jamais la spec."""
+    raw = (env if env is not None else os.environ).get("AI_STUDIO_AUTOPILOT_PRINCIPALS", "")
+    return {x.strip().lower() for x in raw.replace(";", ",").split(",") if x.strip()}
+
+
 def job_allowlist(env: dict | None = None) -> set[int]:
     raw = (env if env is not None else os.environ).get("AI_STUDIO_JOB_ALLOWLIST", "")
     return {int(x) for x in raw.replace(";", ",").split(",") if x.strip().isdigit()}

@@ -1,0 +1,35 @@
+{
+  "_lisez_moi": "MIG08 - definitions PREPAREES, non creees. Creation apres validation : databricks jobs create --json @<objet>. Le planning du job Autopilot est cree EN PAUSE. Remplacer <...>.",
+  "l3_test_job": {
+    "name": "discovery-autopilot-l3-test",
+    "description": "MIG08 : job L3 de recette sans impact metier (lecture seule du CA). Declenche par l'Action Center apres validation humaine.",
+    "max_concurrent_runs": 1,
+    "timeout_seconds": 900,
+    "tasks": [{
+      "task_key": "lecture_kpi",
+      "spark_python_task": {"python_file": "/Workspace/Users/phsi10251@commun.ad.sncf.fr/migration_ai/apps/databricks-ai-studio/ops/autopilot/l3_test_job.py"},
+      "environment_key": "default"
+    }],
+    "environments": [{"environment_key": "default", "spec": {"client": "2"}}],
+    "tags": {"projet": "discovery", "lot": "MIG08", "impact": "aucun"}
+  },
+  "autopilot_tick_job": {
+    "name": "discovery-autopilot-tick",
+    "description": "MIG06 : declenchement quotidien de HAKIM Enterprise Autopilot (route tick unique), OAuth M2M du service principal.",
+    "max_concurrent_runs": 1,
+    "timeout_seconds": 1200,
+    "schedule": {"quartz_cron_expression": "0 0 6 * * ?", "timezone_id": "Europe/Paris", "pause_status": "PAUSED"},
+    "run_as": {"service_principal_name": "<SP_APPLICATION_ID>"},
+    "tasks": [{
+      "task_key": "tick",
+      "spark_python_task": {
+        "python_file": "/Workspace/Users/phsi10251@commun.ad.sncf.fr/migration_ai/apps/databricks-ai-studio/ops/autopilot/tick_job.py",
+        "parameters": ["--app_url", "<URL_APP_DATABRICKS_AI_STUDIO>", "--plan_ids", "tp_c54dea641753", "--job_id", "<JOB_ID_L3_TEST>", "--equipe_kpi", "sales", "--secret_scope", "discovery-autopilot"]
+      },
+      "environment_key": "default"
+    }],
+    "environments": [{"environment_key": "default", "spec": {"client": "2", "dependencies": ["databricks-sdk>=0.33"]}}],
+    "email_notifications": {"on_failure": ["phsi10251@commun.ad.sncf.fr"]},
+    "tags": {"projet": "discovery", "lot": "MIG06"}
+  }
+}

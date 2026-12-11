@@ -847,7 +847,12 @@ def autopilot_tick(body: TickBody, sess: H.UserSession = Depends(session)):
         raise HTTPException(403, "Job hors de la liste blanche (AI_STUDIO_JOB_ALLOWLIST).")
     specs, repo = [], None
     for pid in body.plan_ids:
-        _, arch, repo = _arch(sess, pid)
+        if sess.email.lower() in aps.autopilot_principals():   # job planifié : lecture du plan, jamais de modification
+            _do("Lecture du plan impossible", lambda p=pid: _svc().get(p, sess.email, True))
+            repo = _do("M\u00e9moire EIA indisponible", lambda: _eia_repo(sess))
+            arch = _do("Architecture illisible", lambda p=pid: repo.current_architecture(p))
+        else:
+            _, arch, repo = _arch(sess, pid)
         specs.append(_need_wf(arch)["spec"])
     ctx = sess.tool_context()
     fetch = _do("KPI indisponibles", lambda: aps.kpi_fetcher(ctx, body.equipe_kpi))

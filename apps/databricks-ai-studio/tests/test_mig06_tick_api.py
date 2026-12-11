@@ -132,6 +132,27 @@ def test_running_job_is_verified_on_a_later_slot_before_l3(env):
     assert {s["capacite"]: s["preuve"] for s in r3["etapes"]}["automation"] == "L3"
 
 
+def test_scheduled_principal_can_tick_without_owning_the_plan(live, monkeypatch):
+    c, repo, dc, runs = live
+    c.post("/api/tc/plans/P1/workforce", json={"objectifs": []})
+    c.post("/api/tc/plans/P1/workforce/objectives", json={"objectif": OBJ})
+    c.post(f"/api/tc/plans/P1/workforce/objectives/{OBJ['id']}/validate")
+    assert c.post("/api/tc/plans/P1/workforce/activate").status_code == 200
+    import react_poc.api.host as H
+    H.transformation_service().plan["owner"] = "autre@sncf.fr"
+    assert c.post("/api/tc/autopilot/tick", json={"plan_ids": ["P1"]}).status_code == 403   # ni propriétaire ni robot
+    monkeypatch.setenv("AI_STUDIO_AUTOPILOT_PRINCIPALS", t_l04.USER)
+    r = c.post("/api/tc/autopilot/tick", json={"plan_ids": ["P1"]})
+    assert r.status_code == 200 and r.json()["resultats"][0]["statut"] == "ecart_traite"
+    assert c.post("/api/tc/plans/P1/workforce/rollback").status_code == 403         # le robot ne modifie pas la spec
+
+
+def test_target_scenario_effort_is_rounded_up():
+    from backend.eia import autopilot as ap
+    scen, info = ap._scenarios({}, [{"periode": "2026-12", "valeur": 3.0}], {"ecart": -1.0})
+    assert info["effort_necessaire_pct"] == 33.34 and 3.0 * info["effort_necessaire_pct"] / 100 >= 1.0
+
+
 def test_job_verifier_waits_for_final_state():
     r = Runs()
     chk = aps.job_verifier(r)

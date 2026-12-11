@@ -74,8 +74,17 @@ env:
   #   value: "dataops_dev.ai_studio.kc_chunks_index"
   # V1 L9 (FB62) : jobs Databricks déclenchables par l'Action Center après validation (identifiants séparés par des
   # virgules). Vide = aucun job déclenchable.
+  # MIG08 : renseigner l'identifiant du job L3 de recette (ops/autopilot/l3_test_job.py) une fois le job créé.
   # - name: AI_STUDIO_JOB_ALLOWLIST
-  #   value: ""
+  #   value: "<JOB_ID_L3_TEST>"
+  # MIG03 : autonomie N4 = liste FERMÉE d'actions réversibles (tache, notification) ; absente = N4 fermé.
+  # Un job, un flux ou une action irréversible est refusé (AutonomyError, aucune action exécutée). N5 reste désactivé dans le code.
+  # - name: AI_STUDIO_N4_POLICY
+  #   value: '{"n4": [{"type": "notification", "action": "alerte_ecart"}], "limites": {"missions_par_tick": 5, "actions_n4_par_tick": 3}}'
+  # MIG06 : service principal du job planifié Autopilot (application id), autorisé à appeler POST /api/tc/autopilot/tick
+  # sans être propriétaire du plan (lecture seule de la spec). Vide = seul le propriétaire déclenche.
+  # - name: AI_STUDIO_AUTOPILOT_PRINCIPALS
+  #   value: "<SP_APPLICATION_ID>"
   # V1 L11 (OPT-04) : lectures indépendantes en parallèle (2 à 8). Désactivé : aucun gain mesuré (RK11 -> V1.1).
   # - name: AI_STUDIO_PARALLEL_TOOLS
   #   value: "0"

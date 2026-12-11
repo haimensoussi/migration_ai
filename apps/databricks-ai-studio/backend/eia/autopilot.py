@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
+import math
 from typing import Any, Callable, Iterable
 
 from backend.eia import autonomy as au
@@ -114,7 +115,8 @@ def _scenarios(o: dict, fc_points: list[dict], m: dict) -> tuple[dict | None, di
     fc_total = sum(p["valeur"] for p in fc_points)
     if not fc_points or fc_total <= 0 or m["ecart"] is None:
         return None, {"raison": "aucun mois restant à simuler"}
-    need = max(0.0, -m["ecart"]) / fc_total * 100
+    # arrondi SUPÉRIEUR au centième : un effort arrondi vers le bas laisserait la cible manquée de quelques unités
+    need = math.ceil(max(0.0, -m["ecart"]) / fc_total * 100 * 100 - 1e-9) / 100
     start = fc_points[0]["periode"]
     lib = "Effort sur les mois restants, calculé à partir de l'écart (à valider par le métier)"
     scen = [{"nom": "Tendance actuelle", "hypotheses": [{"libelle": "Aucun effort supplémentaire", "variation_pct": 0,
