@@ -16,7 +16,8 @@ AGENT_ROLES = ("perception", "analyst", "prediction", "alerting", "advisor", "pl
 SEVERITIES = ("info", "attention", "critique")
 ALERT_KINDS = ("metier", "technique")          # anomalie métier ou erreur technique (jamais mélangées)
 FINDING_KINDS = ("kpi", "tendance", "anomalie", "constat")
-TRIGGERS = ("demande", "planifie", "evenement")
+# MIG01 : liste unique des déclencheurs (WorkforceSpec, moteur EIA, autopilote)
+TRIGGERS = ("demande", "planifie", "evenement", "objectif", "workflow", "delegation")
 
 STATUSES = {
     "run": ("en_cours", "termine", "partiel", "echec"),

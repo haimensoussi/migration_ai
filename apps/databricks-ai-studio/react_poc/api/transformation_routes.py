@@ -455,6 +455,23 @@ class WorkforceBody(BaseModel):
     objectifs: list[dict] = []
 
 
+def _wf_doc(arch: dict | None, spec: dict, skills: list[dict]) -> dict:
+    """MIG01 : remplace la spec et les Skills en conservant la version en préparation et l'historique."""
+    from backend.eia import workforce_versions as wv
+    w = wv.normalize((arch or {}).get("workforce"))
+    w.update(spec=spec, skills=list(skills or []))
+    return w
+
+
+def _built_doc(arch: dict | None, spec: dict, skills: list[dict], user: str) -> dict:
+    """Nouvelle conception : si une version est ACTIVE (pilotée), la nouvelle passe en préparation (décision 5)."""
+    from backend.eia import workforce_versions as wv
+    w = wv.normalize((arch or {}).get("workforce"))
+    if (w["spec"] or {}).get("statut") == "active":
+        return wv.stage(w, spec, user)
+    return _wf_doc(arch, spec, skills)
+
+
 def _wf(arch: dict | None) -> tuple[dict | None, list[dict]]:
     w = (arch or {}).get("workforce") or {}
     return w.get("spec"), list(w.get("skills") or [])
@@ -467,7 +484,7 @@ def _save_wf(repo, arch: dict, spec: dict, skills: list[dict], user: str) -> boo
     """
     from backend.eia import skills_engine as se
     _do("Enregistrement impossible", lambda: repo.update_architecture(
-        arch["arch_id"], "workforce", {"spec": spec, "skills": skills}, user))
+        arch["arch_id"], "workforce", _wf_doc(arch, spec, skills), user))
     if arch["status"] != "mesh_valide" or not skills:
         return False
     _do("Enregistrement impossible", lambda: repo.update_architecture(
@@ -506,7 +523,7 @@ def workforce_build(pid: str, body: WorkforceBody, sess: H.UserSession = Depends
     ecarts = ws.validate(spec, {t.tool_id for t in H.cached_tools()} | _builtin_ids())
     if not spec.get("reutilisee"):
         _do("Enregistrement impossible", lambda: repo.update_architecture(
-            arch["arch_id"], "workforce", {"spec": spec, "skills": skills}, sess.email))
+            arch["arch_id"], "workforce", _built_doc(arch, spec, skills, sess.email), sess.email))
     return ok({"workforce": spec, "ecarts": ecarts})
 
 
@@ -671,3 +688,174 @@ def deploy(pid: str, body: DeployBody, sess: H.UserSession = Depends(session)):
         raise HTTPException(400, f"\u00c9chec partiel : {res.get('erreur')}. {res.get('suite') or ''}".strip())
     _do("Changement de statut impossible", lambda: repo.set_architecture_status(arch["arch_id"], "deployee", sess.email))
     return ok({**res, "controles": checks})
+
+
+# --- MIG01 / MIG04 / MIG06 : versions de la WorkforceSpec, objectifs, autopilote HAKIM ------------------------------
+def _need_wf(arch: dict | None) -> dict:
+    from backend.eia import workforce_versions as wv
+    if arch is None or arch["status"] not in WF_STATUSES or not (arch.get("workforce") or {}).get("spec"):
+        raise HTTPException(400, "Construisez d'abord la WorkforceSpec.")
+    return wv.normalize(arch["workforce"])
+
+
+def _put_wf(repo, arch: dict, w: dict, user: str) -> None:
+    _do("Enregistrement impossible", lambda: repo.update_architecture(arch["arch_id"], "workforce", w, user))
+    arch["workforce"] = w
+
+
+def _versioned(fn: Callable[[], Any]) -> Any:
+    from backend.eia import objectives as ob
+    from backend.eia import workforce_versions as wv
+    from backend.eia.autopilot import AutopilotError
+    try:
+        return fn()
+    except (wv.VersionError, ob.ObjectiveError, AutopilotError, PermissionError) as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.get("/plans/{pid}/workforce/employees/{eid}")
+def workforce_employee(pid: str, eid: str, equipe_kpi: str = "sales", sess: H.UserSession = Depends(session)):
+    """Fiche AI Employee : fiche de poste, Business Expertise Profile et Business Autonomy Profile (calculés, aucun appel
+    modèle). Les définitions KPI viennent de la configuration d'équipe quand elle existe ; sinon elles restent des
+    hypothèses à faire valider."""
+    from backend.eia import autonomy as au
+    from backend.eia import autopilot_service as aps
+    from backend.eia import expertise as ex
+    plan, arch, _r = _arch(sess, pid, owner=False)
+    w = _need_wf(arch)
+    spec = w["spec"]
+    emp = next((e for e in spec["employes"] if e["id"] == eid), None)
+    if emp is None:
+        raise HTTPException(404, "AI Employee introuvable.")
+    try:
+        from tools.eia_kpi_tools import _team
+        defs = {k["id"]: {**k, "label": k.get("label")} for k in _team(equipe_kpi).kpis}
+    except Exception:  # noqa: BLE001 - configuration absente : définitions KPI = hypothèses
+        defs = {}
+    prof = ex.build_profile(emp, discovery=(plan or {}).get("discovery"), kpi_defs=defs, skills=w["skills"],
+                            objectives=spec.get("objectifs") or [])
+    pol = _versioned(lambda: aps.policy_from_env()) or au.Policy()
+    mine = lambda coll, key: [x for x in spec.get(coll) or [] if x.get(key) == eid]  # noqa: E731
+    return ok({"employe": emp, "fiche_poste": emp.get("fiche_poste"), "expertise": prof,
+               "autonomie": au.profile(emp, spec, pol), "missions": mine("missions", "employe"),
+               "livrables": mine("livrables", "producteur"),
+               "objectifs": [o for o in spec.get("objectifs") or [] if o["id"] in (emp.get("objectifs") or [])]})
+
+
+@router.get("/plans/{pid}/workforce/versions")
+def workforce_versions(pid: str, sess: H.UserSession = Depends(session)):
+    from backend.eia import workforce_versions as wv
+    _, arch, _r = _arch(sess, pid, owner=False)
+    return ok(wv.summary(_need_wf(arch)))
+
+
+@router.post("/plans/{pid}/workforce/migrate")
+def workforce_migrate(pid: str, sess: H.UserSession = Depends(session)):
+    """WorkforceSpec 1.x -> 2.0 : la 1.x est archivée (retour arrière possible), identifiants conservés."""
+    from backend.eia import workforce_versions as wv
+    _, arch, repo = _arch(sess, pid)
+    w, migrated = wv.migrate(_need_wf(arch), sess.email)
+    if migrated:
+        _put_wf(repo, arch, w, sess.email)
+    return ok({"migree": migrated, **wv.summary(w)})
+
+
+@router.post("/plans/{pid}/workforce/activate")
+def workforce_activate(pid: str, sess: H.UserSession = Depends(session)):
+    """Active la version en préparation (ou la spec courante) si elle est conforme ; l'ancienne est archivée."""
+    from backend.eia import workforce_spec as ws
+    from backend.eia import workforce_versions as wv
+    _, arch, repo = _arch(sess, pid)
+    w = _need_wf(arch)
+    known = {t.tool_id for t in H.cached_tools()} | _builtin_ids()
+    if w["preparation"]:
+        w = _versioned(lambda: wv.activate(w, sess.email, known))
+    elif w["spec"].get("statut") != "active":
+        errs = ws.validate(w["spec"], known)
+        if errs:
+            raise HTTPException(400, "Version non conforme : " + " ; ".join(errs[:5]))
+        w = wv.stage(None, w["spec"], sess.email) | {"skills": w["skills"], "historique": w["historique"]}
+    else:
+        raise HTTPException(400, "Aucune version \u00e0 activer.")
+    _put_wf(repo, arch, w, sess.email)
+    return ok(wv.summary(w))
+
+
+@router.post("/plans/{pid}/workforce/rollback")
+def workforce_rollback(pid: str, sess: H.UserSession = Depends(session)):
+    from backend.eia import workforce_versions as wv
+    _, arch, repo = _arch(sess, pid)
+    w = _versioned(lambda: wv.rollback(_need_wf(arch), sess.email))
+    _put_wf(repo, arch, w, sess.email)
+    return ok(wv.summary(w))
+
+
+class ObjectiveBody(BaseModel):
+    objectif: dict
+
+
+@router.post("/plans/{pid}/workforce/objectives")
+def workforce_objective(pid: str, body: ObjectiveBody, sess: H.UserSession = Depends(session)):
+    """Objectif saisi -> missions et livrables (employ\u00e9s choisis par capacit\u00e9) dans une version en pr\u00e9paration."""
+    from backend.eia import objectives as ob
+    from backend.eia import workforce_versions as wv
+    _, arch, repo = _arch(sess, pid)
+    w = _need_wf(arch)
+    base = w["preparation"] or w["spec"]
+    plan = _versioned(lambda: ob.decompose(body.objectif, base))
+    w = wv.stage(w, ob.apply(base, plan), sess.email)
+    _put_wf(repo, arch, w, sess.email)
+    return ok({"objectif": plan["objectif"], "missions": plan["missions"], "non_couvert": plan["non_couvert"],
+               "manager": plan["manager"], **wv.summary(w)})
+
+
+@router.post("/plans/{pid}/workforce/objectives/{oid}/validate")
+def workforce_objective_validate(pid: str, oid: str, sess: H.UserSession = Depends(session)):
+    """D\u00e9cision humaine : seul un objectif valid\u00e9 est pilot\u00e9 par l'autopilote."""
+    from backend.eia import autopilot as ap
+    from backend.eia import workforce_versions as wv
+    _, arch, repo = _arch(sess, pid)
+    w = _need_wf(arch)
+    hit = False
+    for part in ("spec", "preparation"):
+        if w[part] and any(o["id"] == oid for o in w[part].get("objectifs") or []):
+            w[part] = _versioned(lambda p=part: ap.validate_objective(w[p], oid, sess.email))
+            hit = True
+    if not hit:
+        raise HTTPException(404, "Objectif introuvable.")
+    _put_wf(repo, arch, w, sess.email)
+    return ok(wv.summary(w))
+
+
+class TickBody(BaseModel):
+    plan_ids: list[str]
+    equipe_kpi: str = "sales"              # configuration d'\u00e9quipe qui d\u00e9finit les KPI (config/teams)
+    job_id: int | None = None              # job autoris\u00e9 (AI_STUDIO_JOB_ALLOWLIST) propos\u00e9 en N3
+
+
+@router.post("/autopilot/tick")
+def autopilot_tick(body: TickBody, sess: H.UserSession = Depends(session)):
+    """Route tick unique (job planifi\u00e9 ou d\u00e9clenchement manuel) : objectifs valid\u00e9s des versions actives."""
+    from backend.eia import autonomy as au
+    from backend.eia import autopilot as ap
+    from backend.eia import autopilot_service as aps
+    from backend.eia import deliverables as dl
+    from backend.runtime.artifacts import ArtifactStore
+    if not body.plan_ids or len(body.plan_ids) > 10:
+        raise HTTPException(400, "De 1 \u00e0 10 plans par d\u00e9clenchement.")
+    if body.job_id is not None and body.job_id not in aps.job_allowlist():
+        raise HTTPException(403, "Job hors de la liste blanche (AI_STUDIO_JOB_ALLOWLIST).")
+    specs, repo = [], None
+    for pid in body.plan_ids:
+        _, arch, repo = _arch(sess, pid)
+        specs.append(_need_wf(arch)["spec"])
+    ctx = sess.tool_context()
+    fetch = _do("KPI indisponibles", lambda: aps.kpi_fetcher(ctx, body.equipe_kpi))
+    aw = sess.active_workspace()
+    res = _do("Autopilote indisponible", lambda: ap.tick(
+        specs, fetch_for=lambda s: fetch, user=sess.email, ledger=au.TickLedger(repo),
+        policy=aps.policy_from_env() or au.Policy(),
+        registry=dl.DeliverableRegistry(ArtifactStore(H.app_providers().data, H.settings().full_name)),
+        action_center=sess.action_center(), job_action={"job_id": body.job_id} if body.job_id else None,
+        workspace_key=aw.workspace.key if aw else "", verifier=aps.job_verifier(getattr(ctx, "jobs", None))))
+    return ok(res)

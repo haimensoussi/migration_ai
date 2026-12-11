@@ -15,19 +15,21 @@ Phase 2 : workspace_id et org_ref sont prévus dans le contrat, sans développem
 """
 from __future__ import annotations
 
+import copy
 import json
 from typing import Any, Iterable
 
 from backend.eia import agent_models as am
 from backend.eia import org_designer as od
-from backend.eia.contracts import fingerprint
+from backend.eia.contracts import TRIGGERS, fingerprint
 
-SPEC_VERSION = "1.0"
+# 2.0 (MIG01) : AI Employee = fiche de poste + Business Expertise Profile + Business Autonomy Profile ; N4 encadré.
+SPEC_VERSION = "2.0"
 ORIGINS = ("decouvert", "deduit", "hypothese", "saisi")
 PILLARS = ("RUN", "TRANSFORM", "GROW")
 MISSION_TYPES = ("ponctuelle", "recurrente", "evenementielle")
-TRIGGERS = ("demande", "planifie", "evenement", "objectif", "workflow", "delegation")
-AUTONOMY = ("N0", "N1", "N2", "N3")
+AUTONOMY = ("N0", "N1", "N2", "N3", "N4")    # N4 : actions réversibles préautorisées (backend.eia.autonomy)
+AUTONOMY_DISABLED = ("N5",)
 PROOFS = ("L0", "L1", "L2", "L3")      # texte, calcul, préparation, action réelle
 CAP_STATUS = ("disponible", "partiel", "a_construire")
 
@@ -305,6 +307,9 @@ def build(*, plan_id: str, discovery: dict, mesh: dict, eia: dict, objectives: A
                 prior = [d for d in ups if step_of.get(d["mission"], 0) < step_of.get(m["id"], 0)]
                 m["entree"]["livrables_amont"] = sorted(set(m["entree"]["livrables_amont"]) | {d["id"] for d in prior})
                 m["dependances"] = sorted(set(m["dependances"]) | {d["mission"] for d in prior})
+    for e in employees.values():                       # MIG01 : fiche de poste ; profils remplis par MIG02 / MIG03
+        e["fiche_poste"] = job_description(e)
+        e["expertise"], e["autonomie_profil"] = {}, {}
     objs = _objectives(objectives, mesh, eia)
     for o in objs:
         o["employes"] = o["employes"] or [k for k, e in employees.items()
@@ -380,6 +385,8 @@ def validate(spec: dict, known_tools: Iterable[str] | None = None) -> list[str]:
             errs.append(f"{m['id']} : type, déclencheur ou autonomie hors contrat")
         if m["autonomie"] == "N3" and "validation humaine" not in m["approbation"]:
             errs.append(f"{m['id']} : exécution N3 sans validation humaine")
+        if m["autonomie"] == "N4" and "préautorisé" not in m["approbation"]:
+            errs.append(f"{m['id']} : N4 sans périmètre préautorisé")
         errs += [f"{m['id']} : dépendance inconnue {d}" for d in m["dependances"] if d not in mis]
     for d in spec["livrables"]:
         if d["producteur"] not in emp or d["mission"] not in mis:
@@ -394,4 +401,31 @@ def validate(spec: dict, known_tools: Iterable[str] | None = None) -> list[str]:
             errs.append(f"{o['id']} : objectif parent inconnu")
         if o.get("valeur_cible") is not None and o.get("origine") != "saisi":
             errs.append(f"{o['id']} : valeur cible non fournie par l'utilisateur")
+    if str(spec.get("spec_version")) == SPEC_VERSION:
+        errs += [f"{e['id']} : fiche de poste absente" for e in spec["employes"] if not e.get("fiche_poste")]
     return errs
+
+
+def job_description(e: dict) -> dict:
+    """Fiche de poste déduite de la conception (aucun métier codé) : identité, rôle, responsabilités, périmètre."""
+    ctx = e.get("contexte") or {}
+    return {"intitule": e.get("role_metier") or (e.get("identite") or {}).get("nom") or e["id"],
+            "role": "AI Manager" if e.get("role") == "manager" else "AI Employee",
+            "responsabilites": list(e.get("responsabilites") or []), "perimetre": list(ctx.get("domaines") or []),
+            "donnees": list(ctx.get("tables") or []), "kpi": list(e.get("kpi") or []),
+            "capacites": list(e.get("capacites") or []), "manager": e.get("manager", ""),
+            "template": e.get("template"), "template_nom": e.get("template_nom"), "origine": "deduit"}
+
+
+def upgrade(spec: dict) -> dict:
+    """Migration 1.x -> 2.0 sans perte (identifiants, missions, livrables conservés) ; idempotente."""
+    if str(spec.get("spec_version")) == SPEC_VERSION:
+        return spec
+    s = copy.deepcopy(spec)
+    for e in s.get("employes") or []:
+        e.setdefault("fiche_poste", job_description(e))
+        e.setdefault("expertise", {})
+        e.setdefault("autonomie_profil", {})
+    s["migration"] = {"de": spec.get("spec_version"), "vers": SPEC_VERSION}
+    s["spec_version"] = SPEC_VERSION
+    return s

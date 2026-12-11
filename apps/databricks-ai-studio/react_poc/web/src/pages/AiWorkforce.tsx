@@ -1,6 +1,8 @@
-/** EIA Factory L04 : AI Workforce d'un plan, en quatre onglets (Discovery, AI Workforce Architecture, Simulation &
- *  Validation, Build & Deploy) et trois actions principales : choisir le domaine, valider l'architecture, construire.
- *  Toutes les règles restent dans le Core (routes /api/tc/.../workforce) ; aucune valeur n'est calculée ici. */
+/** EIA Factory L04 + MIG07 : Autonomous AI Workforce d'un plan, en quatre onglets (Discovery, AI Workforce Architecture,
+ *  Simulation & Validation, Build & Deploy). MIG07 : organigramme dynamique, fiche AI Employee (fiche de poste, template,
+ *  expertise, autonomie, objectifs, missions, livrables, outils, KPI, gouvernance), objectifs mesurables validés par un
+ *  humain, versions de la WorkforceSpec et autopilote HAKIM (route tick). Toutes les règles restent dans le Core
+ *  (routes /api/tc/.../workforce et /api/tc/autopilot/tick) ; aucune valeur n'est calculée ici. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -68,18 +70,133 @@ function DiscoveryTab({ x }: { x: X }) {
 }
 
 /* ---------------------------------------------- 2. AI Workforce Architecture ------------------------------------ */
+const SEC: Record<string, string> = { donnees: "Données", connaissances: "Connaissances", semantique: "Sémantique / KPI", regles: "Règles",
+  processus: "Processus", experience: "Expérience", objectifs: "Objectifs", contraintes: "Contraintes" };
+const KSTAT: Record<string, string> = { confirme: "Confirmé", hypothese: "Hypothèse", valide_expert: "Validé par un expert", rejete: "Rejeté" };
+const OSTAT: Record<string, string> = { a_valider: "À valider", valide: "Validé" };
+
+/** Organigramme dynamique : HAKIM, puis chaque équipe (AI Manager et AI Employees) ; un clic ouvre la fiche. */
+function OrgChart({ s, sel, onSel }: { s: R; sel: string; onSel: (id: string) => void }) {
+  const emps: Record<string, R> = Object.fromEntries((s.employes as R[]).map((e) => [e.id, e]));
+  const teams = (s.equipes ?? []) as R[];
+  const placed = new Set(teams.flatMap((t) => [t.manager, ...(t.membres ?? [])]));
+  const others = (s.employes as R[]).filter((e) => !placed.has(e.id)).map((e) => e.id as string);
+  const chip = (id: string) => {
+    const e = emps[id];
+    if (!e) return null;
+    const f = (e.fiche_poste ?? {}) as R;
+    return (
+      <button key={id} type="button" onClick={() => onSel(id)}
+        className={`min-w-[10rem] rounded-md border px-2 py-1 text-left text-xs ${sel === id ? "border-ink bg-ink/5" : "border-hair bg-white"}`}>
+        <div className="font-semibold">{f.intitule ?? e.role_metier ?? id}</div>
+        <div className="text-xxs text-muted">{f.role ?? (e.role === "manager" ? "AI Manager" : "AI Employee")} · {e.template} · {(e.missions ?? []).length} mission(s)</div>
+      </button>
+    );
+  };
+  return (
+    <div className="space-y-3">
+      <div className="text-center"><span className="rounded-md border border-ink px-3 py-1 text-xs font-semibold">HAKIM · Enterprise Autopilot</span></div>
+      {teams.map((t) => (
+        <div key={t.id} className="rounded-md border border-hair p-2">
+          <div className="mb-1 text-xxs text-muted">{t.nom} · domaine {t.domaine}</div>
+          <div className="flex justify-center">{chip(t.manager)}</div>
+          <div className="mt-2 flex flex-wrap justify-center gap-2">{(t.membres ?? []).map((m: string) => chip(m))}</div>
+        </div>
+      ))}
+      {others.length > 0 && <div className="rounded-md border border-dashed border-hair p-2"><div className="mb-1 text-xxs text-muted">Hors équipe</div>
+        <div className="flex flex-wrap gap-2">{others.map((m) => chip(m))}</div></div>}
+    </div>
+  );
+}
+
+/** Fiche AI Employee : calculée par le Core (GET .../workforce/employees/{id}), aucune valeur dérivée ici. */
+function EmployeeCard({ pid, eid, onClose }: { pid: string; eid: string; onClose: () => void }) {
+  const { data, error, loading } = useApi(() => api.get<R>(`tc/plans/${pid}/workforce/employees/${encodeURIComponent(eid)}`), [pid, eid]);
+  const d = data as R | null;
+  const f = (d?.fiche_poste ?? {}) as R;
+  const ex = (d?.expertise ?? {}) as R;
+  const au = (d?.autonomie ?? {}) as R;
+  const e = (d?.employe ?? {}) as R;
+  const h = (t: string) => <h4 className="mt-3 text-xs font-semibold">{t}</h4>;
+  return (
+    <Section title={`Fiche AI Employee · ${f.intitule ?? eid}`} accent="green" right={<Button size="sm" variant="outline" onClick={onClose}>Fermer</Button>}>
+      <Status loading={loading} error={error} />
+      {d && (
+        <>
+          <div className="grid gap-3 text-xs md:grid-cols-2">
+            <div><b>Fiche de poste</b><p>{f.role} · manager : {f.manager || "—"}</p><p>Responsabilités : {list(f.responsabilites) || "—"}</p>
+              <p>Périmètre : {list(f.perimetre) || "—"} · données : {(f.donnees ?? []).length} table(s)</p></div>
+            <div><b>Agent Template</b><p>{e.template} · {e.template_nom} (statut {e.statut_template})</p><p>Capacités : {list(e.capacites)}</p>
+              <p>Outils : {list(e.outils) || "—"}</p><p>KPI : {list(e.kpi) || "—"}</p></div>
+          </div>
+          {h(`Business Expertise · ${ex.maitrise ? "maîtrisée" : "incomplète"}`)}
+          <DataTable rows={Object.entries(ex.couverture ?? {}).map(([k, n]) => ({ Section: SEC[k] ?? k, Éléments: n }))} columns={cols(["Section", "Éléments"])} />
+          <p className="text-xxs text-muted">{Object.entries(ex.statuts ?? {}).map(([k, n]) => `${KSTAT[k] ?? k} : ${n}`).join(" · ")}</p>
+          {(ex.lacunes ?? []).length > 0 && <Note tone="warn">À compléter par un expert : {(ex.lacunes as R[]).slice(0, 5).map((q) => q.question).join(" ; ")}</Note>}
+          {h("Business Autonomy")}
+          <p className="text-xs">Déclencheurs : {list(au.declencheurs) || "—"} · missions récurrentes {(au.missions_recurrentes ?? []).length} · événementielles {(au.missions_evenementielles ?? []).length}</p>
+          <p className="text-xs">N4 préautorisé : {list(au.permissions?.n4) || "aucun"} · N5 : {au.n5} · escalade : {au.escalade}</p>
+          <p className="text-xxs text-muted">Validation humaine : {au.validation_humaine}. Limites : {Object.entries(au.limites ?? {}).map(([k, v]) => `${k} ${v}`).join(", ")}</p>
+          {h("Objectifs")}
+          <DataTable rows={((d.objectifs ?? []) as R[]).map((o) => ({ Objectif: o.description || o.id, KPI: o.kpi_ref || "—", Statut: OSTAT[o.statut] ?? o.statut, Origine: o.origine }))} columns={cols(["Objectif", "KPI", "Statut", "Origine"])} />
+          {h("Missions")}
+          <DataTable rows={((d.missions ?? []) as R[]).map((m) => ({ Mission: m.id, Étape: m.etape, Déclencheur: m.declencheur, Autonomie: m.autonomie, Approbation: m.approbation }))} columns={cols(["Mission", "Étape", "Déclencheur", "Autonomie", "Approbation"])} />
+          {h("Livrables")}
+          <DataTable rows={((d.livrables ?? []) as R[]).map((l) => ({ Livrable: l.nom, Capacité: l.capacite, "Preuve cible": PREUVE[l.preuve_cible] ?? l.preuve_cible, Statut: l.statut }))} columns={cols(["Livrable", "Capacité", "Preuve cible", "Statut"])} />
+          {h("Gouvernance")}
+          <p className="text-xs">Déployable : {e.gouvernance?.deployable ? "oui" : "non"}{e.gouvernance?.raison ? ` (${e.gouvernance.raison})` : ""}</p>
+          <p className="text-xxs text-muted">Historique d'activité : livrables publiés par l'autopilote (onglet Build &amp; Deploy) ; pas encore de vue par employé.</p>
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** Objectif mesurable saisi par un humain (aucune cible proposée par l'interface), puis validé avant pilotage. */
+function ObjectivesPanel({ x }: { x: X }) {
+  const empty = { description: "", kpi_ref: "", variation_cible_pct: "", reference_debut: "", reference_fin: "", cible_debut: "", cible_fin: "", kpi_dimensions: "" };
+  const [o, setO] = useState<R>(empty);
+  const objs = ((x.spec?.objectifs ?? []) as R[]).filter((y) => y.origine === "saisi");
+  const pct = Number(o.variation_cible_pct);
+  const ok = o.kpi_ref.trim() && o.variation_cible_pct !== "" && !Number.isNaN(pct) && o.reference_debut && o.reference_fin && o.cible_debut && o.cible_fin;
+  const field = (k: string, ph: string) => <Input placeholder={ph} value={o[k]} onChange={(e) => setO({ ...o, [k]: e.target.value })} />;
+  return (
+    <Section title="Business Objectives" right={<span className="text-xxs text-muted">Cible saisie par un humain ; pilotée seulement après validation.</span>}>
+      {objs.length > 0 && <DataTable rows={objs.map((y) => ({ Objectif: y.description || y.id, KPI: y.kpi_ref, "Cible %": y.variation_cible_pct ?? "—", Période: y.cible_debut ? `${y.cible_debut} → ${y.cible_fin}` : "—",
+        Statut: OSTAT[y.statut] ?? y.statut, "Validé par": y.valide_par || "—", _id: y.id, _st: y.statut }))}
+        columns={[...cols(["Objectif", "KPI", "Cible %", "Période", "Statut", "Validé par"]), { key: "Action", label: "Action",
+          render: (r: R) => (x.owner && r._st !== "valide" ? <Button size="sm" variant="outline" disabled={x.busy}
+            onClick={() => x.act(api.post(`tc/plans/${x.pid}/workforce/objectives/${encodeURIComponent(r._id)}/validate`, {}), "Objectif validé.")}>Valider</Button> : "—") }]} />}
+      {x.owner && (
+        <div className="mt-2 grid grid-cols-1 gap-1 md:grid-cols-4">
+          {field("description", "Objectif (ex. CA des commandes +15 %)")}{field("kpi_ref", "KPI (ex. ca_ht)")}{field("variation_cible_pct", "Variation cible en %")}
+          {field("kpi_dimensions", "KPI de déclinaison (ex. ca_ht_region)")}{field("reference_debut", "Référence début AAAA-MM")}{field("reference_fin", "Référence fin AAAA-MM")}
+          {field("cible_debut", "Période cible début AAAA-MM")}{field("cible_fin", "Période cible fin AAAA-MM")}
+          <div className="md:col-span-4"><Confirm label="Ajouter l'objectif" disabled={x.busy || !ok}
+            ask="Décomposer l'objectif en missions dans une nouvelle version en préparation (à activer dans Build & Deploy) ?"
+            onOk={() => { x.act(api.post(`tc/plans/${x.pid}/workforce/objectives`, { objectif: { ...o, variation_cible_pct: pct,
+              kpi_dimensions: String(o.kpi_dimensions).split(",").map((k) => k.trim()).filter(Boolean) } }), "Objectif ajouté à la version en préparation."); setO(empty); }} /></div>
+        </div>
+      )}
+      <p className="mt-1 text-xxs text-muted">L'objectif est une cible métier, pas un résultat acquis. Un objectif ajouté apparaît ici après activation de sa version.</p>
+    </Section>
+  );
+}
+
 function ArchitectureTab({ x }: { x: X }) {
   const [model, setModel] = useState(false);
   const [journal, setJournal] = useState<R[]>([]);
+  const [sel, setSel] = useState("");
   if (!x.spec) return <NoSpec x={x} />;
   const s = x.spec;
   const cov = (s.couverture ?? {}) as R;
   return (
     <>
-      <Section title="Employés IA" accent="purple" right={<span className="text-xxs text-muted">{(s.employes ?? []).length} employés · {(s.equipes ?? []).length} équipe(s)</span>}>
-        <DataTable rows={(s.employes as R[]).map((e) => ({ Employé: e.id, Modèle: `${e.template} ${e.template_nom ?? ""}`, Rôle: e.role || "employé", Capacités: list(e.capacites), Skills: (e.skills ?? []).length, Mutualisé: e.mutualise ? "oui" : "non", Origine: e.origine }))}
-          columns={cols(["Employé", "Modèle", "Rôle", "Capacités", "Skills", "Mutualisé", "Origine"])} />
+      <Section title="AI Workforce · organigramme" accent="purple" right={<span className="text-xxs text-muted">{(s.employes ?? []).length} AI Employees · {(s.equipes ?? []).length} équipe(s) · spec {s.spec_version} v{s.version} ({s.statut})</span>}>
+        <OrgChart s={s} sel={sel} onSel={setSel} />
       </Section>
+      {sel && <EmployeeCard pid={x.pid} eid={sel} onClose={() => setSel("")} />}
+      <ObjectivesPanel x={x} />
       <Section title="Missions et livrables">
         <DataTable rows={(s.missions as R[]).map((m) => ({ Mission: m.id, Employé: m.employe, Étape: m.etape, Autonomie: m.autonomie, Approbation: m.approbation, Dépend: (m.dependances ?? []).length }))}
           columns={cols(["Mission", "Employé", "Étape", "Autonomie", "Approbation", "Dépend"])} />
@@ -208,6 +325,61 @@ function SimulationTab({ x }: { x: X }) {
 }
 
 /* ---------------------------------------------- 4. Build & Deploy ----------------------------------------------- */
+function VersionsPanel({ x }: { x: X }) {
+  const v = useApi(() => api.get<R>(`tc/plans/${x.pid}/workforce/versions`), [x.pid, x.spec?.version, x.spec?.statut]);
+  const d = v.data as R | null;
+  const go = (path: string, okMsg: string) => x.act(api.post(`tc/plans/${x.pid}/workforce/${path}`, {}).then(() => v.reload()), okMsg);
+  return (
+    <Section title="Versions de la WorkforceSpec" right={<span className="text-xxs text-muted">Seule la version active est pilotée ; retour arrière toujours possible.</span>}>
+      <Status loading={v.loading} error={v.error} />
+      {d && <p className="text-xs">Active : {d.active ? `${d.active.spec_version} v${d.active.version}` : "—"} · en préparation : {d.preparation ? `${d.preparation.spec_version} v${d.preparation.version}` : "aucune"}</p>}
+      {d && (d.historique ?? []).length > 0 && <DataTable rows={(d.historique as R[]).map((h) => ({ Version: `${h.spec_version} v${h.version}`, Archivée: h.archive_le, Par: h.par, Motif: h.motif }))} columns={cols(["Version", "Archivée", "Par", "Motif"])} />}
+      {x.owner && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Confirm label="Migrer vers 2.0" disabled={x.busy || x.spec?.spec_version === "2.0"} ask="Migrer la WorkforceSpec 1.x vers 2.0 (la 1.x est archivée, réversible) ?" onOk={() => go("migrate", "Migration effectuée.")} />
+          <Confirm label="Activer" disabled={x.busy || (!d?.preparation && x.spec?.statut === "active")} ask="Activer cette version (contrôle de conformité, l'ancienne est archivée) ?" onOk={() => go("activate", "Version activée.")} />
+          <Confirm label="Retour arrière" disabled={x.busy || !(d?.historique ?? []).length} ask="Restaurer la version archivée précédente ?" onOk={() => go("rollback", "Version précédente restaurée.")} />
+        </div>
+      )}
+    </Section>
+  );
+}
+
+const APSTAT: Record<string, string> = { ecart_traite: "Écart détecté et traité", sous_controle: "Sous contrôle", projection_incomplete: "Projection incomplète",
+  deja_traite: "Déjà traité sur ce créneau", ignore: "Ignoré (objectif non validé)", erreur_technique: "Erreur technique", arrete_par_garde_fou: "Arrêté par un garde-fou" };
+
+/** Autopilote HAKIM : même route que le job planifié (POST /api/tc/autopilot/tick). */
+function AutopilotPanel({ x }: { x: X }) {
+  const [job, setJob] = useState("");
+  const [res, setRes] = useState<R | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const run = () => {
+    setBusy(true); setErr("");
+    api.post<R>("tc/autopilot/tick", { plan_ids: [decodeURIComponent(x.pid)], ...(job.trim() ? { job_id: Number(job) } : {}) })
+      .then(setRes).catch((e: Error) => setErr(e.message)).finally(() => setBusy(false));
+  };
+  return (
+    <Section title="HAKIM · Enterprise Autopilot" accent="purple" right={<span className="text-xxs text-muted">CAPTER → COMPRENDRE → PRÉDIRE → ARBITRER → DÉCIDER → EXÉCUTER → APPRENDRE</span>}>
+      <p className="text-xs">En production, un job planifié appelle cette route sans utilisateur. Ici, déclenchement manuel du même cycle : objectifs validés de la version active uniquement ; une action N3 attend votre décision dans le Decision Center.</p>
+      {err && <Note tone="warn">{err}</Note>}
+      {x.owner && <div className="mt-2 flex gap-2"><Input placeholder="Job autorisé à proposer en N3 (identifiant, facultatif)" value={job} onChange={(e) => setJob(e.target.value)} />
+        <Button size="sm" disabled={busy || (job.trim() !== "" && Number.isNaN(Number(job)))} onClick={run}>Déclencher</Button></div>}
+      {res && ((res.resultats ?? []) as R[]).map((r) => (
+        <div key={r.objectif} className="mt-3">
+          <p className="text-xs"><b>{r.objectif}</b> : {APSTAT[r.statut] ?? r.statut}{r.raison ? ` (${r.raison})` : ""}{r.erreur ? ` · ${r.erreur}` : ""}</p>
+          {r.mesure && <p className="text-xs">Cible {r.mesure.cible} · réel {r.mesure.reel?.valeur} (données) · projection {r.mesure.projection?.valeur} (réel + prévision) · écart {r.mesure.ecart} ({r.mesure.ecart_pct} %)</p>}
+          {(r.etapes ?? []).length > 0 && <DataTable rows={(r.etapes as R[]).map((s) => ({ Étape: s.etape ?? "—", Capacité: s.capacite, Employé: s.employe ?? "—", Preuve: s.preuve ? PREUVE[s.preuve] ?? s.preuve : "—", Version: s.version ?? "—", Statut: s.statut }))}
+            columns={cols(["Étape", "Capacité", "Employé", "Preuve", "Version", "Statut"])} />}
+          {(r.actions ?? []).length > 0 && <DataTable rows={(r.actions as R[]).map((a) => ({ Action: a.action_id, Niveau: a.niveau, Statut: a.statut, Décision: a.decision_id ?? "—" }))} columns={cols(["Action", "Niveau", "Statut", "Décision"])} />}
+          {(r.suivi ?? []).length > 0 && <DataTable rows={(r.suivi as R[]).map((f) => ({ Action: f.action_id, Statut: f.statut, Preuve: f.preuve ? PREUVE[f.preuve] ?? f.preuve : "—", Vérification: f.verification?.etat ?? "—" }))} columns={cols(["Action", "Statut", "Preuve", "Vérification"])} />}
+          {r.synthese && <p className="text-xxs text-muted">Synthèse publiée : {r.synthese} · collaborateurs : {list(r.collaborateurs)}</p>}
+        </div>
+      ))}
+    </Section>
+  );
+}
+
 function BuildTab({ x }: { x: X }) {
   const [q, setQ] = useState("");
   const [res, setRes] = useState<R | null>(null);
@@ -220,6 +392,8 @@ function BuildTab({ x }: { x: X }) {
         <p className="mt-2 text-xs">La construction crée les agents et les équipes en brouillon avec les contrôles existants (AG09), dans l'onglet{" "}
           <Link className="underline" to={`/transform/plans/${x.pid}`}>Deployment du Transformation Center</Link>. La publication reste une décision d'administrateur.</p>
       </Section>
+      <VersionsPanel x={x} />
+      <AutopilotPanel x={x} />
       <Section title="Essai d'exécution (calculs déterministes et réutilisation uniquement)">
         {err && <Note tone="warn">{err}</Note>}
         <div className="flex gap-2"><Input placeholder="Demande" value={q} onChange={(e) => setQ(e.target.value)} />

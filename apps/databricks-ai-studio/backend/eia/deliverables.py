@@ -87,15 +87,58 @@ class DeliverableRegistry:
         r, p = max(ok, key=lambda x: x[1].get("produit_le", ""))
         return {**p, "ref": r["ref"]}
 
-    def mark_reused(self, ref: str, by: str, mission: str = "", now: dt.datetime | None = None) -> None:
-        """Historique de réutilisation (même artefact, payload mis à jour)."""
+    def _row(self, ref: str) -> tuple[dict, dict]:
         aid = ref.replace("art://", "")
         rows = self.store.data.query(f"SELECT * FROM {self.store.t} WHERE artifact_id = :a", {"a": aid}).get("rows") or []
         if not rows:
             raise DeliverableError(f"Livrable introuvable : {ref}")
         row = dict(rows[0])
-        p = json.loads(row.get("payload_json") or "{}")
-        p.setdefault("reutilisations", []).append({"par": by, "mission": mission, "le": _iso(now or _now())})
-        row["payload_json"] = json.dumps(p, ensure_ascii=False, default=str)
+        return row, json.loads(row.get("payload_json") or "{}")
+
+    def _put(self, row: dict, payload: dict) -> None:
+        row["payload_json"] = json.dumps(payload, ensure_ascii=False, default=str)
         row.pop("ref", None)
         self.store.data.upsert(self.store.t, [row], keys=["artifact_id"])
+
+    def mark_reused(self, ref: str, by: str, mission: str = "", now: dt.datetime | None = None) -> None:
+        """Historique de réutilisation (même artefact, payload mis à jour)."""
+        row, p = self._row(ref)
+        p.setdefault("reutilisations", []).append({"par": by, "mission": mission, "le": _iso(now or _now())})
+        self._put(row, p)
+
+    # -- MIG04 : versions, validation, traçabilité -------------------------------------------------------------
+    def versions(self, deliverable_id: str, user: str, workspace_keys: Iterable[str] | None = None) -> list[dict]:
+        """Versions publiées d'un livrable (la plus récente d'abord), avec leur référence."""
+        out = [{**p, "ref": r["ref"]} for r, p in self._records(user, workspace_keys) if p.get("id") == deliverable_id]
+        return sorted(out, key=lambda p: (int(p.get("version") or 0), p.get("produit_le", "")), reverse=True)
+
+    def publish_version(self, record: dict, owner: str, workspace_key: str = "", visibility: str = "workspace",
+                        workspace_keys: Iterable[str] | None = None) -> dict:
+        """Nouvelle version (n+1) : l'ancienne reste consultable et est référencée (remplace)."""
+        prev = self.versions(record["id"], owner, workspace_keys if workspace_keys is not None else
+                             ([workspace_key] if workspace_key else None))
+        rec = {**record, "version": int(prev[0].get("version") or 0) + 1 if prev else 1,
+               "remplace": prev[0]["ref"] if prev else ""}
+        return {**rec, "ref": self.publish(rec, owner, workspace_key, visibility)["ref"]}
+
+    def decide(self, ref: str, verdict: str, by: str, motif: str = "", now: dt.datetime | None = None) -> dict:
+        """Niveau de validation d'un livrable : valide ou rejete (motif obligatoire), historisé."""
+        if verdict not in ("valide", "rejete"):
+            raise DeliverableError("Verdict : valide ou rejete.")
+        if verdict == "rejete" and not motif.strip():
+            raise DeliverableError("Motif obligatoire pour un rejet.")
+        row, p = self._row(ref)
+        if p.get("producteur") and p["producteur"] == by:
+            raise DeliverableError("Le producteur ne valide pas son propre livrable.")
+        p.setdefault("validations", []).append({"de": p.get("validation"), "vers": verdict, "par": by, "motif": motif,
+                                                "le": _iso(now or _now())})
+        p["validation"] = verdict
+        self._put(row, p)
+        return {**p, "ref": ref}
+
+
+def lineage(record: dict) -> dict:
+    """Traçabilité d'un livrable produit : producteur, mission, objectif, sources, hypothèses, version, validation."""
+    return {k: record.get(k) for k in ("id", "producteur", "mission", "objectif", "sources", "hypotheses", "version",
+                                       "remplace", "produit_le", "preuve", "validation", "valide_jusqu_au",
+                                       "dependances")}

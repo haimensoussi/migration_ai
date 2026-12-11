@@ -44,6 +44,7 @@ class ActionCenter:
     table: Callable[[str], str]
     decisions: Any                                   # backend.decisions.DecisionCenter
     executors: dict = field(default_factory=dict)    # kind -> fn(action, user) -> résultat (FB62)
+    n4_policy: Any = None                            # MIG03 : backend.eia.autonomy.Policy ; None = N4 fermé
 
     # -- lecture ---------------------------------------------------------------------------------------------
     def _rows(self, t: str, where: str = "", params: Mapping | None = None, limit: int = 500) -> list[dict]:
@@ -85,8 +86,13 @@ class ActionCenter:
 
     def propose(self, *, title: str, kind: str, level: str, user: str, decision_id: str = "", payload: Mapping | None = None,
                 mission_id: str = "", workspace_key: str = "") -> dict:
+        if level == "N5":
+            raise ProviderConfigError("N5 (adaptation autonome) est désactivé.")
         if level == "N4":
-            raise ProviderConfigError("N4 (exécution dans un cadre de politique) n'est pas ouvert en V1 (V5).")
+            if self.n4_policy is None:
+                raise ProviderConfigError("N4 (exécution dans un cadre de politique) n'est pas ouvert : aucune politique.")
+            return self._run_n4(title=title, kind=kind, user=user, payload=payload, mission_id=mission_id,
+                                workspace_key=workspace_key, decision_id=decision_id)
         if level not in LEVELS or kind not in KINDS:
             raise ProviderConfigError(f"Niveau {level!r} ou type {kind!r} inconnu.")
         if not user:
@@ -102,6 +108,41 @@ class ActionCenter:
         if level == "N3":
             row["decision_id"] = self._submit(row, user)["decision_id"]
         return self._save(row, "proposee", user, f"{LEVELS[level]} · {KINDS[kind]}")
+
+    def _run_n4(self, *, title: str, kind: str, user: str, payload: Mapping | None, mission_id: str,
+                workspace_key: str, decision_id: str) -> dict:
+        """MIG03 : action réversible préautorisée (liste fermée) exécutée sans validation unitaire, tracée en ligne.
+
+        Le contrôle est fait par le code (Policy.authorize) : un type non réversible ou hors liste est refusé.
+        """
+        from backend.eia.autonomy import AutonomyError
+        if kind not in KINDS:
+            raise ProviderConfigError(f"Type {kind!r} inconnu.")
+        if not user:
+            raise DataPermissionError("Action sans demandeur identifié.")
+        p = dict(payload or {})
+        try:
+            self.n4_policy.authorize("N4", kind, str(p.get("action") or ""))
+        except AutonomyError as e:
+            raise DataPermissionError(str(e)) from e
+        row = {"action_id": "A-" + uuid.uuid4().hex[:10].upper(), "mission_id": mission_id, "decision_id": decision_id,
+               "kind": kind, "level": "N4", "title": title[:300], "status": "validee", "payload_json": _j(p),
+               "requested_by": user, "workspace_key": workspace_key, "created_at": _now()}
+        row = self._save(row, "preautorisee_n4", user, f"{KINDS[kind]} · liste N4")
+        fn = self.executors.get(kind)
+        try:
+            if fn is None:
+                raise ProviderConfigError("Aucun exécuteur configuré pour ce type d'action.")
+            res = fn(row, user)
+        except Exception as e:  # noqa: BLE001 - échec tracé, jamais silencieux
+            row.update(status="echec", error=f"{type(e).__name__}: {e}"[:2000])
+            return self._save(row, "echec", user, row["error"])
+        d = self.decisions.record(title=f"N4 préautorisé : {title}"[:300], write_class=WRITE_CLASS[kind], user=user,
+                                  approved=True, tool_id=f"action:{kind}", args={"action_id": row["action_id"], **p},
+                                  workspace_key=workspace_key, origin="Action Center N4", result=res)
+        row.update(status="executee", decision_id=row.get("decision_id") or d["decision_id"], result_json=_j(res),
+                   executed_at=_now(), error=None)
+        return self._save(row, "executee", user, "N4")
 
     def _submit(self, row: dict, user: str) -> dict:
         """Décision dédiée à l'exécution (M1 tâche / notification, M3 flux / job : second regard)."""
