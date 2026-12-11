@@ -330,8 +330,8 @@ class UserSession:
 
     def action_center(self):
         from backend import action_center as AC
-        allow = {int(x) for x in os.environ.get("AI_STUDIO_JOB_ALLOWLIST", "").replace(";", ",").split(",")
-                 if x.strip().isdigit()}
+        from backend.eia import autopilot_service as aps
+        allow = aps.job_allowlist()
         try:
             jobs = self.providers().jobs
         except Exception:  # noqa: BLE001
@@ -346,7 +346,8 @@ class UserSession:
 
         return AC.ActionCenter(app_providers().data, settings().full_name, self.decision_center(),
                                {"tache": AC.internal_executor, "notification": AC.internal_executor,
-                                "flux": AC.flux_executor(_submit_flux), "job": AC.job_executor(jobs, allow)})
+                                "flux": AC.flux_executor(_submit_flux), "job": AC.job_executor(jobs, allow)},
+                               n4_policy=aps.policy_from_env())        # MIG03 : None (variable absente) = N4 fermé
 
     # Contexte d'outils et runtimes (memes constructeurs que ui/state)
     def tool_context(self, **overrides) -> ToolContext:
@@ -380,7 +381,7 @@ class UserSession:
             if a.get("status") != "publie" and a.get("owner") != self.email:
                 return None
             from dataclasses import replace
-            from ui.discovery_icons import with_presentation
+            from react_poc.api.shell_model import with_presentation
             return a, replace(c, instructions=with_presentation(c.instructions))
 
         from backend.runtime.task_context import TaskContext
