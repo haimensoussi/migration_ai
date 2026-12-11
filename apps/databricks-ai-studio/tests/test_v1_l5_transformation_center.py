@@ -137,9 +137,3 @@ def test_hakim_tools_and_wiring():
     assert by["transformation_center_etat"].read_only and by["rechercher_skills"].read_only
     assert by["soumettre_porte"].requires_confirmation and WC.EXPLICIT["soumettre_porte"] == "M1"
     assert "transformation_center_etat" in hakim.config("m").tool_ids
-    v = (ROOT / "views/transformation.py").read_text(encoding="utf-8")
-    assert "TCU.header(tc_states[0]" in v and "t3 = t4 = t_mesh" in v and "TCU.skills_section" in v
-    nav = (ROOT / "ui/navigation.py").read_text(encoding="utf-8")
-    assert '"views/business_skills.py", "Business Skills"' in nav
-    ui = (ROOT / "ui/transformation_center_ui.py").read_text(encoding="utf-8")
-    assert "icon=" not in ui and "switch_page(\"views/decisions.py\")" in ui

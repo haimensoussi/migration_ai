@@ -205,7 +205,7 @@ class ChatBody(BaseModel):
 def agent_chat(agent_id: str, body: ChatBody, sess: H.UserSession = Depends(session)):
     """Un tour de conversation avec l'agent (meme runtime que Chat & Test, avec les droits de l'utilisateur)."""
     from dataclasses import replace
-    from ui.discovery_icons import with_presentation
+    from react_poc.api.shell_model import with_presentation
     repo = H.repository()
     a = _call("Registre d'agents", lambda: repo.get_agent(agent_id))
     if not a or a.get("status") == "archive" or (a.get("status") != "publie" and a.get("owner") != sess.email):
@@ -266,7 +266,7 @@ class ChatDecision(BaseModel):
 def agent_chat_decision(agent_id: str, body: ChatDecision, sess: H.UserSession = Depends(session)):
     """Approuver ou refuser l'outil d'ecriture demande par l'agent (rt.resume, comme Chat & Test)."""
     from dataclasses import replace
-    from ui.discovery_icons import with_presentation
+    from react_poc.api.shell_model import with_presentation
     repo = H.repository()
     cfg = _call("Configuration", lambda: repo.get_config(agent_id))
     with sess.lock:

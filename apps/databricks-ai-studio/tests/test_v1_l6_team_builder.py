@@ -162,10 +162,3 @@ def test_dedup_opt16():
     assert "dedup.put(k, out)" in o and '"deduplique": True' in o
 
 
-def test_ui_wiring():
-    v = (ROOT / "views/team_builder.py").read_text(encoding="utf-8")
-    assert "TBM.mode_selector()" in v and 'TBM.blueprint_form(me)' in v and "TBM.objective_form(me)" in v
-    assert "TBM.test_panel(tid, user.email)" in (ROOT / "views/equipes.py").read_text(encoding="utf-8")
-    u = (ROOT / "ui/team_builder_modes.py").read_text(encoding="utf-8")
-    assert "icon=" not in u and "record_test" in u and "graphviz_chart" in u
-    assert "AI_STUDIO_TEAM_TEST_REQUIRED" in (ROOT / "ui/state.py").read_text(encoding="utf-8")

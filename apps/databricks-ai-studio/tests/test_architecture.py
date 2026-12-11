@@ -403,22 +403,6 @@ def test_databricks_catalog_ops_keeps_exact_statements():
 
 
 # --- R8 (E5) : tendances du tableau de bord sur le dialecte -------------------------------------------------------
-def test_dashboard_trends_sql_uses_dialect(monkeypatch):
-    import types
-    if "streamlit" not in sys.modules:                 # page Streamlit : décorateurs neutralisés pour le test
-        try:
-            import streamlit  # noqa: F401
-        except ImportError:
-            fake = types.ModuleType("streamlit")
-            fake.cache_data = lambda *a, **k: (lambda f: f)
-            fake.cache_resource = lambda *a, **k: (lambda f: f)
-            monkeypatch.setitem(sys.modules, "streamlit", fake)
-            monkeypatch.setitem(sys.modules, "ui.state", types.ModuleType("ui.state"))
-    from backend.providers.dialect import DATABRICKS, AnsiDialect
-    from ui import dashboard_data as dd
-    a, c = dd.trends_agents_sql(AnsiDialect()), dd.trends_conversations_sql(AnsiDialect())
-    assert "DATE_TRUNC('month', CURRENT_TIMESTAMP)" in a and "INTERVAL 30 DAYS" not in c and "current_timestamp()" not in c
-    assert "date_trunc('MONTH', current_timestamp())" in dd.trends_agents_sql(DATABRICKS)
 
 
 # --- Indépendance technologique : Core sans SDK ni réseau ---------------------------------------------------------

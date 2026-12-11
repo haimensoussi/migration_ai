@@ -63,7 +63,7 @@ def page_context(sess: H.UserSession, origin: dict, question: str) -> dict:
 def _team_runner(sess: H.UserSession, s: dict):
     def run(cfg):
         from dataclasses import replace
-        from ui.discovery_icons import with_presentation
+        from react_poc.api.shell_model import with_presentation
         repo = H.repository()
 
         def log(aid, ev):

@@ -51,9 +51,11 @@ def test_template_has_20_standard_components_in_3_spaces():
 
 
 def test_template_pages_reuse_existing_v1_views():
+    # Streamlit retire le 10/12/2026 : l'identifiant de page « views/....py » doit avoir sa route React
+    from react_poc.api import navigation as NAV
     for c in T.COMPONENTS:
         if c.page:
-            assert os.path.exists(os.path.join(ROOT, c.page)), c.page
+            assert NAV.page_target(c.page, c.name).get("route"), c.page
 
 
 def test_template_register_requires_mandatory_components():

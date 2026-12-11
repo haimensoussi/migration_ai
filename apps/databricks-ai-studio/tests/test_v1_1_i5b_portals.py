@@ -142,41 +142,9 @@ def test_business_portal_kpis_alerts_agents():
 
 
 # -- pages --------------------------------------------------------------------------------------------------------
-def test_pages_compile_and_are_registered():
-    from ui import navigation as N
-    files = {f for _, items in N.SPACES for f, _, _ in items}
-    for page in ("views/factory_portal.py", "views/business_portal.py"):
-        compile((ROOT / page).read_text(encoding="utf-8"), page, "exec")
-        assert page in files
 
 
-@pytest.fixture
-def pages(monkeypatch):
-    pytest.importorskip("streamlit.testing.v1")
-    from types import SimpleNamespace
-
-    from ui import state
-    svc, reg = build_service(), OrgRegistry()
-    PO.generate_demos(svc, reg, discover, A)
-    monkeypatch.setattr(state, "factory_service", lambda: svc)
-    monkeypatch.setattr(state, "org_registry", lambda: reg)
-    monkeypatch.setattr(state, "current_user", lambda: SimpleNamespace(email=A))
-    monkeypatch.setattr(state, "team_repository", lambda: SimpleNamespace(is_admin=lambda e: False))
-    monkeypatch.chdir(ROOT)
-    return svc, reg
 
 
-def test_factory_portal_page_tabs(pages):
-    from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(str(ROOT / "views/factory_portal.py"), default_timeout=30)
-    at.run()
-    assert not at.exception
-    assert [t.label for t in at.tabs] == ["Créer", "Supervision et validation", "Organisation (EIA Factory)",
-                                          "Démonstrations"]
 
 
-def test_business_portal_page(pages):
-    from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(str(ROOT / "views/business_portal.py"), default_timeout=30)
-    at.run()
-    assert not at.exception and any("Agents du Workspace" in s.value for s in at.subheader)

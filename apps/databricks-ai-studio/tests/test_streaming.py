@@ -8,7 +8,6 @@ from backend.agent_runtime import AgentConfig, AgentRuntime
 from backend.model_client import ModelClient, ModelError, assemble_stream
 from backend.tool_registry import ToolContext, ToolRegistry
 from tools.catalog import BUILTIN_TOOLS
-from ui.live_text import CURSOR, LiveText
 
 
 def sse(*chunks):
@@ -110,17 +109,6 @@ class Box:
         self.shown.append(t)
 
 
-def test_live_text_throttles_and_keeps_announcement():
-    t = iter([1.0, 1.01, 1.2, 1.3])
-    box = Box()
-    live = LiveText(box, clock=lambda: next(t))
-    live(None)
-    live("Je ")          # 1.0 : affiché
-    live("regarde.")     # 1.01 : trop tôt, cumulé
-    live(None)           # nouvel appel du modèle : annonce conservée
-    live("Résultat")     # 1.2 : affiché
-    live.close()
-    assert box.shown == ["Je " + CURSOR, "Je regarde.\n\nRésultat" + CURSOR, "Je regarde.\n\nRésultat"]
 
 
 def test_chat_stream_falls_back_to_block_call_when_stream_fails(monkeypatch):

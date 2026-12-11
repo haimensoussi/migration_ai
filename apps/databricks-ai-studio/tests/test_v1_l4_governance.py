@@ -170,13 +170,6 @@ def test_policy_engine_wired_enforce_and_journal():
     assert len(audit.decisions) == 1 and audit.decisions[0][1].allowed  # action M journalisée
 
 
-def test_ui_wiring():
-    nav = (ROOT / "ui/navigation.py").read_text(encoding="utf-8")
-    assert '"views/decisions.py", "Centre de décisions"' in nav
-    st_src = (ROOT / "ui/state.py").read_text(encoding="utf-8")
-    assert 'kw["governance"] = governance(ident.email)' in st_src and "AI_STUDIO_POLICY_MODE" in st_src
-    v = (ROOT / "views/decisions.py").read_text(encoding="utf-8")
-    assert "decide_batch" in v and "Relancer dans HakimAI" in v and "icon=" not in v
 
 
 def test_rows_read_back_as_strings_are_normalized():

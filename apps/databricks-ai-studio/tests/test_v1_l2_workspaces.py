@@ -7,7 +7,6 @@ from backend import workspaces as WS
 from backend.providers.errors import DataPermissionError, ProviderConfigError
 from backend.providers.memory_data import InMemoryDataProvider, MemoryDatabase
 from backend.runtime.task_context import TaskContext
-from ui.navigation import build_pages
 
 ROOT = Path(__file__).resolve().parents[1]
 T = lambda n: f"dataops_dev.ai_studio.{n}"  # noqa: E731
@@ -110,13 +109,6 @@ def test_context_changes_with_workspace_and_never_leaks(svc):
     assert {o["cle"] for o in c["autres_workspaces"]} == {"domain:supply_chain"}
 
 
-def test_profile_and_navigation_hide_technical_pages(svc):
-    assert WS.WorkspaceService.profile(svc.accesses("dev@sncf.fr")) == "technique"
-    assert WS.WorkspaceService.profile(svc.accesses("metier@sncf.fr"), "metier") == "metier"
-    assert WS.WorkspaceService.profile(svc.accesses("metier@sncf.fr")) == "technique"   # défaut conservateur
-    files = lambda prof: {f for v in build_pages(lambda f, t, i, d: f, prof).values() for f in v}  # noqa: E731
-    assert WS.TECHNICAL_PAGES <= files("technique") and not (WS.TECHNICAL_PAGES & files("metier"))
-    assert len(files("technique")) == 32 and len(files("metier")) == 32 - len(WS.TECHNICAL_PAGES)   # V1.1 I5a-I5c : + 5 pages Factory
 
 
 def test_task_context_shares_results_without_echo():
@@ -132,18 +124,5 @@ def test_task_context_shares_results_without_echo():
     assert TaskContext().wrap("Q") == "Q"
 
 
-def test_orchestrator_and_ui_wiring():
-    o = (ROOT / "backend/orchestrator.py").read_text(encoding="utf-8")
-    assert "task_context=None" in o and "tc.wrap(question, agent)" in o and "self.task_context.add(" in o
-    s = (ROOT / "ui/state.py").read_text(encoding="utf-8")
-    assert "task_context=TaskContext(" in s and "def workspace_context" in s and "def user_profile" in s
-    h = (ROOT / "views/hakim.py").read_text(encoding="utf-8")
-    assert "workspace_actif" in h and "changement_de_workspace" in h
-    assert "team_visible" in (ROOT / "views/equipes.py").read_text(encoding="utf-8")
-    assert "create_project" in (ROOT / "ui/layout.py").read_text(encoding="utf-8")
-    assert '"project"' in (ROOT / "backend/policy_engine.py").read_text(encoding="utf-8")
 
 
-def test_header_uses_only_streamlit_apis_available_on_the_app():
-    src = (ROOT / "ui/layout.py").read_text(encoding="utf-8")
-    assert "popover(" in src and "icon=" not in src     # popover(icon=) refusé par la version de l'App

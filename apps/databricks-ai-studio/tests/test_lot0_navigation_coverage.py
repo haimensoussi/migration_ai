@@ -7,7 +7,8 @@ from tools.hakim_tools import PAGES
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_TSX = (ROOT / "react_poc" / "web" / "src" / "App.tsx").read_text(encoding="utf-8")
-OLD_MENU = sorted(set(re.findall(r"views/[a-z_]+\.py", (ROOT / "ui" / "navigation.py").read_text(encoding="utf-8"))))
+# menu de l'ancienne application Streamlit (ui/navigation.py, retiree le 10/12/2026), fige ici
+OLD_MENU = ['views/accueil.py', 'views/action_center.py', 'views/agent_builder.py', 'views/agent_catalog.py', 'views/agent_mesh.py', 'views/assessment.py', 'views/business_portal.py', 'views/business_skills.py', 'views/chat.py', 'views/cockpit.py', 'views/decisions.py', 'views/equipes.py', 'views/factory_cockpit.py', 'views/factory_home.py', 'views/factory_portal.py', 'views/flux.py', 'views/hakim.py', 'views/hakim_voix.py', 'views/knowledge_center.py', 'views/learning.py', 'views/marketplace.py', 'views/mes_agents.py', 'views/missions.py', 'views/monitoring.py', 'views/notifications.py', 'views/parametres.py', 'views/providers.py', 'views/team_builder.py', 'views/tool_catalog.py', 'views/transformation.py', 'views/validation.py', 'views/workspace_home.py']
 
 
 def _react_route_exists(route: str) -> bool:

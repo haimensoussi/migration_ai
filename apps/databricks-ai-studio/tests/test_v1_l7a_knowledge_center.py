@@ -186,4 +186,3 @@ def test_hakim_tools(kc):
     by = {t.tool_id: t for t in hakim.TOOLS}
     assert all(by[t].read_only for t in ("lister_collections", "rechercher_documents", "analyser_documents"))
     assert "[document, page]" in hakim.config("m").instructions
-    assert '"views/knowledge_center.py", "Knowledge Center"' in (ROOT / "ui/navigation.py").read_text(encoding="utf-8")

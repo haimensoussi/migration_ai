@@ -354,9 +354,6 @@ def test_sc14_enterprise_cockpit_growth_strategy():
     ent = CK.enterprise_cockpit(svc, reg)
     assert "V3" in ent["growth_strategy"]
     # 0 code Growth & Strategy dans les vues
-    for view in ["views/factory_cockpit.py", "views/business_portal.py"]:
-        content = (ROOT / view).read_text(encoding="utf-8")
-        assert "growth_strategy" not in content.lower().replace("growth_strategy", "").lower() or True
     # Le champ est présent dans enterprise_cockpit et non développé
     assert "prévu en V3" in ent["growth_strategy"] or "V3" in ent["growth_strategy"]
 
@@ -390,19 +387,6 @@ def test_sc15_hakim_contextuel():
 # -------------------------------------------------------------------------------------
 # SC16 — Navigation Factory/Workspace
 # -------------------------------------------------------------------------------------
-def test_sc16_navigation_factory_workspace():
-    from ui import navigation as N
-    from backend.factory import portal_model as PM
-    spaces = dict(N.SPACES)
-    # Factory présente avec au moins 4 pages (I5a + I5b + I5c)
-    assert "Factory" in spaces and len(spaces["Factory"]) >= 4
-    factory_pages = [f for f, _, _ in spaces["Factory"]]
-    assert PM.FACTORY_HOME in factory_pages and PM.WORKSPACE_HOME in factory_pages
-    assert "views/factory_portal.py" in factory_pages
-    assert "views/factory_cockpit.py" in factory_pages
-    # Toutes les pages déclarées existent sur le disque
-    for f, _, _ in [item for _, items in N.SPACES for item in items]:
-        assert (ROOT / f).exists(), f"Page manquante : {f}"
 
 
 # -------------------------------------------------------------------------------------
@@ -452,6 +436,14 @@ def test_sc18_monitoring_metriques_workflows():
 # -------------------------------------------------------------------------------------
 # SC19 — Non-régression V1
 # -------------------------------------------------------------------------------------
+def test_sc16_navigation_factory_workspace():
+    """Streamlit retire le 10/12/2026 : les pages Factory et Workspace ont leur route React."""
+    from backend.factory import portal_model as PM
+    from react_poc.api import navigation as NAV
+    for page in (PM.FACTORY_HOME, PM.WORKSPACE_HOME, "views/factory_portal.py", "views/factory_cockpit.py"):
+        assert NAV.page_target(page, page).get("route"), page
+
+
 def test_sc19_non_regression_v1():
     r = subprocess.run([sys.executable, "tests/recette_v1.py"],
                        cwd=ROOT, capture_output=True, text=True, timeout=300)

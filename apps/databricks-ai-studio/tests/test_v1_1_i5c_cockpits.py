@@ -213,10 +213,3 @@ def test_enterprise_cockpit_after_demos_with_kpi_registry(kpi_db):
 
 
 # -- page -----------------------------------------------------------------------------------------------------------
-def test_cockpit_page_compiles_and_is_registered():
-    from backend.factory import portal_model as PM
-    from ui import navigation as N
-    files = {f for _, items in N.SPACES for f, _, _ in items}
-    compile((ROOT / "views/factory_cockpit.py").read_text(encoding="utf-8"), "factory_cockpit", "exec")
-    assert "views/factory_cockpit.py" in files and len(PM.SERVICES) == 13
-    assert all(page in files for _, page, _ in PM.SERVICES)

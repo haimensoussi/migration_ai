@@ -228,7 +228,7 @@ def test_api_does_not_import_streamlit_and_streamlit_app_is_untouched():
     cmd = [x.strip()[1:].strip() for x in head.split("command:")[1].splitlines() if x.strip().startswith("- ")]
     assert cmd == ["python", "-m", "react_poc.launch"], cmd
     from react_poc.launch import command_for
-    assert (ROOT / "app.py").is_file()
+    assert not (ROOT / "app.py").exists()            # interface Streamlit retiree le 10/12/2026
     # Streamlit n'est plus servi (decision utilisateur 2026-12-09) : toute App demarre React + FastAPI
     for env in ({"DATABRICKS_APP_NAME": "databricks-ai-studio"}, {}, {"DATABRICKS_APP_NAME": "discovery-react"}):
         assert command_for(env)[1:] == ["-m", "react_poc.api"], env

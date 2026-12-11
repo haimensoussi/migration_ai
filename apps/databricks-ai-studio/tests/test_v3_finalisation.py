@@ -155,8 +155,6 @@ def test_databricks_embedding_and_vector_store_validated():
 def test_profile_empty_choice_is_labelled_global():
     from backend.providers.resolver import _global_provider
     assert _global_provider("embedding", S) == "databricks"
-    src = open("views/providers.py", encoding="utf-8").read()
-    assert 'format_func=_label(f)' in src and "configuration globale (" in src
 
 
 def test_storage_root_must_be_a_volume():

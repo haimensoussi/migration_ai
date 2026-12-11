@@ -27,7 +27,7 @@ PARCOURS = {
           "tests": ["tests/test_v1_l4_governance.py", "tests/test_v1_l7b_knowledge_security.py",
                     "tests/test_v1_l2_workspaces.py"]},
     "T": {"titre": "Transverses (design, navigation, OPT-04)",
-          "tests": ["tests/test_v1_l1_design.py", "tests/test_v1_l11_recette.py"]},
+          "tests": ["tests/test_v1_l11_recette.py", "tests/test_lot0_navigation_coverage.py"]},
 }
 
 

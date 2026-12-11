@@ -147,11 +147,5 @@ def test_evaluation_log(env):
 
 
 def test_ui_wiring_l7b():
-    v = (ROOT / "views/knowledge_center.py").read_text(encoding="utf-8")
-    assert '"Évaluation", "Knowledge Agent"' in v and "KE.run(" in v and "KA.preset(" in v
-    tb = (ROOT / "ui/team_builder_modes.py").read_text(encoding="utf-8")
-    assert "_collections_panel(sel, a, me)" in tb and "agent_owner=" in tb
-    s = (ROOT / "ui/state.py").read_text(encoding="utf-8")
-    assert 'kw["knowledge"] = lambda: knowledge_access(ident.email)' in s
     k = (ROOT / "tools/knowledge_tools.py").read_text(encoding="utf-8")
     assert "balise(kc.search(" in k

@@ -145,16 +145,8 @@ def test_status_and_settings(monkeypatch):
 
 
 def test_no_key_in_repo_files():
-    for p in [ROOT / "app.yaml", ROOT / "backend" / "voice.py", ROOT / "views" / "hakim_voix.py",
-              ROOT / "ui" / "voice_call" / "frontend" / "index.html"]:
+    for p in [ROOT / "app.yaml", ROOT / "backend" / "voice.py"]:
         txt = p.read_text(encoding="utf-8")
         assert "sk-proj-" not in txt and "sk-live" not in txt
 
 
-def test_frontend_protocol_and_guards():
-    js = (ROOT / "ui" / "voice_call" / "frontend" / "index.html").read_text(encoding="utf-8")
-    for needle in ("streamlit:componentReady", "streamlit:setComponentValue", "streamlit:render",
-                   "response.function_call_arguments.done", "function_call_output", "oai-events",
-                   "S.args.secret.nonce === S.startSeq", "S.args.error.for === S.startSeq"):
-        assert needle in js
-    assert "OPENAI_API_KEY" not in js

@@ -267,10 +267,7 @@ MIGRATED = {
     "tools/hakim_tools.py": r"make_interval",
     "tools/common.py": r"ctx\.workspace|tables\.list",
     "tools/hakim_transformation_tools.py": r"column_tags_query|information_schema",
-    "ui/dashboard_data.py": r"date_sub\(|to_date\(",
     # Découverte migrée ; les sélecteurs catalogue/schéma/table des vues restent sur l'API (N3, R8)
-    "views/transformation.py": r"lambda c, sc?: list\(w\.tables\.list|column_tags_query",
-    "views/team_builder.py": r"lambda c, sc?: list\(w\.tables\.list",
 }
 
 

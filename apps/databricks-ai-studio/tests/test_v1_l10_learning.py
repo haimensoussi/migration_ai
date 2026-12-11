@@ -117,8 +117,3 @@ def test_hakim_tool_reads_memory_and_traces_reuse(lc):
     assert "consulter_enseignements" in hakim.EIA_INSTRUCTIONS
 
 
-def test_ui_wiring_l10():
-    n = (ROOT / "ui/navigation.py").read_text(encoding="utf-8")
-    assert "views/learning.py" in n
-    v = (ROOT / "views/hakim.py").read_text(encoding="utf-8")
-    assert "plat.learning = (state.learning_center()" in v

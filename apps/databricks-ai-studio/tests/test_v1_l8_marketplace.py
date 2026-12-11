@@ -125,10 +125,3 @@ def test_agent_extensions_and_classes():
     assert AX.summary(rows)["validation_humaine"] and AX.summary([])["classe_max"] == "L"
 
 
-def test_ui_wiring():
-    m = (ROOT / "views/marketplace.py").read_text(encoding="utf-8")
-    assert '"Business Skills", "Team Blueprints", "Sector Packs"' in m and 'reuse_log().record("blueprint"' in m
-    a = (ROOT / "views/agent_builder.py").read_text(encoding="utf-8")
-    assert "agent_extensions().save(" in a and "AX.classes(" in a and "Collections documentaires" in a
-    s = (ROOT / "ui/state.py").read_text(encoding="utf-8")
-    assert "AI_STUDIO_DEMO_PACK" in s and "def saved_blueprints" in s

@@ -180,8 +180,3 @@ def test_jobs_provider_run_now():
     assert seen == [("POST", "/api/2.1/jobs/run-now", {"job_id": 5, "job_parameters": {"x": "1"}})]
 
 
-def test_ui_wiring_l9():
-    n = (ROOT / "ui/navigation.py").read_text(encoding="utf-8")
-    assert "views/cockpit.py" in n and "views/action_center.py" in n
-    s = (ROOT / "ui/state.py").read_text(encoding="utf-8")
-    assert "AI_STUDIO_JOB_ALLOWLIST" in s and "def sql_result_cache" in s

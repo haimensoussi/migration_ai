@@ -3,7 +3,7 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CORE = [p for d in ("backend", "tools", "ui", "views") for p in (ROOT / d).rglob("*.py")] + [ROOT / "app.py"]
+CORE = [p for d in ("backend", "tools", "react_poc") for p in (ROOT / d).rglob("*.py")]   # Streamlit retire le 10/12/2026
 
 
 def test_sqlite_only_in_memory_provider():

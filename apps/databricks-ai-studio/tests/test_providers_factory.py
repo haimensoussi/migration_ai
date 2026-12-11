@@ -204,38 +204,11 @@ def state(monkeypatch):
     sys.modules.pop("ui.state", None)
 
 
-def test_state_tool_context_injects_providers_with_user_identity(state):
-    ctx = state.tool_context()
-    w, sql, ident = state.user_session()
-    assert ctx.user_email == "alice@sncf.fr"
-    assert ctx.data._sql is sql and ctx.llm._client.w is w
-    assert ctx.app_data is None
-    assert state.user_providers() is state.user_providers()
 
 
-def test_state_providers_follow_token_change(state):
-    first = state.user_providers()
-    state._fake.context.headers = {"X-Forwarded-Access-Token": "t2", "X-Forwarded-Email": "bob@sncf.fr"}
-    second = state.user_providers()
-    assert second is not first and second.identity == "bob@sncf.fr"
-    assert second.data._sql is state.user_session()[1] and second.llm._client.w.name == "user-t2"
 
 
-def test_state_app_providers_use_service_account_and_no_llm(state):
-    b = state.app_providers()
-    assert b.identity == "app" and b.llm is None and state.repository().sql is b.data     # R5 : persistance = DataProvider
-    assert b.data._sql.w is state._app_w_obj and b.data._sql is not state.user_session()[1]
 
 
-def test_state_runtimes_keep_identities_separate(state):
-    c = state.build_runtime(conversation_id="c1").ctx
-    assert c.data._sql is state.user_session()[1] and c.app_data is state.repository().sql   # R5
-    assert c.data._sql.w.name == "user-t1" and c.app_data._sql.w is state._app_w_obj and c.conversation_id == "c1"
-    assert state.build_designer().ctx.data._sql is c.data._sql
 
 
-def test_views_build_contexts_through_state():
-    for f in ("views/hakim.py", "views/hakim_voix.py", "views/tool_catalog.py", "views/agent_builder.py"):
-        src = (ROOT / f).read_text(encoding="utf-8")
-        assert "ToolContext(" not in src and "state.tool_context(" in src, f
-    assert (ROOT / "ui/state.py").read_text(encoding="utf-8").count("ToolContext(") == 1

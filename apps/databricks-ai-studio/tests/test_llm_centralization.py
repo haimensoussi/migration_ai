@@ -217,10 +217,6 @@ def test_core_calls_models_only_through_llm_calls():
         assert "call_model(" in (ROOT / p).read_text(encoding="utf-8")
 
 
-def test_ui_builds_core_with_user_llm_provider():
-    st = (ROOT / "ui/state.py").read_text(encoding="utf-8")
-    assert st.count("user_llm()") >= 5 and "user_providers().llm" in st
-    assert "state.user_llm()" in (ROOT / "views/hakim.py").read_text(encoding="utf-8")
 
 
 def test_core_runs_without_databricks_sdk():

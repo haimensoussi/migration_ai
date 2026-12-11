@@ -140,9 +140,3 @@ def test_hakim_wiring_panel_and_catalog():
         assert by[tid].read_only and not by[tid].requires_confirmation
         assert by[tid].executor == f"tools.system_agent_tools:{tid}"
     assert "aiguiller_demande" in hakim.config("m").tool_ids and "R5" in hakim.config("m").instructions
-    v = (ROOT / "views/hakim.py").read_text(encoding="utf-8")
-    assert "plat.system_runner = system_runner" in v and 'ctx["aiguillage"]' in v and "hakim_prefill" in v
-    assert "hakim_panel.render(pg.title)" in (ROOT / "app.py").read_text(encoding="utf-8")
-    assert "Agents système" in (ROOT / "views/agent_catalog.py").read_text(encoding="utf-8")
-    panel = (ROOT / "ui/hakim_panel.py").read_text(encoding="utf-8")
-    assert "switch_page(\"views/hakim.py\")" in panel and "icon=" not in panel

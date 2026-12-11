@@ -87,7 +87,7 @@ def health():
 @app.get("/api/shell")
 def shell(sess: H.UserSession = Depends(session)):
     """Utilisateur, Workspaces du menu (registre reel), actions Maker Studio / Business Portal, marque."""
-    from ui.denf_pages import ACTIONS
+    from react_poc.api.shell_model import ACTIONS
     try:
         workspaces = [{"workspace_id": w["workspace_id"], "nom": w["nom"], "domaine": w["domaine"], "statut": w["statut"]}
                       for w in H.factory_service().workspaces()]
@@ -105,7 +105,7 @@ def shell(sess: H.UserSession = Depends(session)):
 
 @app.get("/api/search")
 def search(q: str = "", sess: H.UserSession = Depends(session)):
-    from ui.denf_pages import search_hits
+    from react_poc.api.shell_model import search_hits
     svc, _ = _service()
     hits = search_hits(q, svc.workspaces(), _visible(sess.agents(), sess.email), _visible(sess.teams(), sess.email),
                        _visible_tools(sess.email))
@@ -242,7 +242,7 @@ def _layers(couches: str) -> tuple[str, ...]:
 
 
 def _mesh(org: dict | None, layers=("managers", "agents")) -> dict:
-    from ui.denf_mesh import NODE_PAGES, payload
+    from react_poc.api.shell_model import NODE_PAGES, payload
     if not org:
         return {"root": None, "nodes": [], "edges": [], "info": "Organisation non g\u00e9n\u00e9r\u00e9e."}
     try:
