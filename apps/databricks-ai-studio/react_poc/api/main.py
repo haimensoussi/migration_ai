@@ -329,6 +329,62 @@ def PM_home(svc, m) -> dict | None:
         return None
 
 
+@app.get("/api/workspaces/{wid}/views")
+def workspace_views(wid: str, type: str = "", depuis: str = "", refresh: bool = False,
+                    sess: H.UserSession = Depends(session)):
+    """WS02 : livrables (WORK04), activité (WORK05) et performance (MANAGE05) du plan rattaché qui porte une
+    WorkforceSpec. Lecture seule, droits de l'utilisateur ; chaque source indisponible est signalée, jamais inventée."""
+    from backend.eia import autopilot as AP
+    from backend.eia import deliverables as dl
+    from backend.factory import workspace_dimensions as WD
+    from backend.runtime.artifacts import ArtifactStore
+    from react_poc.api.migration_routes import _eia_repo
+    svc, _ = _service()
+    m = _manifest(svc, wid)
+
+    def compute():
+        avert, plan, arch = [], None, {}
+        try:
+            repo = _eia_repo(sess)
+            for p in WD.link_plans(m.workspace_id, m.sources, H.transformation_service().plan_contexts(sess.email, sess.is_admin()))[:5]:
+                a = repo.current_architecture(p["plan_id"]) or {}
+                if (a.get("workforce") or {}).get("spec"):
+                    plan, arch = p, a
+                    break
+        except Exception as e:  # noqa: BLE001
+            repo = None
+            avert.append(f"Plans ou WorkforceSpec indisponibles : {e}")
+        spec = (arch.get("workforce") or {}).get("spec") or {}
+        records, events, kpi = [], [], {}
+        if spec:
+            try:
+                reg = dl.DeliverableRegistry(ArtifactStore(H.app_providers().data, H.settings().full_name))
+                records = reg.records(sess.email, sess.workspace_keys())
+            except Exception as e:  # noqa: BLE001
+                avert.append(f"Registre des livrables indisponible : {e}")
+            try:
+                events = list(repo.events(arch["arch_id"]))
+                for o in spec.get("objectifs") or []:
+                    if o.get("origine") == "saisi":
+                        events += repo.events(AP.actions_key(spec["plan_id"], o["id"]))
+            except Exception as e:  # noqa: BLE001
+                avert.append(f"Événements EIA indisponibles : {e}")
+            try:
+                kpi = H.contract_repository().kpi_by_agent(30)
+            except Exception as e:  # noqa: BLE001
+                avert.append(f"Mesures d'exécution (agent_kpi_daily) indisponibles : {e}")
+        journal = (PM_home(svc, m) or {}).get("travaux") or []
+        return {"plan": plan, "spec": bool(spec), "records": records, "events": events, "journal": journal, "kpi": kpi,
+                "deployment": arch.get("deployment") or {}, "spec_doc": spec, "avertissements": avert}
+
+    raw = sess.cached(f"views:{m.workspace_id}", compute, force=refresh)
+    spec = raw["spec_doc"]
+    return ok({"workspace_id": m.workspace_id, "plan": raw["plan"], "avertissements": raw["avertissements"],
+               "livrables": WD.deliverables_view(spec, raw["records"]) if spec else None,
+               "activite": WD.activity_view(raw["events"], raw["journal"], kind=type, since=depuis),
+               "performance": WD.performance_view(spec, raw["deployment"], raw["kpi"], raw["records"]) if spec else None})
+
+
 def _user_discovery(sess: H.UserSession):
     """Decouverte des sources avec les droits de l'utilisateur (statistiques agregees, aucune ligne copiee)."""
     from backend.factory.discovery import user_discovery

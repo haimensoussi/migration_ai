@@ -8,7 +8,8 @@ import { Breadcrumb } from "@/components/shell/Breadcrumb";
 import { Badge, statusDot } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { api, type Cockpit, type Mesh, type WorkspaceHome as Home, type WsDimensions, type WsModule } from "@/lib/api";
+import { DataTable } from "@/components/common/kit";
+import { api, type Cockpit, type Mesh, type WorkspaceHome as Home, type WsDimensions, type WsModule, type WsRow, type WsViews } from "@/lib/api";
 import { usePageContext, useStore } from "@/lib/store";
 
 const DIM_ICONS: Record<string, typeof Bot> = { Intelligence: Bot, "Données": Database, Performances: Gauge, Collaboration: Users };
@@ -70,6 +71,79 @@ function DimensionPanel({ data, tab }: { data: WsDimensions | null; tab: WsTab }
         })}
       </div>
     </section>
+  );
+}
+
+// WS02 : vues WORK04 (livrables), WORK05 (activité), MANAGE05 (performance) ; colonnes fournies par l'API.
+const rowCols = (rows: WsRow[]) => (rows.length ? Object.keys(rows[0]).filter((k) => k !== "ref").map((k) => ({ key: k, label: k })) : []);
+
+function WorkspaceViewsPanel({ workspaceId, tab }: { workspaceId: string; tab: WsTab }) {
+  const [views, setViews] = useState<WsViews | null>(null);
+  const [viewsError, setViewsError] = useState("");
+  const [eventType, setEventType] = useState("");
+  const [since, setSince] = useState("");
+  useEffect(() => {
+    setViewsError("");
+    api.workspaceViews(workspaceId, eventType, since).then(setViews).catch((e: Error) => setViewsError(e.message));
+  }, [workspaceId, eventType, since]);
+  if (tab !== "WORK" && tab !== "MANAGE") return null;
+  if (viewsError) return <p className="mt-3 border-l-2 border-brand-orange pl-2 text-xs">Vues indisponibles : {viewsError}</p>;
+  if (!views) return <p className="mt-3 text-xs text-muted">Chargement des vues…</p>;
+  const warn = views.avertissements.map((a) => <p key={a} className="mb-1 border-l-2 border-brand-orange pl-2 text-xxs">{a}</p>);
+  if (tab === "MANAGE") {
+    const p = views.performance;
+    return (
+      <section className="mt-5">
+        <h2 className="mb-1">MANAGE05 · Workforce Performance</h2>
+        {warn}
+        {!p ? <p className="text-xs text-muted">Aucune WorkforceSpec rattachée à ce Workspace.</p> : (
+          <>
+            <p className="mb-2 text-xxs text-muted">{p.mesure} Fenêtre : {p.fenetre_jours} jours. {p.non_mesure}</p>
+            <DataTable rows={p.lignes} columns={rowCols(p.lignes)} />
+          </>
+        )}
+      </section>
+    );
+  }
+  const l = views.livrables;
+  const a = views.activite;
+  return (
+    <>
+      <section className="mt-5">
+        <h2 className="mb-1">
+          WORK04 · Business Deliverables{" "}
+          {l && <span className="text-xxs font-normal text-muted">{l.produits_distincts}/{l.possibles} livrables produits · {l.versions} version(s) · {l.valides} validée(s)</span>}
+        </h2>
+        {warn}
+        {!l ? <p className="text-xs text-muted">Aucune WorkforceSpec rattachée à ce Workspace.</p> : (
+          <div className="grid gap-3 xl:grid-cols-2">
+            <Card>
+              <CardHeader><CardTitle>Livrables réellement produits (registre)</CardTitle></CardHeader>
+              <CardContent><DataTable rows={l.produits} columns={rowCols(l.produits)} empty="Aucun livrable produit pour l'instant : seuls les livrables publiés avec une preuve L1 ou plus apparaissent ici." /></CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle>Catalogue des livrables possibles (WorkforceSpec)</CardTitle></CardHeader>
+              <CardContent><DataTable rows={l.catalogue} columns={rowCols(l.catalogue)} /></CardContent>
+            </Card>
+          </div>
+        )}
+      </section>
+      <section className="mt-5">
+        <h2 className="mb-1">WORK05 · Activity Center <span className="text-xxs font-normal text-muted">{a.total} événement(s)</span></h2>
+        <div className="mb-2 flex flex-wrap items-center gap-3 text-xs">
+          <label className="flex items-center gap-1">Type
+            <select value={eventType} onChange={(e) => setEventType(e.target.value)} className="rounded border border-hair px-1 py-0.5">
+              <option value="">tous</option>
+              {a.types.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-1">Depuis
+            <input type="date" value={since} onChange={(e) => setSince(e.target.value)} className="rounded border border-hair px-1 py-0.5" />
+          </label>
+        </div>
+        <DataTable rows={a.lignes} columns={rowCols(a.lignes)} empty="Aucune activité pour ces filtres." />
+      </section>
+    </>
   );
 }
 
@@ -188,6 +262,7 @@ export default function WorkspaceHome() {
         ))}
       </div>
       <DimensionPanel data={wsDims} tab={tab} />
+      <WorkspaceViewsPanel workspaceId={id} tab={tab} />
 
       {tab === "MANAGE" && (
       <section className="mt-5">

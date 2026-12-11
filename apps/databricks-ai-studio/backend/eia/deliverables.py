@@ -75,6 +75,10 @@ class DeliverableRegistry:
                 continue
         return out
 
+    def records(self, user: str, workspace_keys: Iterable[str] | None = None) -> list[dict]:
+        """Toutes les versions publiées visibles par l'utilisateur (même règle de visibilité), avec leur référence."""
+        return [{**p, "ref": r["ref"]} for r, p in self._records(user, workspace_keys)]
+
     def find_compatible(self, contract: dict, user: str, workspace_keys: Iterable[str] | None = None,
                         now: dt.datetime | None = None) -> dict | None:
         """Livrable réutilisable : même type et périmètre, encore valide, visible, non rejeté ; le plus récent."""

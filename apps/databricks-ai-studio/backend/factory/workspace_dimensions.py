@@ -109,10 +109,11 @@ def dimensions(workspace: dict, plans: list[dict], *, n4_configure: bool = False
            "Fiche de poste, expertise, autonomie" if wf else no_wf, "EmployeeCard (MIG07)"),
         _m("WORK03", "Mission Center", "/run/missions", "disponible",
            f"{wf['missions']} mission(s) dans la WorkforceSpec" if wf else "Missions EIA", "Mission Contracts, Autopilot"),
-        _m("WORK04", "Business Deliverables", wf_route, "partiel",
-           "Registre versionné existant ; vue centralisée par Workspace à venir", "DeliverableRegistry (MIG04)"),
-        _m("WORK05", "Activity Center", None, "partiel",
-           f"{len(workspace.get('travaux') or [])} activité(s) récente(s) ; filtres à venir", "Journal du Workspace"),
+        _m("WORK04", "Business Deliverables", None, "disponible" if wf else "a_configurer",
+           "Catalogue des livrables possibles et livrables réellement produits (ci-dessous)" if wf else no_wf,
+           "DeliverableRegistry (MIG04)"),
+        _m("WORK05", "Activity Center", None, "disponible",
+           "Journal du Workspace et événements EIA des plans rattachés, filtrables (ci-dessous)", "wf_journal, eia_events"),
         _m("WORK06", "Communication Hub", "/hakim", "partiel",
            "HAKIM et notifications internes ; aucun envoi externe prouvé", "HAKIM, Action Center"),
         _m("WORK07", "Automation & Action Center", "/run/actions", "disponible", "Préparer, valider, exécuter, vérifier",
@@ -127,8 +128,9 @@ def dimensions(workspace: dict, plans: list[dict], *, n4_configure: bool = False
            ("Prêt à surveiller les objectifs validés" if not autopilot_cond else "Prérequis : " + ", ".join(autopilot_cond))
            if wf else no_wf, "autopilot (MIG05-06)"),
         _m("MANAGE04", "Decision Center", "/run/decisions", "disponible", "Décisions, justifications, validations", "Decision Center"),
-        _m("MANAGE05", "Workforce Performance", None, "partiel", "Indicateurs d'exécution existants ; vue dédiée à venir",
-           "Journaux d'exécution"),
+        _m("MANAGE05", "Workforce Performance", None, "disponible" if wf else "a_configurer",
+           "Missions, livrables et exécutions mesurées par AI Employee ; gains non mesurés affichés comme tels" if wf else no_wf,
+           "agent_kpi_daily, DeliverableRegistry"),
         _m("MANAGE06", "Monitoring Center", "/governance/monitoring", "disponible", "Services, exécutions, erreurs", "Monitoring"),
         _m("MANAGE07", "Governance & Security", "/governance/policies", "disponible",
            f"N0-N3 actifs · N4 {'préautorisé (liste fermée)' if n4_configure else 'fermé'} · N5 désactivé", "Politiques, autonomy"),
@@ -145,3 +147,79 @@ def dimensions(workspace: dict, plans: list[dict], *, n4_configure: bool = False
     mods = {"BUILD": build, "WORK": work, "MANAGE": manage, "GROW": grow}
     return {d: {"titre": TITRES[d], "modules": mods[d],
                 "prets": sum(1 for x in mods[d] if x["etat"] == "disponible"), "total": len(mods[d])} for d in DIMENSIONS}
+
+
+# --- WS02 : vues WORK04 (livrables), WORK05 (activité), MANAGE05 (performance) -------------------------------------
+def _employees(spec: dict) -> dict[str, dict]:
+    return {e["id"]: e for e in spec.get("employes") or []}
+
+
+def _name(emps: dict, eid: str) -> str:
+    e = emps.get(eid) or {}
+    return (e.get("fiche_poste") or {}).get("intitule") or (e.get("identite") or {}).get("nom") or eid or ""
+
+
+def produced_for(spec: dict, records: list[dict]) -> list[dict]:
+    """Livrables publiés qui appartiennent à cette WorkforceSpec (contrat, mission, objectif ou producteur connus)."""
+    ids = {d["id"] for d in spec.get("livrables") or []}
+    missions = {m.get("id") for m in spec.get("missions") or []}
+    objs = {o.get("id") for o in spec.get("objectifs") or []}
+    emps = set(_employees(spec))
+    return [r for r in records if r.get("id") in ids or r.get("mission") in missions or r.get("objectif") in objs
+            or r.get("producteur") in emps]
+
+
+def deliverables_view(spec: dict, records: list[dict]) -> dict:
+    """WORK04 : distingue le catalogue (contrats de la spec) des livrables réellement produits (registre, preuve >= L1)."""
+    emps = _employees(spec)
+    prod = produced_for(spec, records)
+    last = {}
+    for r in prod:
+        if int(r.get("version") or 0) >= int((last.get(r["id"]) or {}).get("version") or 0):
+            last[r["id"]] = r
+    catalogue = [{"Livrable": d.get("nom") or d["id"], "Capacité": d.get("capacite"), "Producteur": _name(emps, d.get("producteur")),
+                  "Mission": d.get("mission"), "Preuve cible": d.get("preuve_cible"), "Format": d.get("format"),
+                  "Produit": f"v{last[d['id']]['version']}" if d["id"] in last else "non"} for d in spec.get("livrables") or []]
+    produits = [{"Livrable": r.get("nom") or r["id"], "Version": r.get("version"), "Producteur": _name(emps, r.get("producteur")),
+                 "Mission": r.get("mission") or "", "Objectif": r.get("objectif") or "", "Produit le": r.get("produit_le") or "",
+                 "Preuve": r.get("preuve"), "Validation": r.get("validation"), "Sources": len(r.get("sources") or []),
+                 "ref": r.get("ref", "")}
+                for r in sorted(prod, key=lambda x: x.get("produit_le", ""), reverse=True)]
+    return {"catalogue": catalogue, "produits": produits, "possibles": len(catalogue), "produits_distincts": len(last),
+            "versions": len(prod), "valides": sum(1 for r in prod if r.get("validation") == "valide")}
+
+
+def activity_view(events: list[dict], journal: list[dict], *, kind: str = "", since: str = "", limit: int = 200) -> dict:
+    """WORK05 : journal du Workspace + événements EIA (architecture, autopilote), du plus récent au plus ancien."""
+    rows = [{"Date": str(e.get("created_at") or "")[:19], "Type": e.get("object_type") or "", "Objet": e.get("object_id") or "",
+             "Événement": e.get("event_type") or "", "Acteur": e.get("actor") or ""} for e in events]
+    rows += [{"Date": str(j.get("date") or "")[:19], "Type": "workspace", "Objet": j.get("detail") or "",
+              "Événement": j.get("action") or "", "Acteur": j.get("acteur") or ""} for j in journal]
+    types = sorted({r["Type"] for r in rows if r["Type"]})
+    rows = [r for r in rows if (not kind or r["Type"] == kind) and (not since or r["Date"] >= since)]
+    rows.sort(key=lambda r: r["Date"], reverse=True)
+    return {"lignes": rows[:limit], "total": len(rows), "types": types}
+
+
+def performance_view(spec: dict, deployment: dict | None, kpi_by_agent: dict[str, dict], records: list[dict],
+                     days: int = 30) -> dict:
+    """MANAGE05 : contribution mesurée par AI Employee. Les gains (temps, valeur) ne sont jamais estimés ici."""
+    emps = _employees(spec)
+    handle_to_agent = {a.get("handle"): a.get("agent_id") for a in (deployment or {}).get("agents") or []}
+    prod = produced_for(spec, records)
+    lignes = []
+    for eid, e in emps.items():
+        agent = handle_to_agent.get((e.get("identite") or {}).get("handle"))
+        k = kpi_by_agent.get(agent or "") or {}
+        mine = [r for r in prod if r.get("producteur") == eid]
+        lignes.append({"AI Employee": _name(emps, eid), "Rôle": (e.get("fiche_poste") or {}).get("role") or e.get("role") or "",
+                       "Agent déployé": "oui" if agent else "non",
+                       "Missions": sum(1 for m in spec.get("missions") or [] if m.get("employe") == eid),
+                       "Livrables produits": len(mine), "Validés": sum(1 for r in mine if r.get("validation") == "valide"),
+                       "Rejetés": sum(1 for r in mine if r.get("validation") == "rejete"),
+                       "Actions L3": sum(1 for r in mine if r.get("preuve") == "L3"),
+                       f"Conversations ({days} j)": k.get("conversations", 0), "Appels d'outils": k.get("appels_outils", 0),
+                       "Succès outils": k.get("taux_succes_outils"), "Latence moy. (ms)": k.get("latence_moy_ms")})
+    return {"lignes": lignes, "fenetre_jours": days,
+            "mesure": "Exécutions mesurées (agent_kpi_daily) et livrables publiés (registre).",
+            "non_mesure": "Temps économisé, coûts et valeur métier : non mesurés, aucune estimation affichée."}

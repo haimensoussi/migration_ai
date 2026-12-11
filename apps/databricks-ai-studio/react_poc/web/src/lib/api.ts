@@ -67,6 +67,15 @@ export type WsDimensions = {
   autonomie: { n4: boolean; n5: boolean };
   avertissements: string[];
 };
+export type WsRow = Record<string, unknown>;
+export type WsViews = {
+  workspace_id: string;
+  plan: WsPlan | null;
+  avertissements: string[];
+  livrables: { catalogue: WsRow[]; produits: WsRow[]; possibles: number; produits_distincts: number; versions: number; valides: number } | null;
+  activite: { lignes: WsRow[]; total: number; types: string[] };
+  performance: { lignes: WsRow[]; fenetre_jours: number; mesure: string; non_mesure: string } | null;
+};
 
 export type Kpi = {
   kpi: string;
@@ -256,6 +265,10 @@ export const api = {
   portal: (id: string) => request<WorkspacePortal>(`/api/workspaces/${encodeURIComponent(id)}/portal`),
   dimensions: (id: string, refresh = false) =>
     request<WsDimensions>(`/api/workspaces/${encodeURIComponent(id)}/dimensions?refresh=${refresh}`),
+  workspaceViews: (id: string, type = "", depuis = "", refresh = false) =>
+    request<WsViews>(
+      `/api/workspaces/${encodeURIComponent(id)}/views?type=${encodeURIComponent(type)}&depuis=${encodeURIComponent(depuis)}&refresh=${refresh}`,
+    ),
   orgGenerate: (id: string) => request<OrgPreview>(`/api/workspaces/${encodeURIComponent(id)}/org/generate`, { method: "POST" }),
   orgLink: (id: string) =>
     request<{ lie: boolean; org_ref: string; message: string; registre_ok: boolean }>(`/api/workspaces/${encodeURIComponent(id)}/org/link`, { method: "POST" }),
