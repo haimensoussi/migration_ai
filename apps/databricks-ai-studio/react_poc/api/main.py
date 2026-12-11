@@ -282,6 +282,53 @@ def workspace_portal(wid: str, sess: H.UserSession = Depends(session)):
     return ok(out)
 
 
+# --- Workspace Integration : BUILD | WORK | MANAGE | GROW (composition de l'existant, aucune table) -------------------
+@app.get("/api/workspaces/{wid}/dimensions")
+def workspace_dimensions(wid: str, refresh: bool = False, sess: H.UserSession = Depends(session)):
+    """Plans rattachés (sources communes ou désignation explicite), leur WorkforceSpec V2 et les modules des 4 dimensions,
+    lus avec les droits de l'utilisateur (même règle de visibilité des plans que le Transformation Center)."""
+    from backend.eia import autopilot_service as aps
+    from backend.factory import workspace_dimensions as WD
+    from react_poc.api.migration_routes import _eia_repo
+    svc, reg = _service()
+    m = _manifest(svc, wid)
+
+    def compute():
+        avert = []
+        try:
+            plans = WD.link_plans(m.workspace_id, m.sources, H.transformation_service().plan_contexts(sess.email, sess.is_admin()))
+        except Exception as e:  # noqa: BLE001 - Transformation Center indisponible : le Workspace reste affiché
+            plans, avert = [], [f"Plans de transformation indisponibles : {e}"]
+        if plans:
+            try:
+                repo = _eia_repo(sess)
+                for p in plans[:5]:                                       # borne : plans les plus proches seulement
+                    arch = repo.current_architecture(p["plan_id"]) or {}
+                    p["architecture"] = {"arch_id": arch.get("arch_id"), "statut": arch.get("status")} if arch else None
+                    p["workforce"] = WD.workforce_summary(arch.get("workforce"))
+            except Exception as e:  # noqa: BLE001
+                avert.append(f"WorkforceSpec illisible : {e}")
+        try:
+            n4 = bool(getattr(aps.policy_from_env(), "n4_allowlist", None))
+        except Exception as e:  # noqa: BLE001 - politique invalide : N4 considéré fermé
+            n4, avert = False, avert + [f"Politique N4 invalide, N4 fermé : {e}"]
+        travaux = (PM_home(svc, m) or {}).get("travaux") or []
+        ws_info = {"sources": list(m.sources), "org_ref": m.org_ref or None, "travaux": travaux}
+        return {"workspace_id": m.workspace_id, "nom": m.name, "domaine": m.domain, "plans": plans,
+                "dimensions": WD.dimensions(ws_info, plans, n4_configure=n4), "autonomie": {"n4": n4, "n5": False},
+                "avertissements": avert}
+    return ok(sess.cached(f"dimensions:{m.workspace_id}", compute, force=refresh))
+
+
+def PM_home(svc, m) -> dict | None:
+    """Journal récent du Workspace (même source que l'accueil), sans l'organigramme."""
+    from backend.factory import portal_model as PM
+    try:
+        return PM.workspace_home(svc, m.workspace_id, None)
+    except Exception:  # noqa: BLE001 - journal indisponible : liste vide
+        return None
+
+
 def _user_discovery(sess: H.UserSession):
     """Decouverte des sources avec les droits de l'utilisateur (statistiques agregees, aucune ligne copiee)."""
     from backend.factory.discovery import user_discovery

@@ -8,11 +8,70 @@ import { Breadcrumb } from "@/components/shell/Breadcrumb";
 import { Badge, statusDot } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { api, type Cockpit, type Mesh, type WorkspaceHome as Home } from "@/lib/api";
+import { api, type Cockpit, type Mesh, type WorkspaceHome as Home, type WsDimensions, type WsModule } from "@/lib/api";
 import { usePageContext, useStore } from "@/lib/store";
 
 const DIM_ICONS: Record<string, typeof Bot> = { Intelligence: Bot, "Données": Database, Performances: Gauge, Collaboration: Users };
 const DIM_ACCENT = { Intelligence: "purple", "Données": "green", Performances: "green", Collaboration: "orange" } as const;
+
+// Workspace Integration : exactement 4 onglets ; chaque module renvoie vers l'écran existant qui le porte.
+const WS_TABS = ["BUILD", "WORK", "MANAGE", "GROW"] as const;
+type WsTab = (typeof WS_TABS)[number];
+const ETAT: Record<WsModule["etat"], { label: string; dot: string }> = {
+  disponible: { label: "disponible", dot: "actif" },
+  partiel: { label: "partiel", dot: "partiel" },
+  a_configurer: { label: "à configurer", dot: "brouillon" },
+};
+
+function DimensionPanel({ data, tab }: { data: WsDimensions | null; tab: WsTab }) {
+  if (!data) return <p className="text-xs text-muted">Chargement des modules…</p>;
+  const d = data.dimensions[tab];
+  return (
+    <section className="mt-2">
+      <h2 className="mb-1">
+        {tab} · {d.titre}{" "}
+        <span className="text-xxs font-normal text-muted">
+          {d.prets}/{d.total} modules disponibles · N4 {data.autonomie.n4 ? "préautorisé (liste fermée)" : "fermé"} · N5 désactivé
+        </span>
+      </h2>
+      {tab === "BUILD" && (
+        <p className="mb-2 text-xs">
+          {data.plans.length === 0
+            ? "Aucun plan de transformation rattaché (sources communes ou désignation explicite)."
+            : data.plans.map((p) => (
+                <span key={p.plan_id} className="mr-3 inline-block">
+                  <Link to={`/transform/plans/${encodeURIComponent(p.plan_id)}/workforce`} className="underline">{p.nom}</Link>
+                  <span className="text-muted">
+                    {" "}· {p.lien}{p.recouvrement_pct != null ? ` (${p.recouvrement_pct} % des tables du plan)` : ""}
+                    {p.workforce ? ` · WorkforceSpec ${p.workforce.spec_version} v${p.workforce.version} ${p.workforce.statut} · ${p.workforce.employes} AI Employees` : " · WorkforceSpec non construite"}
+                  </span>
+                </span>
+              ))}
+        </p>
+      )}
+      {data.avertissements.map((a) => (
+        <p key={a} className="mb-1 border-l-2 border-brand-orange pl-2 text-xxs">{a}</p>
+      ))}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {d.modules.map((m) => {
+          const body = (
+            <Card accent={m.etat === "disponible" ? "green" : m.etat === "partiel" ? "orange" : "none"} className="h-full">
+              <CardContent className="space-y-1 pt-3 text-xs">
+                <div className="flex items-center gap-2">
+                  <b className="flex-1">{m.id} · {m.titre}</b>
+                  <Badge dot={statusDot(ETAT[m.etat].dot)}>{ETAT[m.etat].label}</Badge>
+                </div>
+                <p>{m.detail}</p>
+                <p className="text-xxs text-muted">Réutilise : {m.reutilise}</p>
+              </CardContent>
+            </Card>
+          );
+          return m.route ? <Link key={m.id} to={m.route} className="block hover:opacity-90">{body}</Link> : <div key={m.id}>{body}</div>;
+        })}
+      </div>
+    </section>
+  );
+}
 
 export default function WorkspaceHome() {
   const { id = "" } = useParams();
@@ -25,6 +84,8 @@ export default function WorkspaceHome() {
   const [outils, setOutils] = useState(false);       // couches de l'organigramme : managers + agents (+ outils)
   const [error, setError] = useState("");
   const [computing, setComputing] = useState(false);
+  const [tab, setTab] = useState<WsTab>("WORK");
+  const [wsDims, setDims] = useState<WsDimensions | null>(null);
 
   const node = mesh?.nodes.find((n) => n.id === selected) ?? null;
   usePageContext(
@@ -51,6 +112,14 @@ export default function WorkspaceHome() {
     setSelected(null);
     setError("");
     api.workspace(id).then(setHome).catch((e: Error) => setError(e.message));
+    setDims(null);
+    api
+      .dimensions(id)
+      .then(setDims)
+      .catch((e: Error) =>
+        setDims({ workspace_id: id, nom: "", domaine: "", plans: [], autonomie: { n4: false, n5: false }, avertissements: [`Dimensions indisponibles : ${e.message}`],
+          dimensions: Object.fromEntries(WS_TABS.map((t) => [t, { titre: "", modules: [], prets: 0, total: 0 }])) as unknown as WsDimensions["dimensions"] }),
+      );
     loadCockpit(false);
   }, [id, loadCockpit]);
 
@@ -109,7 +178,19 @@ export default function WorkspaceHome() {
       </Card>
       <ActionBar />
 
-      <section className="mt-2">
+      <div className="mt-2 flex gap-1 border-b border-hair" role="tablist">
+        {WS_TABS.map((t) => (
+          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+            className={`rounded-t-md px-4 py-1.5 text-xs tracking-wide ${tab === t ? "border border-b-0 border-hair bg-white font-semibold" : "text-muted"}`}>
+            {t}
+            {wsDims && <span className="ml-1 text-xxs font-normal text-muted">{wsDims.dimensions[t].prets}/{wsDims.dimensions[t].total}</span>}
+          </button>
+        ))}
+      </div>
+      <DimensionPanel data={wsDims} tab={tab} />
+
+      {tab === "MANAGE" && (
+      <section className="mt-5">
         <div className="mb-2 flex items-center gap-2">
           <h2 className="flex-1">
             Business Cockpit <span className="text-xxs font-normal text-muted">KPI réels calculés avec vos droits · statut à valider</span>
@@ -131,16 +212,20 @@ export default function WorkspaceHome() {
           </p>
         )}
       </section>
+      )}
 
+      {tab === "MANAGE" && (
       <section className="mt-5">
-        <h2 className="mb-2">Les 4 dimensions</h2>
+        <h2 className="mb-2">Indicateurs du Workspace</h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {dims.map(([name, d]) => (
             <Tile key={name} label={name} value={d.valeur} icon={DIM_ICONS[name]} accent={DIM_ACCENT[name as keyof typeof DIM_ACCENT] ?? "green"} hint={`${d.libelle} · ${d.detail}`} />
           ))}
         </div>
       </section>
+      )}
 
+      {tab === "WORK" && (
       <section className="mt-5">
         <h2 className="mb-2">
           Agent Mesh{" "}
@@ -204,8 +289,9 @@ export default function WorkspaceHome() {
           </div>
         )}
       </section>
+      )}
 
-      {home && (
+      {home && (tab === "BUILD" || tab === "WORK") && (
         <div className="mt-5 grid gap-3 lg:grid-cols-2">
           <Card>
             <CardHeader>

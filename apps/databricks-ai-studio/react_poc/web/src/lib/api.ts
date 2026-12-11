@@ -46,6 +46,28 @@ export type WorkspaceHome = {
   capacites: string[];
 };
 
+export type WsModule = { id: string; titre: string; route: string | null; etat: "disponible" | "a_configurer" | "partiel"; detail: string; reutilise: string };
+export type WsDimension = { titre: string; modules: WsModule[]; prets: number; total: number };
+export type WsPlan = {
+  plan_id: string;
+  nom: string;
+  statut: string;
+  lien: string;
+  sources_communes: string[];
+  recouvrement_pct: number | null;
+  architecture?: { arch_id: string; statut: string } | null;
+  workforce?: { spec_version: string; version: number; statut: string; employes: number; managers: number; equipes: number; missions: number; livrables: number; objectifs_saisis: number; objectifs_valides: number; en_preparation: boolean } | null;
+};
+export type WsDimensions = {
+  workspace_id: string;
+  nom: string;
+  domaine: string;
+  plans: WsPlan[];
+  dimensions: Record<"BUILD" | "WORK" | "MANAGE" | "GROW", WsDimension>;
+  autonomie: { n4: boolean; n5: boolean };
+  avertissements: string[];
+};
+
 export type Kpi = {
   kpi: string;
   libelle: string;
@@ -232,6 +254,8 @@ export const api = {
   mesh: (id: string, couches = "agents") =>
     request<Mesh>(`/api/workspaces/${encodeURIComponent(id)}/mesh?couches=${encodeURIComponent(couches)}`),
   portal: (id: string) => request<WorkspacePortal>(`/api/workspaces/${encodeURIComponent(id)}/portal`),
+  dimensions: (id: string, refresh = false) =>
+    request<WsDimensions>(`/api/workspaces/${encodeURIComponent(id)}/dimensions?refresh=${refresh}`),
   orgGenerate: (id: string) => request<OrgPreview>(`/api/workspaces/${encodeURIComponent(id)}/org/generate`, { method: "POST" }),
   orgLink: (id: string) =>
     request<{ lie: boolean; org_ref: string; message: string; registre_ok: boolean }>(`/api/workspaces/${encodeURIComponent(id)}/org/link`, { method: "POST" }),

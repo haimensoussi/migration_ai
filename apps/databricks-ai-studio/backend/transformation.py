@@ -533,6 +533,9 @@ class MemoryTransformationStore:
         return sorted((dict(p) for p in self.plans.values() if p["status"] != "archive"),
                       key=lambda p: p["updated_at"], reverse=True)
 
+    def plan_contexts(self) -> list[dict]:
+        return [{k: p.get(k) for k in ("plan_id", "name", "owner", "status", "context")} for p in self.list_plans()]
+
     def get_plan(self, plan_id: str) -> dict | None:
         p = self.plans.get(plan_id)
         return dict(p) if p else None
@@ -576,6 +579,11 @@ class SqlTransformationStore:
     def list_plans(self) -> list[dict]:
         return self._rows(f"SELECT {', '.join(self.PLAN_COLS[:4])}, CAST(created_at AS STRING) AS created_at, "
                           f"CAST(updated_at AS STRING) AS updated_at FROM {self.plans_t} "
+                          "WHERE status <> 'archive' ORDER BY updated_at DESC")
+
+    def plan_contexts(self) -> list[dict]:
+        """Une seule lecture : plans actifs et leur contexte (périmètre de données), sans la découverte (volumineuse)."""
+        return self._rows(f"SELECT plan_id, name, owner, status, context FROM {self.plans_t} "
                           "WHERE status <> 'archive' ORDER BY updated_at DESC")
 
     def get_plan(self, plan_id: str) -> dict | None:
@@ -645,6 +653,10 @@ class TransformationService:
     # Plans
     def list_plans(self, user: str, is_admin: bool) -> list[dict]:
         return [p for p in self.store.list_plans() if is_admin or p["owner"] == user]
+
+    def plan_contexts(self, user: str, is_admin: bool) -> list[dict]:
+        """Plans visibles (même règle que list_plans) avec leur contexte, pour les rattacher à un Workspace."""
+        return [p for p in self.store.plan_contexts() if is_admin or p["owner"] == user]
 
     def get(self, plan_id: str, user: str, is_admin: bool) -> dict:
         p = self.store.get_plan(plan_id or "")
