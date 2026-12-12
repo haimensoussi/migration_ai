@@ -157,14 +157,17 @@ def hidden_entries() -> list[str]:
     return [e.id for g in MENU for e in g.entries if e.id not in ADMIN_ENTRIES and e.id != "enterprise_cockpit"]
 
 
+AI_FACTORY_ROUTE = "/ai-factory"   # page de liens : builders, test, publication, pilotage
+
+
 def _flat(eid: str, label: str, icon: str, route: str, detail: str = "") -> dict:
     return {"id": eid, "label": label, "icon": icon, "entries": [
         {"id": eid, "label": label, "icon": icon, "route": route, "etat": OPERATIONNEL, "detail": detail}]}
 
 
 def menu(workspaces: list[dict]) -> list[dict]:
-    """Menu principal : Accueil, HAKIM AI, Chat (Chat & Test, mentions @), Nouveau Workspace, Mes Workspaces,
-    Enterprise Cockpit, Administration."""
+    """Menu principal : Accueil, HAKIM AI, Chat (Chat & Test, mentions @), Nouveau Workspace, AI Factory,
+    Mes Workspaces, Enterprise Cockpit, Administration."""
     reserved = reserved_capabilities()
     entries = {e.id: e for g in MENU for e in g.entries}
     admin = [{"id": e.id, "label": ADMIN_LABELS.get(e.id, e.label), "icon": e.icon, "route": e.route or None,
@@ -173,6 +176,8 @@ def menu(workspaces: list[dict]) -> list[dict]:
             _flat("hakim", "HAKIM AI", "Sparkles", "/hakim"),
             _flat("chat", "Chat", "MessageSquare", CHAT_ROUTE),
             _flat("new_workspace", "Nouveau Workspace", "Plus", NEW_WORKSPACE_ROUTE),
+            _flat("ai_factory", "AI Factory", "Factory", AI_FACTORY_ROUTE,
+                  "AI Employee Builder, AI Workforce Builder, test, publication et pilotage"),
             {"id": "workspaces", "label": "Mes Workspaces", "icon": "LayoutGrid", "entries": [
                 {"id": f"ws:{w['workspace_id']}", "label": w["nom"], "icon": "LayoutGrid",
                  "route": f"/workspaces/{w['workspace_id']}", "etat": OPERATIONNEL, "detail": w.get("domaine", "")}

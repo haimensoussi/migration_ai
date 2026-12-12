@@ -17,6 +17,7 @@ import { DomainCockpit } from "@/pages/DomainCockpit";
 import { WorkspacePortal } from "@/pages/WorkspacePortal";
 import { TransformationPlan } from "@/pages/TransformationPlan";
 import { AiWorkforce } from "@/pages/AiWorkforce";
+import { AiFactory } from "@/pages/AiFactory";
 import {
   AgentMeshIndex, BusinessSkills, Capabilities, EtatPage, GrowCenter, Knowledge, MakerStudio, Marketplace, Monitoring,
   SectorPacks, TransformationPlans,
@@ -43,6 +44,7 @@ export default function App() {
         <Route path="/" element={<EnterpriseHome />} />
         <Route path="/hakim" element={<HakimPage />} />
         <Route path="/chat" element={<ChatPage />} />
+        <Route path="/ai-factory" element={<AiFactory />} />
         <Route path="/workspaces/new" element={<WorkspaceCreate />} />
         <Route path="/workspaces/:id" element={<WorkspaceHome />} />
         <Route path="/workspaces/:id/portal" element={<WorkspacePortal />} />

@@ -1,6 +1,8 @@
 /** Visuels produits par HAKIM (creer_smartart, creer_visuel, creer_carte), equivalent de views/hakim.show_visual.
  *  SmartArt dessine avec React Flow a partir de sa structure (elements, liens) : pas de Graphviz dans le navigateur.
- *  Graphiques : ECharts (meme correspondance des types que tools/chart_tools.vega_spec). Carte : tableau des points. */
+ *  Graphiques : ECharts (meme correspondance des types que tools/chart_tools.vega_spec).
+ *  Carte (F12) : nuage de points longitude / latitude en ECharts, a l'echelle (sans fond de carte : aucun appel a un
+ *  serveur de tuiles externe), infobulle des colonnes choisies, points aussi en tableau. */
 import { Background, Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import type { EChartsOption } from "echarts";
 import { useEffect, useMemo, useState } from "react";
@@ -213,13 +215,49 @@ function ChartBlock({ v }: { v: ChartVisual }) {
   );
 }
 
+export function mapOption(v: MapVisual): EChartsOption {
+  const tips = v.infobulle.filter((c) => c !== "_lat" && c !== "_lon");
+  const pts = v.points
+    .map((p) => ({ lon: Number(p._lon), lat: Number(p._lat), p }))
+    .filter((x) => Number.isFinite(x.lon) && Number.isFinite(x.lat));
+  const lons = pts.map((x) => x.lon);
+  const lats = pts.map((x) => x.lat);
+  const pad = (a: number[]) => {
+    const lo = Math.min(...a), hi = Math.max(...a), m = Math.max((hi - lo) * 0.08, 0.05);
+    return [lo - m, hi + m];
+  };
+  const [x0, x1] = pts.length ? pad(lons) : [-5, 10];
+  const [y0, y1] = pts.length ? pad(lats) : [41, 51.5];
+  return {
+    title: { text: v.titre, left: "center", textStyle: { fontSize: 13 } },
+    grid: { left: 48, right: 16, top: 36, bottom: 40 },
+    tooltip: {
+      trigger: "item",
+      formatter: (o: unknown) => {
+        const d = (o as { data?: { p?: Record<string, unknown> } }).data?.p ?? {};
+        const head = `lat ${String(d._lat)} · lon ${String(d._lon)}`;
+        return [head, ...tips.map((c) => `${c} : ${String(d[c] ?? "")}`)].join("<br/>");
+      },
+    },
+    xAxis: { type: "value", name: "longitude", min: x0, max: x1, axisLabel: { formatter: (n: number) => n.toFixed(2) } },
+    yAxis: { type: "value", name: "latitude", min: y0, max: y1, axisLabel: { formatter: (n: number) => n.toFixed(2) } },
+    series: [{ type: "scatter", symbolSize: 7, itemStyle: { color: CHART_COLORS[0] }, data: pts.map((x) => ({ value: [x.lon, x.lat], p: x.p })) }],
+  };
+}
+
 function MapBlock({ v }: { v: MapVisual }) {
   const cols = ["_lat", "_lon", ...v.infobulle.filter((c) => c !== "_lat" && c !== "_lon")];
+  const option = useMemo(() => mapOption(v), [v]);
   return (
     <div>
-      <p className="mb-1 text-xs font-semibold">{v.titre}</p>
-      <p className="mb-1 text-xxs text-muted">Carte : {v.nombre_points} points, présentés en tableau dans cette version.{v.message ? ` ${v.message}` : ""}</p>
-      {v.points.length > 0 && <Rows rows={v.points} cols={cols} />}
+      <p className="mb-1 text-xxs text-muted">Carte : {v.nombre_points} points (longitude / latitude, sans fond de carte).{v.message ? ` ${v.message}` : ""}</p>
+      {v.points.length > 0 && <EChart option={option} height={380} />}
+      {v.points.length > 0 && (
+        <details className="mt-1 text-xxs">
+          <summary className="cursor-pointer text-muted">Points en tableau</summary>
+          <Rows rows={v.points} cols={cols} />
+        </details>
+      )}
       <Query id={v.id} sql={v.requete} n={v.points.length} tronque={v.tronque} />
     </div>
   );

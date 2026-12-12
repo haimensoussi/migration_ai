@@ -9,6 +9,7 @@ import { api, type Proposition } from "@/lib/api";
 import { usePageContext, useStore } from "@/lib/store";
 import { fmt } from "@/lib/utils";
 import { GovernanceCompletion } from "@/pages/CompletionPanels";
+import { ProposalFrise, RunFrise } from "@/pages/PartialPanels";
 
 /** Validation humaine des propositions de la Workspace Factory (portal_ops.supervision / decide). */
 export default function Governance() {
@@ -65,6 +66,7 @@ export default function Governance() {
                   {p.motif ? ` · motif : ${p.motif}` : ""}
                 </p>
                 {p.blocages && <p className="mt-0.5 border-l-2 border-brand-orange pl-2 text-xxs">Blocages : {p.blocages}</p>}
+                <ProposalFrise statut={p.statut} />
               </div>
               <Badge dot={statusDot(p.statut)}>{p.statut}</Badge>
               {p.peut_decider && (
@@ -98,6 +100,7 @@ export default function Governance() {
                 <li key={i}>
                   <b>{fmt(r["workspace"])}</b> · {fmt(r["statut"])}
                   {r["detail"] ? <span className="text-muted"> — {fmt(r["detail"])}</span> : null}
+                  <RunFrise etapes={r["etapes"]} statut={String(r["statut"] ?? "")} />
                 </li>
               ))}
             </ul>

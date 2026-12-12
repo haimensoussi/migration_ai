@@ -9,6 +9,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { usePageContext } from "@/lib/store";
 import { AgentCompletion, FluxCompletion, MentionPanel, ToolRestorePanel } from "@/pages/CompletionPanels";
+import { FluxHistoryPanel } from "@/pages/PartialPanels";
 
 type Row = Record<string, unknown>;
 const HOME = { label: "Accueil", to: "/" };
@@ -370,6 +371,7 @@ export function FluxBuilder() {
         </>
       )}
       <FluxCompletion />
+      <FluxHistoryPanel />
       <p className="text-xs text-muted">Les outils de flux se créent ci-dessus ou dans le <Link className="underline" to="/transform/maker/tools">Tool Builder</Link>.</p>
     </div>
   );

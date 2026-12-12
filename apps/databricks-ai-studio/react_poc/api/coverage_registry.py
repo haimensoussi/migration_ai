@@ -11,6 +11,9 @@ Completion du 12/12 (react_poc/api/completion_routes.py, pages/CompletionPanels.
 d'appel @, pas d'autocompletion dans la saisie HAKIM) ; F17 -> P (code livre, desactive : accord securite et cle OpenAI).
 F16 -> M le 12/12 : liste @ a la saisie (HAKIM et page Chat), relais demander_a_agent ; recette navigateur validee
 par l'utilisateur sur le deploiement 01f1f64b (commit 92fb698).
+Partielles completees le 12/12 (completion_routes.py, pages/PartialPanels.tsx) : F12 carte ECharts lon/lat (sans fond de
+carte externe), F24 frise des propositions et executions, F76 carte du mesh, F95 historique des flux, F102 organigramme,
+F103 creer une equipe (brouillon), F104 mes equipes (statut, historique). F17 reste P (cle OpenAI absente).
 """
 from __future__ import annotations
 
@@ -28,14 +31,14 @@ FEATURES: tuple[tuple[str, str, str, str, int | None], ...] = (
     ("F05", HAK, "Conversation, historique, remise \u00e0 z\u00e9ro", M, None), ("F06", HAK, "Confirmation humaine des \u00e9critures", M, None),
     ("F07", HAK, "Plan de travail", M, None), ("F08", HAK, "Contexte de page et aiguillage", M, None),
     ("F09", HAK, "Navigation propos\u00e9e", M, 0), ("F10", HAK, "Sch\u00e9mas et organigrammes", M, None),
-    ("F11", HAK, "Graphiques et tableaux", M, None), ("F12", HAK, "Cartes", P, 9),
+    ("F11", HAK, "Graphiques et tableaux", M, None), ("F12", HAK, "Cartes", M, 9),
     ("F13", HAK, "Rapports (t\u00e9l\u00e9chargement HTML et Markdown)", M, 0), ("F14", HAK, "Export Excel", M, None),
     ("F15", HAK, "D\u00e9l\u00e9gation \u00e0 une \u00e9quipe (Agent Mesh)", M, None), ("F16", HAK, "Mentions @agent", M, 7),
     ("F17", HAK, "HakimAI Voix", P, 9), ("F18", HAK, "Garde-fous, limite de tours, journalisation", M, None),
     ("F19", FAC, "Accueil Factory", M, None), ("F20", FAC, "Cr\u00e9ation guid\u00e9e d'un Workspace", M, None),
     ("F21", FAC, "D\u00e9couverte des sources avec les droits de l'utilisateur", M, 5),
     ("F22", FAC, "Supervision et validation des propositions", M, None), ("F23", FAC, "Journal des ex\u00e9cutions", M, None),
-    ("F24", FAC, "Badge et frise d'\u00e9tat des workflows", P, 5), ("F25", FAC, "Organisation des agents (AG10) : g\u00e9n\u00e9ration et liaison au Workspace", M, 1),
+    ("F24", FAC, "Badge et frise d'\u00e9tat des workflows", M, 5), ("F25", FAC, "Organisation des agents (AG10) : g\u00e9n\u00e9ration et liaison au Workspace", M, 1),
     ("F26", FAC, "Registre des KPI d'un Workspace", M, 1), ("F27", FAC, "Workspaces de d\u00e9monstration", M, 5),
     ("F28", FAC, "Services de la Factory", M, 5),
     ("F29", WS, "Les 4 dimensions", M, None), ("F30", WS, "Organigramme : rendu, d\u00e9tail, zoom", M, None),
@@ -65,7 +68,7 @@ FEATURES: tuple[tuple[str, str, str, str, int | None], ...] = (
     ("F129", TRA, "Rouvrir le d\u00e9coupage ou l'architecture", M, 3),
     ("F130", TRA, "Architecture des agents (AG10) depuis le plan", M, 3),
     ("F131", TRA, "Agents \u00e0 construire et d\u00e9ployer depuis le plan", M, 3),
-    ("F75", MESH, "Annuaire domaine, \u00e9quipes, agents", M, 6), ("F76", MESH, "Carte du mesh", P, 6),
+    ("F75", MESH, "Annuaire domaine, \u00e9quipes, agents", M, 6), ("F76", MESH, "Carte du mesh", M, 6),
     ("F77", MESH, "Recherche par capacit\u00e9", M, 6),
     ("F78", MAK, "Brouillon d'agent assist\u00e9 par l'IA", M, None), ("F79", MAK, "Copilote d'am\u00e9lioration", M, None),
     ("F80", MAK, "Outils et flux de l'agent", M, None), ("F81", MAK, "Persona de l'agent", M, 7),
@@ -75,12 +78,12 @@ FEATURES: tuple[tuple[str, str, str, str, int | None], ...] = (
     ("F88", MAK, "Tester et ex\u00e9cuter un outil", M, None), ("F89", MAK, "Mes outils, statut, modification", M, None),
     ("F90", MAK, "Restaurer une version d'outil", M, 7), ("F91", MAK, "Liste des flux", M, None),
     ("F92", MAK, "Cr\u00e9er et modifier un flux", M, 7), ("F93", MAK, "Banc de test des flux", M, None),
-    ("F94", MAK, "Configuration Power Automate", M, 7), ("F95", MAK, "Historique des flux", P, 7),
+    ("F94", MAK, "Configuration Power Automate", M, 7), ("F95", MAK, "Historique des flux", M, 7),
     ("F96", TEAM, "D\u00e9couverte de la source", M, None), ("F97", TEAM, "Proposition d'architecture", M, None),
     ("F98", TEAM, "D\u00e9ploiement", M, None), ("F99", TEAM, "Organigramme d'agents IA", M, None),
     ("F100", TEAM, "\u00c9quipes con\u00e7ues", M, None), ("F101", TEAM, "Recette d'\u00e9quipe", M, None),
-    ("F102", TEAM, "Organigramme des \u00e9quipes", P, 6), ("F103", TEAM, "Cr\u00e9er une \u00e9quipe", P, 6),
-    ("F104", TEAM, "Mes \u00e9quipes", P, 6), ("F105", TEAM, "Fiches d'agents", M, None), ("F106", TEAM, "Mod\u00e8les d'\u00e9quipe", M, 6),
+    ("F102", TEAM, "Organigramme des \u00e9quipes", M, 6), ("F103", TEAM, "Cr\u00e9er une \u00e9quipe", M, 6),
+    ("F104", TEAM, "Mes \u00e9quipes", M, 6), ("F105", TEAM, "Fiches d'agents", M, None), ("F106", TEAM, "Mod\u00e8les d'\u00e9quipe", M, 6),
     ("F107", TEAM, "Garde-fous communs", M, 6), ("F108", TEAM, "Agents syst\u00e8me", M, 6),
     ("F132", TEAM, "Collections de connaissances d'une \u00e9quipe", M, 6),
     ("F109", KNO, "Liste des collections", M, None), ("F110", KNO, "Cr\u00e9er une collection", M, 4),

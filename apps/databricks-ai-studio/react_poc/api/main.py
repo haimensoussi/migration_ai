@@ -830,6 +830,11 @@ from react_poc.api.migration_routes import router as migration_router  # noqa: E
 
 app.include_router(migration_router)
 
+# --- Couverture V1.1 : fonctionnalites completees (Factory, Mesh, Equipes, Maker, Gouvernance, Voix) -------------
+from react_poc.api.completion_routes import router as completion_router  # noqa: E402
+
+app.include_router(completion_router, prefix="/api")
+
 # --- Lot 3 : Transformation Center ---------------------------------------------------------------------------------
 from react_poc.api.transformation_routes import router as transformation_router  # noqa: E402
 

@@ -8,6 +8,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { usePageContext } from "@/lib/store";
 import { TeamCompletion } from "@/pages/CompletionPanels";
+import { MyTeamsPanel, TeamCreatePanel, TeamOrgPanel } from "@/pages/PartialPanels";
 
 type Row = Record<string, unknown>;
 const HOME = { label: "Accueil", to: "/" };
@@ -74,7 +75,7 @@ export function EiaFactory() {
       <PageHeader crumbs={[HOME, TR, { label: "AI Workforce" }]} title="AI Workforce (assemblage des AI Teams)" subtitle="La méta-équipe EIA (AG01 découverte, AG10 architecture, AG09 déploiement, AG08 contrôles) projette une équipe sur vos données. KPI et paramètres restent « à valider » ; rien n'est mis en service sans votre décision." />
       <Status loading={f.loading} error={f.error} />
       {act.feedback}
-      <Tabs tabs={["1. Découverte", "2. Architecture", "3. Déploiement", "4. Organigramme", "Équipes conçues", "Team Designer"]} value={tab} onChange={setTab} />
+      <Tabs tabs={["1. Découverte", "2. Architecture", "3. Déploiement", "4. Organigramme", "Équipes conçues", "Team Designer", "Organigramme des équipes", "Créer une équipe", "Mes équipes"]} value={tab} onChange={setTab} />
       {f.data && tab === "1. Découverte" && (
         <Section title="Source : plan du Transformation Center" accent="green">
           {f.data.plans.length === 0 ? <Note>Aucun plan avec découverte : lancez une découverte dans le Transformation Center.</Note> : (
@@ -175,6 +176,9 @@ export function EiaFactory() {
       )}
       {tab === "Team Designer" && <TeamDesigner />}
       {tab === "Team Designer" && <TeamCompletion />}
+      {tab === "Organigramme des équipes" && <TeamOrgPanel />}
+      {tab === "Créer une équipe" && <TeamCreatePanel onCreated={() => setTab("Mes équipes")} />}
+      {tab === "Mes équipes" && <MyTeamsPanel />}
     </div>
   );
 }

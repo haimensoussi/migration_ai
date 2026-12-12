@@ -16,8 +16,8 @@ export const ICONS: Record<string, LucideIcon> = {
   FileLock, Gauge, GraduationCap, Hammer, Home, Layers, LayoutGrid, Library, LineChart, MessageSquare, Network, Package, Plug, Plus, Puzzle,
   Route, Scale, ShieldCheck, ShoppingBag, Sparkles, Store, Target, TrendingUp, Users, Workflow, Wrench, Zap,
 };
-/** Groupes affiches comme une entree simple (C01 : Accueil, HAKIM AI, Chat, Nouveau Workspace, Enterprise Cockpit). */
-const FLAT = ["home", "hakim", "chat", "new_workspace", "enterprise_cockpit"];
+/** Groupes affiches comme une entree simple (C01 : Accueil, HAKIM AI, Chat, Nouveau Workspace, AI Factory, Enterprise Cockpit). */
+const FLAT = ["home", "hakim", "chat", "new_workspace", "ai_factory", "enterprise_cockpit"];
 export const iconFor = (name: string): LucideIcon => ICONS[name] ?? LayoutGrid;
 
 const ETAT_DOT: Record<string, string> = { a_venir: "bg-brand-orange" };

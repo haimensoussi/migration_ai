@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from react_poc.api import host as H
 from react_poc.api.migration_routes import _call, _provider_admin, ok, session
 
-router = APIRouter()   # inclus dans le routeur /api de migration_routes
+router = APIRouter()   # inclus par main.py sous le prefixe /api
 
 
 def _admin(sess: H.UserSession) -> None:
@@ -472,3 +472,175 @@ def voice_tool(body: VoiceTool, sess: H.UserSession = Depends(session)):
     except Exception:  # noqa: BLE001 - journal indisponible : l'appel reste renvoyé, sans masquer son résultat
         pass
     return ok({"statut": ev.status, "sortie": out})
+
+
+# ================================ Fonctionnalités partielles complétées (F76, F95, F102-F104) ======================
+def _hierarchy(titre: str, elements: list[dict]) -> dict:
+    """Structure SmartArt « hiérarchie » (même rendu React que creer_smartart) ; noms rendus uniques par niveau."""
+    return {"id": "org", "type": "smartart", "forme": "hierarchie", "titre": titre, "elements": elements, "liens": []}
+
+
+def mesh_map_elements(mesh: dict) -> list[dict]:
+    """F76 — Carte du mesh : Agent Mesh -> domaine -> équipe publiée (chef) -> agents ; agents hors équipe."""
+    root = "Agent Mesh"
+    out = [{"texte": root, "detail": f"{len(mesh.get('domaines') or [])} domaine(s)"}]
+    for d in mesh.get("domaines") or []:
+        dn = f"Domaine {d['domaine']}"
+        out.append({"texte": dn, "parent": root, "detail": f"{len(d.get('equipes') or [])} équipe(s) publiée(s)"})
+        for t in d.get("equipes") or []:
+            tn = f"{t['equipe']} ({d['domaine']})"
+            chef = (t.get("chef") or {}).get("nom")
+            out.append({"texte": tn, "parent": dn, "detail": f"chef : {chef}" if chef else "sans chef publié"})
+            for m in t.get("membres") or []:
+                out.append({"texte": f"{m['nom']} · {t['equipe']}", "parent": tn, "detail": m.get("statut") or ""})
+    if mesh.get("hors_equipe"):
+        out.append({"texte": "Hors équipe", "parent": root, "detail": f"{len(mesh['hors_equipe'])} agent(s) publié(s)"})
+        out += [{"texte": f"{n} · hors équipe", "parent": "Hors équipe"} for n in mesh["hors_equipe"]]
+    return out
+
+
+@router.get("/mesh/map")
+def mesh_map(sess: H.UserSession = Depends(session)):
+    """F76 — Carte du mesh (backend.mesh_org.build_mesh, même calcul que l'annuaire F75)."""
+    mesh, _, _ = _call("Agent Mesh", lambda: _mesh(sess))
+    return ok({"carte": _hierarchy("Carte de l'Agent Mesh", mesh_map_elements(mesh)),
+               "incoherences": mesh.get("incoherences") or []})
+
+
+def _visible_team(t: dict, sess: H.UserSession, admin: bool) -> bool:
+    return admin or t.get("status") == "publie" or t.get("owner") == sess.email
+
+
+def team_org_elements(teams: list[dict], agent_names: dict[str, str]) -> list[dict]:
+    """F102 — Organigramme : Équipes -> filière -> équipe (statut) -> chef -> membres."""
+    root = "Équipes d'agents"
+    out = [{"texte": root, "detail": f"{len(teams)} équipe(s)"}]
+    seen: dict[str, int] = {}
+    for t in teams:
+        seen[t["name"]] = seen.get(t["name"], 0) + 1
+    for f in sorted({t.get("filiere") or "Transverse" for t in teams}):
+        fn = f"Filière {f}"
+        out.append({"texte": fn, "parent": root})
+        for t in (x for x in teams if (x.get("filiere") or "Transverse") == f):
+            label = t["name"] if seen[t["name"]] == 1 else f"{t['name']} #{str(t.get('team_id') or '')[:6]}"
+            tn = f"{label} ({t.get('status')})"
+            out.append({"texte": tn, "parent": fn, "detail": (t.get("mission") or "")[:80]})
+            parent = tn
+            if t.get("lead_agent_id"):
+                parent = f"{agent_names.get(t['lead_agent_id'], t['lead_agent_id'])} · chef {label}"
+                out.append({"texte": parent, "parent": tn, "detail": "chef d'équipe"})
+            out += [{"texte": f"{agent_names.get(m, m)} · {label}", "parent": parent, "detail": "membre"}
+                    for m in dict.fromkeys(t.get("members") or [])]
+    return out
+
+
+@router.get("/teams/org")
+def teams_org(sess: H.UserSession = Depends(session)):
+    """F102 — Organigramme des équipes visibles (publiées, à moi ; toutes pour un administrateur)."""
+    trepo = H.team_repository()
+    admin = trepo.is_admin(sess.email)
+    teams = [t for t in _call("Équipes", lambda: trepo.list_teams()) if _visible_team(t, sess, admin)]
+    names = {a["agent_id"]: a.get("name") or a["agent_id"] for a in sess.agents()}
+    return ok({"organigramme": _hierarchy("Organigramme des équipes", team_org_elements(teams, names)),
+               "equipes": len(teams)})
+
+
+@router.get("/teams/mine")
+def teams_mine(sess: H.UserSession = Depends(session)):
+    """F104 — Mes équipes (créées par moi ; toutes pour un administrateur), archivées comprises, avec historique."""
+    trepo = H.team_repository()
+    admin = trepo.is_admin(sess.email)
+    teams = [t for t in _call("Équipes", lambda: trepo.list_teams(include_archived=True))
+             if admin or t.get("owner") == sess.email]
+    names = {a["agent_id"]: a.get("name") or a["agent_id"] for a in sess.agents()}
+    rows = [{"team_id": t["team_id"], "Équipe": t["name"], "Appel": "@" + (t.get("handle") or ""),
+             "Filière": t.get("filiere"), "Statut": t.get("status"), "Chef": names.get(t.get("lead_agent_id") or "", ""),
+             "Membres": len(t.get("members") or []), "Propriétaire": t.get("owner"),
+             "Mise à jour": str(t.get("updated_at") or "")[:16]} for t in teams]
+    return ok({"equipes": rows, "administrateur": admin,
+               "statuts": {"brouillon": "Retour en brouillon", "archive": "Archiver (agents conservés)",
+                           "publie": "Publier (administrateur, test réussi exigé)"}})
+
+
+@router.get("/teams/{team_id}/history")
+def team_history(team_id: str, sess: H.UserSession = Depends(session)):
+    trepo = H.team_repository()
+    team = next((t for t in _call("Équipes", lambda: trepo.list_teams(include_archived=True)) if t["team_id"] == team_id), None)
+    if team is None or not _visible_team(team, sess, trepo.is_admin(sess.email)):
+        raise HTTPException(404, "Équipe introuvable ou non accessible.")
+    return ok({"historique": [{k: str(v)[:200] if v is not None else "" for k, v in r.items()}
+                              for r in _call("Historique", lambda: trepo.history(team_id))]})
+
+
+class TeamStatus(BaseModel):
+    statut: str
+
+
+@router.post("/teams/{team_id}/status")
+def team_status(team_id: str, body: TeamStatus, sess: H.UserSession = Depends(session)):
+    """F104 — Changer le statut (TeamRepository.set_status : règles de propriété, publication réservée à
+    l'administrateur après test réussi)."""
+    trepo = H.team_repository()
+    try:
+        trepo.set_status(team_id, body.statut, sess.email)
+    except PermissionError as e:
+        raise HTTPException(403, str(e)) from None
+    except ValueError as e:
+        raise HTTPException(400, f"Statut refusé : {e}") from None
+    sess.teams(force=True)
+    return ok({"team_id": team_id, "statut": body.statut})
+
+
+class TeamCreate(BaseModel):
+    name: str
+    mission: str = ""
+    filiere: str = "Transverse"
+    handle: str = ""
+    members: list[str] = Field(default_factory=list)
+    lead_agent_id: str | None = None
+    creer_chef: bool = False
+
+
+@router.post("/teams")
+def team_create(body: TeamCreate, sess: H.UserSession = Depends(session)):
+    """F103 — Créer une équipe en brouillon (TeamRepository.save ; chef existant ou chef prérempli en brouillon via
+    create_lead). Rien n'est publié : test multi-agents puis publication par un administrateur."""
+    trepo = H.team_repository()
+    data = body.model_dump()
+    visible = {a["agent_id"] for a in sess.agents() if a.get("status") == "publie" or a.get("owner") == sess.email}
+    unknown = [m for m in data["members"] + ([data["lead_agent_id"]] if data["lead_agent_id"] else []) if m not in visible]
+    if unknown:
+        raise HTTPException(400, f"Agents inconnus ou non accessibles : {', '.join(unknown)}.")
+    try:
+        if body.creer_chef and not body.lead_agent_id:
+            data["lead_agent_id"] = trepo.create_lead(data, sess.email)
+        tid = trepo.save({k: v for k, v in data.items() if k != "creer_chef"}, sess.email, note="Création (Créer une équipe)")
+    except PermissionError as e:
+        raise HTTPException(403, str(e)) from None
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    sess.teams(force=True)
+    return ok({"team_id": tid, "statut": "brouillon", "chef": data["lead_agent_id"],
+               "message": "Équipe enregistrée en brouillon. Testez-la dans Team Designer avant de demander sa publication."})
+
+
+@router.get("/maker/flux/{flux_id}/history")
+def flux_history(flux_id: str, sess: H.UserSession = Depends(session)):
+    """F95 — Historique d'un flux : mes demandes (flux_demandes) et les appels de l'outil par les agents (tool_calls,
+    les miens ; tous pour un administrateur des outils)."""
+    from backend import flux as FX
+    spec = next((t for t in H.cached_tools() if t.tool_id == flux_id), None)
+    if spec is None or not FX.is_flux(spec) or (spec.status != "publie" and spec.owner != sess.email):
+        raise HTTPException(404, "Flux introuvable ou non accessible.")
+    repo = H.repository()
+    demandes = _call("Demandes de flux", lambda: repo.list_flux_requests(sess.email, flux_id, 100))
+    admin = sess.email.lower() in {a.lower() for a in (getattr(H.settings(), "tool_admins", ()) or ())}
+    where, params = "tool_id = :t", {"t": flux_id}
+    if not admin:
+        where, params["u"] = where + " AND user_name = :u", sess.email
+    calls = _call("Journal des appels", lambda: repo.sql.query(
+        f"SELECT created_at, agent_id, user_name, status, duration_ms, error FROM {H.settings().table('tool_calls')} "
+        f"WHERE {where} ORDER BY created_at DESC LIMIT 100", params)["rows"])
+    cut = lambda r: {k: (str(v)[:200] if v is not None else "") for k, v in r.items()}  # noqa: E731
+    return ok({"flux": flux_id, "demandes": [cut(r) for r in demandes], "appels": [cut(r) for r in calls],
+               "portee": "tous les utilisateurs" if admin else "mes demandes et mes appels"})
