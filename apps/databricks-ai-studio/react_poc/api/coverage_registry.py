@@ -9,6 +9,8 @@ F25 : classee M dans le bilan alors que seule la lecture etait migree ; generati
 Une fonctionnalite ne passe a M que lorsque son code est livre : ce registre remplace le comptage par page.
 Completion du 12/12 (react_poc/api/completion_routes.py, pages/CompletionPanels.tsx) : 21 X -> M ; F16 -> P (liste
 d'appel @, pas d'autocompletion dans la saisie HAKIM) ; F17 -> P (code livre, desactive : accord securite et cle OpenAI).
+F16 -> M le 12/12 : liste @ a la saisie (HAKIM et page Chat), relais demander_a_agent ; recette navigateur validee
+par l'utilisateur sur le deploiement 01f1f64b (commit 92fb698).
 """
 from __future__ import annotations
 
@@ -28,7 +30,7 @@ FEATURES: tuple[tuple[str, str, str, str, int | None], ...] = (
     ("F09", HAK, "Navigation propos\u00e9e", M, 0), ("F10", HAK, "Sch\u00e9mas et organigrammes", M, None),
     ("F11", HAK, "Graphiques et tableaux", M, None), ("F12", HAK, "Cartes", P, 9),
     ("F13", HAK, "Rapports (t\u00e9l\u00e9chargement HTML et Markdown)", M, 0), ("F14", HAK, "Export Excel", M, None),
-    ("F15", HAK, "D\u00e9l\u00e9gation \u00e0 une \u00e9quipe (Agent Mesh)", M, None), ("F16", HAK, "Mentions @agent", P, 7),
+    ("F15", HAK, "D\u00e9l\u00e9gation \u00e0 une \u00e9quipe (Agent Mesh)", M, None), ("F16", HAK, "Mentions @agent", M, 7),
     ("F17", HAK, "HakimAI Voix", P, 9), ("F18", HAK, "Garde-fous, limite de tours, journalisation", M, None),
     ("F19", FAC, "Accueil Factory", M, None), ("F20", FAC, "Cr\u00e9ation guid\u00e9e d'un Workspace", M, None),
     ("F21", FAC, "D\u00e9couverte des sources avec les droits de l'utilisateur", M, 5),
