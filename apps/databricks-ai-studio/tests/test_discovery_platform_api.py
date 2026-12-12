@@ -82,15 +82,22 @@ def test_navigation_declares_pillars_and_never_claims_reserved_capabilities(clie
     c, _ = client
     nav = c.get("/api/navigation").json()
     ids = [g["id"] for g in nav["groupes"]]
-    assert ids == ["home", "hakim", "workspaces", "run", "transform", "grow", "marketplace", "shared", "governance"]
+    # C01 : menu principal simplifie ; MENU complet conserve (routes actives, entrees masquees, rien supprime).
+    assert ids == ["home", "hakim", "new_workspace", "workspaces", "enterprise_cockpit", "administration"]
     entries = {e["id"]: e for g in nav["groupes"] for e in g["entries"]}
-    for eid in ("strategy_growth", "enterprise_twin", "physical_twin", "physical_twin_factory"):
-        assert entries[eid]["etat"] == NAV.A_VENIR, eid                       # capacites reservees du registre
-    assert entries["decision_center"]["etat"] == NAV.OPERATIONNEL
+    assert entries["new_workspace"]["route"] == NAV.NEW_WORKSPACE_ROUTE
+    assert entries["enterprise_cockpit"]["route"] == "/run/cockpit"
     assert entries["providers"]["etat"] == NAV.OPERATIONNEL                  # migre en React (migration_routes)
-    assert entries["assessment"]["etat"] == NAV.A_VENIR                      # aucune fonction a migrer
+    for eid in ("strategy_growth", "enterprise_twin", "physical_twin", "physical_twin_factory", "factory_portal",
+                "business_portal", "transformation_center", "assessment"):
+        assert eid not in entries and eid in NAV.hidden_entries(), eid           # masquees, toujours declarees
+    reserved = NAV.reserved_capabilities()
+    states = {e.id: NAV.entry_state(e, reserved)["etat"] for g in NAV.MENU for e in g.entries}
+    for eid in ("strategy_growth", "enterprise_twin", "physical_twin", "physical_twin_factory", "assessment"):
+        assert states[eid] == NAV.A_VENIR, eid                                 # jamais presentees comme operationnelles
+    assert states["decision_center"] == NAV.OPERATIONNEL
     assert sum(nav["couverture"].values()) == sum(len(g.entries) for g in NAV.MENU)
-    assert nav["groupes"][2]["entries"] == []                                 # aucun Workspace invente
+    assert nav["groupes"][3]["entries"] == []                                 # aucun Workspace invente
 
 
 def test_reserved_state_follows_the_core_registry(monkeypatch):
@@ -157,7 +164,7 @@ def test_capabilities_marketplace_skills_and_packs(client):
     packs = c.get("/api/sector-packs").json()
     assert {p["id"] for p in packs["packs"]} == before and set(SP.REGISTRY.packs) == before   # rien active par l'API
     builders = c.get("/api/maker").json()["builders"]
-    assert {b["nom"] for b in builders} >= {"Agent Builder", "Team Builder", "Tool Builder", "Flux Builder"}
+    assert {b["nom"] for b in builders} >= {"AI Employee Builder", "AI Workforce", "Tool Builder", "Flux Builder"}
 
 
 def test_business_cockpits_list_and_spa_does_not_swallow_api(client):

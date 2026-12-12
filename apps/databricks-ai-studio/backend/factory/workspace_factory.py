@@ -1,0 +1,159 @@
+"""C03 — EIA Factory native du Workspace (le Workspace est la racine fonctionnelle).
+
+Aucun nouveau moteur : la découverte, l'architecture (AG10), la WorkforceSpec, la simulation, la validation et
+l'activation restent celles du Transformation Center et de l'EIA Factory existants. Pour fonctionner, ces moteurs ont
+besoin d'un plan : le Workspace crée donc lui-même un plan *technique*, rattaché par context.workspace_id et marqué
+context._technique, invisible pour l'utilisateur. Un plan par Workspace = isolation de la découverte, de
+l'architecture, des AI Employees, des objectifs, des missions et des livrables (tous rangés par plan).
+
+Règles :
+- un Workspace ne réutilise jamais un plan existant (aucun rattachement par sources communes) ;
+- v1 : découverte par Databricks Unity Catalog avec l'identité de l'utilisateur ; les autres connexions sont
+  enregistrées et affichées, sans découverte ;
+- plusieurs catalogues et schémas : une découverte par schéma, puis fusion (liens probables : intra-schéma).
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any, Callable
+
+TECH_KEY = "_technique"
+DEFAULT_CONNECTION = "databricks-uc"
+STEPS = (("discovery", "Discovery"), ("architecture", "AI Workforce Architecture"),
+         ("simulation_validation", "Simulation & Validation"), ("build_deploy", "Build & Deploy"))
+MAX_TABLES = 30                     # même borne de coût que transformation.MAX_TABLES, pour tout le domaine
+_PART = re.compile(r"^[A-Za-z0-9_\-]{1,255}$")
+
+
+class FactoryError(ValueError):
+    pass
+
+
+def _ctx(v: Any) -> dict:
+    if isinstance(v, dict):
+        return v
+    try:
+        return json.loads(v) if v else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+# --- Connexions ---------------------------------------------------------------------------------------------------
+def connections(conns: list | None = None) -> list[dict]:
+    """Connexion par défaut (Unity Catalog, identité de l'utilisateur) + connexions du référentiel (affichées)."""
+    out = [{"id": DEFAULT_CONNECTION, "nom": "Databricks Unity Catalog (votre identité)", "technologie": "databricks",
+            "statut": "active", "decouverte": True, "detail": "Découverte avec vos droits Unity Catalog."}]
+    for c in conns or []:
+        out.append({"id": c.connection_id, "nom": c.name or c.connection_id, "technologie": c.technology,
+                    "statut": c.status, "decouverte": False,
+                    "detail": "Enregistrée ; découverte non disponible en v1 (Databricks Unity Catalog uniquement)."})
+    return out
+
+
+def check_connection(connection_id: str, conns: list | None = None) -> dict:
+    cid = connection_id or DEFAULT_CONNECTION
+    c = next((x for x in connections(conns) if x["id"] == cid), None)
+    if c is None:
+        raise FactoryError(f"Connexion inconnue : {cid}")
+    if not c["decouverte"]:
+        raise FactoryError(f"{c['nom']} : {c['detail']}")
+    return c
+
+
+# --- Domaine de données -------------------------------------------------------------------------------------------
+def group_sources(sources: Any) -> dict[tuple[str, str], list[str]]:
+    """Tables complètes catalog.schema.table -> {(catalogue, schéma): [tables]} (ordre conservé, sans doublon)."""
+    groups: dict[tuple[str, str], list[str]] = {}
+    seen = set()
+    for s in sources or ():
+        parts = str(s).strip().split(".")
+        if len(parts) != 3 or not all(_PART.match(p) for p in parts):
+            raise FactoryError(f"Source invalide : « {s} » (format attendu : catalogue.schema.table).")
+        key = ".".join(parts).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        groups.setdefault((parts[0], parts[1]), []).append(parts[2])
+    n = sum(len(v) for v in groups.values())
+    if not n:
+        raise FactoryError("Domaine de données vide : sélectionnez au moins une table.")
+    if n > MAX_TABLES:
+        raise FactoryError(f"{n} tables dans le domaine : {MAX_TABLES} au maximum.")
+    return groups
+
+
+def merge_discoveries(parts: list[dict]) -> dict:
+    """Fusion de découvertes par schéma (même contrat que transformation.discover)."""
+    if not parts:
+        raise FactoryError("Aucune découverte à fusionner.")
+    if len(parts) == 1:
+        return parts[0]
+    out = dict(parts[0])
+    for k in ("tables", "liens_probables", "constats", "donnees_sensibles"):
+        out[k] = [x for p in parts for x in (p.get(k) or [])]
+    out["perimetre"] = " ; ".join(str(p.get("perimetre") or "") for p in parts)
+    out["selections"] = [p.get("selection") for p in parts]
+    warns = [p["avertissement_etiquettes"] for p in parts if p.get("avertissement_etiquettes")]
+    if warns:
+        out["avertissement_etiquettes"] = " ; ".join(warns)
+    out["limite_fusion"] = "Liens probables recherchés à l'intérieur de chaque schéma (pas entre schémas)."
+    return out
+
+
+# --- Plan technique (invisible) -----------------------------------------------------------------------------------
+def technical_plan(plans: list[dict], workspace_id: str) -> dict | None:
+    """Plan technique du Workspace parmi les plans visibles (jamais un plan métier existant)."""
+    own = [p for p in plans or [] if (c := _ctx(p.get("context"))).get("workspace_id") == workspace_id
+           and (c.get(TECH_KEY) or {}).get("workspace_id") == workspace_id and p.get("status") != "archive"]
+    return sorted(own, key=lambda p: str(p.get("created_at") or ""))[-1] if own else None
+
+
+def ensure_plan(tc, manifest: Any, user: str, plans: list[dict], connection_id: str = "", conns: list | None = None,
+                now: Callable[[], str] | None = None) -> tuple[dict, bool]:
+    """Plan technique du Workspace, créé au besoin (TransformationService existant). Idempotent."""
+    existing = technical_plan(plans, manifest.workspace_id)
+    if existing:
+        return existing, False
+    conn = check_connection(connection_id, conns)
+    group_sources(manifest.sources)                                  # domaine valide avant toute écriture
+    p = tc.create(f"Workspace · {manifest.name}"[:120], user)
+    pid = p["plan_id"]
+    tc._set_internal(pid, user, "workspace_id", manifest.workspace_id)
+    tc._set_internal(pid, user, TECH_KEY, {"workspace_id": manifest.workspace_id, "connexion": conn["id"],
+                                          "sources": list(manifest.sources),
+                                          "cree_le": now() if now else p.get("created_at", "")})
+    fields = {"secteur": manifest.domain, "objectifs": "\n".join(manifest.objectives or ())}
+    tc.set_context(pid, user, {k: v for k, v in fields.items() if v})
+    return tc.get(pid, user, True), True
+
+
+def discover(tc, plan_id: str, user: str, sources: Any, run: Callable[[str, str, list[str]], dict]) -> dict:
+    """Découverte du domaine : une découverte par schéma (moteur existant), fusion, enregistrement sur le plan."""
+    groups = group_sources(sources)
+    (cat, sch), first = next(iter(groups.items()))
+    tc.set_perimeter(plan_id, user, cat, sch, first)
+    tc._set_internal(plan_id, user, "_perimetres", [{"catalogue": c, "schema": s, "tables": t}
+                                                    for (c, s), t in groups.items()])
+    merged = merge_discoveries([run(c, s, t) for (c, s), t in groups.items()])
+    tc.set_discovery(plan_id, user, merged)
+    ok = [t for t in merged.get("tables") or [] if "erreur" not in t]
+    return {"schemas": len(groups), "tables": len(ok), "tables_en_erreur": len(merged.get("tables") or []) - len(ok),
+            "liens": len(merged.get("liens_probables") or []), "constats": len(merged.get("constats") or [])}
+
+
+def state(plan: dict | None, arch: dict | None) -> dict:
+    """État des 4 étapes de l'EIA Factory du Workspace, lu sur le plan technique et son architecture."""
+    arch = arch or {}
+    status = arch.get("status") or ""
+    wf = arch.get("workforce") or {}
+    has_disc = bool(plan and plan.get("discovery"))
+    has_eia = bool((arch.get("eia") or {}).get("agents"))
+    st = {"discovery": "fait" if has_disc else "a_faire",
+          "architecture": "fait" if has_eia else ("en_cours" if arch.get("mesh") else "a_faire"),
+          "simulation_validation": ("fait" if status in ("eia_valide", "deployee")
+                                    else "en_cours" if wf.get("spec") else "a_faire"),
+          "build_deploy": "fait" if status == "deployee" else "a_faire"}
+    nxt = next((k for k, _ in STEPS if st[k] != "fait"), None)
+    return {"etapes": [{"id": k, "titre": t, "statut": st[k]} for k, t in STEPS], "prochaine_etape": nxt,
+            "architecture": {"arch_id": arch.get("arch_id"), "statut": status} if arch else None}

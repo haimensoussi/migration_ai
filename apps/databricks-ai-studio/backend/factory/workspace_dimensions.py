@@ -32,8 +32,11 @@ def plan_tables(context: Any) -> set[str]:
     return {f"{cat}.{sch}.{t}".lower() for t in per.get("tables") or [] if cat and sch and t}
 
 
-def link_plans(workspace_id: str, sources: list[str] | tuple[str, ...], plans: list[dict]) -> list[dict]:
-    """Plans rattachés : désignation explicite (context.workspace_id) ou sources communes avec le Workspace."""
+def link_plans(workspace_id: str, sources: list[str] | tuple[str, ...], plans: list[dict],
+               explicit_only: bool = False) -> list[dict]:
+    """Plans rattachés : désignation explicite (context.workspace_id) ou sources communes avec le Workspace.
+    explicit_only (C03, Workspace autonome) : seuls les plans désignés par le Workspace, jamais un plan existant
+    qui partage ses tables."""
     src = {s.lower() for s in sources or ()}
     out = []
     for p in plans:
@@ -41,7 +44,7 @@ def link_plans(workspace_id: str, sources: list[str] | tuple[str, ...], plans: l
         tables = plan_tables(ctx)
         common = sorted(src & tables)
         explicit = (ctx.get("workspace_id") or "") == workspace_id
-        if not (explicit or common):
+        if not (explicit or (common and not explicit_only)):
             continue
         out.append({"plan_id": p["plan_id"], "nom": p.get("name") or p["plan_id"], "statut": p.get("status") or "",
                     "lien": "explicite" if explicit else "sources communes", "sources_communes": common,
@@ -75,18 +78,27 @@ def dimensions(workspace: dict, plans: list[dict], *, n4_configure: bool = False
     """Modules des 4 dimensions. `workspace` : {sources, org_ref, kpis, travaux} ; `plans` : link_plans + `workforce`."""
     main = next((p for p in plans if p.get("workforce")), plans[0] if plans else None)
     wf = (main or {}).get("workforce")
-    wf_route = f"/transform/plans/{main['plan_id']}/workforce" if main else None
-    plan_route = f"/transform/plans/{main['plan_id']}" if main else "/transform/plans"
+    wid = workspace.get("workspace_id")
+    if wid:                       # C04 : Workspace autonome, les modules s'ouvrent dans ses onglets (aucun plan affiché)
+        base = f"/workspaces/{wid}"
+        wf_route = f"{base}?tab=BUILD" if main else None
+        plan_route = f"{base}?tab=BUILD"
+        no_plan = "EIA Factory du Workspace non initialisée : onglet BUILD."
+        no_wf = "AI Workforce non construite : onglet BUILD (Discovery puis AI Workforce Architecture)."
+    else:
+        wf_route = f"/transform/plans/{main['plan_id']}/workforce" if main else None
+        plan_route = f"/transform/plans/{main['plan_id']}" if main else "/transform/plans"
+        no_plan = "Aucun plan de transformation ne partage les sources de ce Workspace : créez-en un dans l'EIA Factory."
+        no_wf = "WorkforceSpec V2 non construite : onglet Build & Deploy de l'EIA Factory."
     nsrc, org = len(workspace.get("sources") or []), bool(workspace.get("org_ref"))
-    no_plan = "Aucun plan de transformation ne partage les sources de ce Workspace : créez-en un dans l'EIA Factory."
-    no_wf = "WorkforceSpec V2 non construite : onglet Build & Deploy de l'EIA Factory."
     actif = bool(wf and wf.get("statut") == "active")
     valides = (wf or {}).get("objectifs_valides", 0)
     autopilot_cond = [c for c, ok in (("WorkforceSpec active", actif), ("objectif validé par un humain", valides > 0)) if not ok]
 
     build = [
         _m("BUILD01", "EIA Factory", wf_route or plan_route, "disponible" if main else "a_configurer",
-           f"Plan : {main['nom']} ({main['lien']})" if main else no_plan, "Transformation Center, AiWorkforce (MIG07)"),
+           ("EIA Factory du Workspace" if wid else f"Plan : {main['nom']} ({main['lien']})") if main else no_plan,
+           "Transformation Center, AiWorkforce (MIG07)"),
         _m("BUILD02", "AI Employee Builder", "/transform/maker/agents", "disponible",
            f"{wf['employes']} AI Employees dans la WorkforceSpec" if wf else "Agent Builder existant", "Agent Builder, templates AG"),
         _m("BUILD03", "AI Team Builder", "/resources/teams", "disponible",

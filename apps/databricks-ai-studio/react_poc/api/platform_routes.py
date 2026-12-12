@@ -411,10 +411,10 @@ def skills(sess: H.UserSession = Depends(session)):
 @router.get("/maker")
 def maker(sess: H.UserSession = Depends(session)):
     """Maker Studio : builders migres en React (memes services du Core que les pages Streamlit de reference)."""
-    builders = (("Agent Builder", "/transform/maker/agents", "/resources/agents",
-                 "Cr\u00e9er, versionner et soumettre un agent ; copilote de cr\u00e9ation."),
-                ("Team Builder", "/transform/eia-factory", "/resources/teams",
-                 "D\u00e9couverte, architecture, recette et organigramme d'agents."),
+    builders = (("AI Employee Builder", "/transform/maker/agents", "/resources/agents",
+                 "Cr\u00e9er, versionner et soumettre un AI Employee ; copilote de cr\u00e9ation."),
+                ("AI Workforce", "/transform/eia-factory", "/resources/teams",
+                 "D\u00e9couverte, architecture, recette et organigramme des AI Employees."),
                 ("Tool Builder", "/transform/maker/tools", "/resources/tools",
                  "Concevoir, tester puis enregistrer un outil."),
                 ("Flux Builder", "/transform/maker/flux", "", "Flux publi\u00e9s, banc de test et demandes."),

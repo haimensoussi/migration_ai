@@ -154,7 +154,8 @@ def create_workspace(body: CreateWorkspace, sess: H.UserSession = Depends(sessio
                               body.sources)
     except Exception as e:  # noqa: BLE001 - regle metier refusee : message de la Factory
         raise HTTPException(400, str(e)) from e
-    return ok({"proposition": p.proposal_id, "statut": p.status, "blocages": p.blocking()})
+    return ok({"proposition": p.proposal_id, "statut": p.status, "blocages": p.blocking(),
+               "workspace_id": (p.preview or {}).get("workspace_id") or p.workspace_id})
 
 
 @app.get("/api/proposals")
@@ -185,7 +186,7 @@ def decide_proposal(proposal_id: str, body: Decision, sess: H.UserSession = Depe
     except Exception as e:  # noqa: BLE001
         raise HTTPException(400, str(e)) from e
     return ok({"statut": getattr(run, "status", "refusee" if not body.approuver else ""),
-               "detail": getattr(run, "detail", "")})
+               "detail": getattr(run, "detail", ""), "workspace_id": getattr(run, "workspace_id", None)})
 
 
 @app.get("/api/enterprise-cockpit")
@@ -296,7 +297,8 @@ def workspace_dimensions(wid: str, refresh: bool = False, sess: H.UserSession = 
     def compute():
         avert = []
         try:
-            plans = WD.link_plans(m.workspace_id, m.sources, H.transformation_service().plan_contexts(sess.email, sess.is_admin()))
+            plans = WD.link_plans(m.workspace_id, m.sources, H.transformation_service().plan_contexts(sess.email, sess.is_admin()),
+                                  explicit_only=True)                   # C03 : jamais un plan existant
         except Exception as e:  # noqa: BLE001 - Transformation Center indisponible : le Workspace reste affiché
             plans, avert = [], [f"Plans de transformation indisponibles : {e}"]
         if plans:
@@ -313,7 +315,8 @@ def workspace_dimensions(wid: str, refresh: bool = False, sess: H.UserSession = 
         except Exception as e:  # noqa: BLE001 - politique invalide : N4 considéré fermé
             n4, avert = False, avert + [f"Politique N4 invalide, N4 fermé : {e}"]
         travaux = (PM_home(svc, m) or {}).get("travaux") or []
-        ws_info = {"sources": list(m.sources), "org_ref": m.org_ref or None, "travaux": travaux}
+        ws_info = {"sources": list(m.sources), "org_ref": m.org_ref or None, "travaux": travaux,
+                   "workspace_id": m.workspace_id}          # C04 : modules ouverts dans le Workspace
         return {"workspace_id": m.workspace_id, "nom": m.name, "domaine": m.domain, "plans": plans,
                 "dimensions": WD.dimensions(ws_info, plans, n4_configure=n4), "autonomie": {"n4": n4, "n5": False},
                 "avertissements": avert}
@@ -346,7 +349,8 @@ def workspace_views(wid: str, type: str = "", depuis: str = "", refresh: bool = 
         avert, plan, arch = [], None, {}
         try:
             repo = _eia_repo(sess)
-            for p in WD.link_plans(m.workspace_id, m.sources, H.transformation_service().plan_contexts(sess.email, sess.is_admin()))[:5]:
+            for p in WD.link_plans(m.workspace_id, m.sources, H.transformation_service().plan_contexts(sess.email, sess.is_admin()),
+                                   explicit_only=True)[:5]:
                 a = repo.current_architecture(p["plan_id"]) or {}
                 if (a.get("workforce") or {}).get("spec"):
                     plan, arch = p, a
@@ -383,6 +387,143 @@ def workspace_views(wid: str, type: str = "", depuis: str = "", refresh: bool = 
                "livrables": WD.deliverables_view(spec, raw["records"]) if spec else None,
                "activite": WD.activity_view(raw["events"], raw["journal"], kind=type, since=depuis),
                "performance": WD.performance_view(spec, raw["deployment"], raw["kpi"], raw["records"]) if spec else None})
+
+
+# --- C03 : EIA Factory native du Workspace (plan technique invisible, moteurs existants) ----------------------------
+@app.get("/api/workspace-factory/connexions")
+def factory_connections(sess: H.UserSession = Depends(session)):
+    """Connexions sélectionnables à la création d'un Workspace (v1 : découverte par Unity Catalog uniquement)."""
+    from backend.factory import workspace_factory as WF
+    return ok({"connexions": WF.connections(H.active_connections())})
+
+
+def _factory_ctx(sess: H.UserSession, wid: str):
+    from backend.factory import workspace_factory as WF
+    from react_poc.api.migration_routes import _eia_repo
+    svc, _ = _service()
+    m = _manifest(svc, wid)
+    tc = H.transformation_service()
+    plan = WF.technical_plan(tc.plan_contexts(sess.email, sess.is_admin()), m.workspace_id)
+    arch = None
+    if plan:
+        plan = tc.get(plan["plan_id"], sess.email, sess.is_admin())
+        try:
+            arch = _eia_repo(sess).current_architecture(plan["plan_id"])
+        except Exception:  # noqa: BLE001 - table absente : pas encore d'architecture
+            arch = None
+    return m, tc, plan, arch
+
+
+def _factory_owner(sess: H.UserSession, m) -> None:
+    if not (sess.is_admin() or (m.owner or "").lower() == sess.email.lower()):
+        raise HTTPException(403, "EIA Factory du Workspace : r\u00e9serv\u00e9e au propri\u00e9taire ou \u00e0 un administrateur.")
+
+
+@app.get("/api/workspaces/{wid}/factory")
+def workspace_factory(wid: str, sess: H.UserSession = Depends(session)):
+    """État des 4 étapes de l'EIA Factory du Workspace. `factory_id` = plan technique, à transmettre aux composants
+    existants (/api/tc/plans/{factory_id}/...) ; il n'est jamais pr\u00e9sent\u00e9 comme un plan \u00e0 l'utilisateur."""
+    from backend.factory import workspace_dimensions as WD
+    from backend.factory import workspace_factory as WF
+    m, _, plan, arch = _factory_ctx(sess, wid)
+    tech = ((plan or {}).get("context") or {}).get(WF.TECH_KEY) or {}
+    d = (plan or {}).get("discovery") or {}
+    return ok({"workspace_id": m.workspace_id, "nom": m.name, "domaine": m.domain, "sources": list(m.sources),
+               "factory_id": plan["plan_id"] if plan else None, "connexion": tech.get("connexion"),
+               "proprietaire": sess.is_admin() or (m.owner or "").lower() == sess.email.lower(),
+               "decouverte": {"date": d.get("date"), "perimetre": d.get("perimetre"),
+                              "tables": len([t for t in d.get("tables") or [] if "erreur" not in t]),
+                              "liens": len(d.get("liens_probables") or [])} if d else None,
+               "workforce": WD.workforce_summary((arch or {}).get("workforce")),
+               "agents_deployables": [k for k, a in (((arch or {}).get("eia") or {}).get("agents") or {}).items()
+                                      if a.get("deployable")], **WF.state(plan, arch)})
+
+
+class FactoryInit(BaseModel):
+    connexion: str = ""
+
+
+@app.post("/api/workspaces/{wid}/factory/init")
+def workspace_factory_init(wid: str, body: FactoryInit, sess: H.UserSession = Depends(session)):
+    """Crée (une fois) le plan technique du Workspace : aucun plan existant n'est réutilisé."""
+    from backend.factory import workspace_factory as WF
+    m, tc, _, _ = _factory_ctx(sess, wid)
+    _factory_owner(sess, m)
+    try:
+        plan, created = WF.ensure_plan(tc, m, sess.email, tc.plan_contexts(sess.email, sess.is_admin()),
+                                       body.connexion, H.active_connections())
+    except WF.FactoryError as e:
+        raise HTTPException(400, str(e)) from e
+    sess.values.pop(f"dimensions:{m.workspace_id}", None)
+    sess.values.pop(f"views:{m.workspace_id}", None)
+    return ok({"factory_id": plan["plan_id"], "cree": created})
+
+
+@app.post("/api/workspaces/{wid}/factory/discover")
+def workspace_factory_discover(wid: str, sess: H.UserSession = Depends(session)):
+    """Discovery du domaine du Workspace (tous ses schémas), moteur transformation.discover, droits de l'utilisateur."""
+    from backend import transformation as T
+    from backend.factory import workspace_factory as WF
+    m, tc, plan, _ = _factory_ctx(sess, wid)
+    _factory_owner(sess, m)
+    if not plan:
+        raise HTTPException(400, "Initialisez d'abord l'EIA Factory du Workspace.")
+    dp = sess.providers().data
+
+    def run(cat: str, sch: str, tables: list[str]) -> dict:
+        return T.discover(T.provider_lister(dp), dp, cat, sch, prefix=None, tables=tables, tags=T.provider_tags(dp))
+    try:
+        out = WF.discover(tc, plan["plan_id"], sess.email, m.sources, run)    # propriétaire du plan (règle du Core)
+    except (WF.FactoryError, T.TransformationError) as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:  # noqa: BLE001 - droits ou entrepot indisponibles : message explicite
+        raise HTTPException(502, f"D\u00e9couverte impossible : {e}") from e
+    sess.values.pop(f"dimensions:{m.workspace_id}", None)
+    return ok({"factory_id": plan["plan_id"], **out})
+
+
+class StrategyBody(BaseModel):
+    kpi: str = ""
+    horizon: int = 6
+
+
+@app.post("/api/workspaces/{wid}/factory/strategy")
+def workspace_strategy(wid: str, body: StrategyBody, sess: H.UserSession = Depends(session)):
+    """C06 : 7 livrables de l'AI Strategy & Growth Manager, calculés sur un KPI réel du Workspace (lecture seule,
+    droits de l'utilisateur, moteurs existants kpi / forecast / simulation). Rien n'est écrit."""
+    from backend.eia import kpi as K
+    from backend.eia import strategy_growth as SG
+    from backend.eia import team_builder as tb
+    from backend.eia import team_config as tcfg
+    from tools.eia_kpi_tools import fetch_kpi
+    _, _, plan, arch = _factory_ctx(sess, wid)
+    d = (plan or {}).get("discovery")
+    if not d:
+        raise HTTPException(400, "Lancez d'abord la Discovery du Workspace.")
+    try:
+        cands = tb.kpi_candidates(d)
+        kdef = SG.pick_kpi(cands, body.kpi)
+        segs = [s for s in (SG.segment_kpi(kdef, c) for c in SG.segment_columns(d, kdef["table"])) if s]
+        allk = [kdef] + segs
+        cfg = tcfg.from_dict(tb.design("ws_strategie", "AI Strategy & Growth Manager", "", [], allk,
+                                       [k["id"] for k in allk], sess.email)["config"])
+        ctx = sess.tool_context()
+        _k, points, _ev, notes = fetch_kpi(ctx, cfg, kdef["id"], "strategy_growth")
+        segments = {}
+        for s in segs:
+            try:
+                segments[s["label"].split(" par ")[-1]] = K.by_dimension(fetch_kpi(ctx, cfg, s["id"], "strategy_growth")[1])
+            except Exception:  # noqa: BLE001 - une ventilation illisible n'empêche pas les autres livrables
+                continue
+        pack = SG.compose(((arch or {}).get("workforce") or {}).get("spec"), kdef, K.by_dimension(points).get("", {}),
+                          segments, horizon=body.horizon,
+                          notes={k: v for k, v in notes.items() if k in ("mois_exclus_incomplets", "lignes_lues")})
+    except SG.StrategyError as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:  # noqa: BLE001 - droits, entrepôt ou requête : erreur technique explicite
+        raise HTTPException(502, f"Calcul impossible : {e}") from e
+    return ok({**pack, "resume": SG.summary(pack),
+               "kpi_disponibles": [{"id": c["id"], "libelle": c["label"]} for c in cands]})
 
 
 def _user_discovery(sess: H.UserSession):

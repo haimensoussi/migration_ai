@@ -6,6 +6,7 @@ import Governance from "@/pages/Governance";
 import HakimPage from "@/pages/HakimPage";
 import Resources from "@/pages/Resources";
 import WorkspaceHome from "@/pages/WorkspaceHome";
+import WorkspaceCreate from "@/pages/WorkspaceCreate";
 import EnterpriseHome from "@/pages/EnterpriseHome";
 import { ActionCenter, BusinessCockpits, BusinessPortal, DecisionCenter, Learning } from "@/pages/RunPages";
 import { AgentBuilder, AgentEditor, FluxBuilder, PublicationValidation, ToolBuilder } from "@/pages/MakerPages";
@@ -40,6 +41,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<EnterpriseHome />} />
         <Route path="/hakim" element={<HakimPage />} />
+        <Route path="/workspaces/new" element={<WorkspaceCreate />} />
         <Route path="/workspaces/:id" element={<WorkspaceHome />} />
         <Route path="/workspaces/:id/portal" element={<WorkspacePortal />} />
         {/* RUN */}

@@ -55,11 +55,11 @@ MENU: tuple[Group, ...] = (
         Entry("transformation_center", "Transformation Center", "Route", route="/transform/plans", core=T),
         Entry("agent_mesh", "Agent Mesh", "Network", route="/transform/mesh", core=T),
         Entry("maker_studio", "Maker Studio", "Hammer", route="/transform/maker", core=T),
-        Entry("agent_builder", "Agent Builder", "Bot", route="/transform/maker/agents", core=T),
+        Entry("agent_builder", "AI Employee Builder", "Bot", route="/transform/maker/agents", core=T),
         Entry("tool_builder", "Tool Builder", "Wrench", route="/transform/maker/tools", core=T),
         Entry("flux_builder", "Flux Builder", "Workflow", route="/transform/maker/flux", core=D),
         Entry("business_skills", "Business Skills", "Puzzle", route="/transform/skills", core=K),
-        Entry("eia_factory", "EIA Factory (Team Builder)", "Building2", route="/transform/eia-factory", core=E),
+        Entry("eia_factory", "AI Workforce (assemblage)", "Building2", route="/transform/eia-factory", core=E),
         Entry("enterprise_twin", "Enterprise Twin Factory", "Boxes", capability="ENT_TWIN", core=E),
         Entry("physical_twin_factory", "Physical Twin Factory", "Cpu", capability="PHYSICAL_CORE", core=P),
     )),
@@ -72,8 +72,8 @@ MENU: tuple[Group, ...] = (
         Entry("sector_packs", "Sector Packs", "Package", route="/marketplace/packs", core=K),
     )),
     Group("shared", "Ressources partag\u00e9es", "Library", entries=(
-        Entry("agents", "Catalogue d'agents", "Bot", route="/resources/agents", core=T),
-        Entry("teams", "Catalogue d'\u00e9quipes", "Users", route="/resources/teams", core=T),
+        Entry("agents", "Catalogue des AI Employees", "Bot", route="/resources/agents", core=T),
+        Entry("teams", "Catalogue des AI Teams", "Users", route="/resources/teams", core=T),
         Entry("tools", "AI Tools Center", "Wrench", route="/resources/tools", core=T),
         Entry("knowledge", "Knowledge Center", "BookOpen", route="/resources/knowledge", core=K),
     )),
@@ -143,23 +143,39 @@ def entry_state(e: Entry, reserved: dict[str, dict]) -> dict:
     return {"etat": A_VENIR, "detail": "Capacit\u00e9 non d\u00e9velopp\u00e9e."}
 
 
+# C01 : navigation principale simplifiee. Le menu complet (MENU) est conserve tel quel : ses routes restent actives
+# (liens HAKIM, favoris, PAGE_ROUTES) et sont simplement masquees du menu, sauf les entrees d'administration.
+ADMIN_ENTRIES = ("proposals", "validation", "policies", "capabilities", "monitoring", "providers", "agents", "teams",
+                 "tools")
+ADMIN_LABELS = {"agents": "Catalogue des AI Employees", "teams": "Catalogue des AI Teams"}
+NEW_WORKSPACE_ROUTE = "/workspaces/new"
+
+
+def hidden_entries() -> list[str]:
+    """Entrees de MENU masquees du menu principal (code, routes et API conserves, reactivables)."""
+    return [e.id for g in MENU for e in g.entries if e.id not in ADMIN_ENTRIES and e.id != "enterprise_cockpit"]
+
+
+def _flat(eid: str, label: str, icon: str, route: str, detail: str = "") -> dict:
+    return {"id": eid, "label": label, "icon": icon, "entries": [
+        {"id": eid, "label": label, "icon": icon, "route": route, "etat": OPERATIONNEL, "detail": detail}]}
+
+
 def menu(workspaces: list[dict]) -> list[dict]:
-    """Menu complet : Accueil, HAKIM AI, Workspaces (registre reel), puis les groupes declares."""
+    """Menu principal : Accueil, HAKIM AI, Nouveau Workspace, Mes Workspaces, Enterprise Cockpit, Administration."""
     reserved = reserved_capabilities()
-    out = [{"id": "home", "label": "Accueil", "icon": "Home", "entries": [
-               {"id": "home", "label": "Accueil", "icon": "Home", "route": "/", "etat": OPERATIONNEL, "detail": ""}]},
-           {"id": "hakim", "label": "HAKIM AI", "icon": "Sparkles", "entries": [
-               {"id": "hakim", "label": "HAKIM AI", "icon": "Sparkles", "route": "/hakim", "etat": OPERATIONNEL,
-                "detail": ""}]},
-           {"id": "workspaces", "label": "Workspaces", "icon": "LayoutGrid", "entries": [
-               {"id": f"ws:{w['workspace_id']}", "label": w["nom"], "icon": "LayoutGrid",
-                "route": f"/workspaces/{w['workspace_id']}", "etat": OPERATIONNEL, "detail": w.get("domaine", "")}
-               for w in workspaces if w.get("statut") != "archive"]}]
-    for g in MENU:
-        out.append({"id": g.id, "label": g.label, "icon": g.icon, "pilier": g.pillar,
-                    "entries": [{"id": e.id, "label": e.label, "icon": e.icon, "route": e.route or None,
-                                 "core": e.core, **entry_state(e, reserved)} for e in g.entries]})
-    return out
+    entries = {e.id: e for g in MENU for e in g.entries}
+    admin = [{"id": e.id, "label": ADMIN_LABELS.get(e.id, e.label), "icon": e.icon, "route": e.route or None,
+              "core": e.core, **entry_state(e, reserved)} for e in (entries[i] for i in ADMIN_ENTRIES if i in entries)]
+    return [_flat("home", "Accueil", "Home", "/"),
+            _flat("hakim", "HAKIM AI", "Sparkles", "/hakim"),
+            _flat("new_workspace", "Nouveau Workspace", "Plus", NEW_WORKSPACE_ROUTE),
+            {"id": "workspaces", "label": "Mes Workspaces", "icon": "LayoutGrid", "entries": [
+                {"id": f"ws:{w['workspace_id']}", "label": w["nom"], "icon": "LayoutGrid",
+                 "route": f"/workspaces/{w['workspace_id']}", "etat": OPERATIONNEL, "detail": w.get("domaine", "")}
+                for w in workspaces if w.get("statut") != "archive"]},
+            _flat("enterprise_cockpit", "Enterprise Cockpit", "Gauge", entries["enterprise_cockpit"].route),
+            {"id": "administration", "label": "Administration", "icon": "ShieldCheck", "entries": admin}]
 
 
 def coverage() -> dict:

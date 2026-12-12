@@ -1,6 +1,7 @@
 import { Bot, ChevronLeft, ChevronRight, Database, ExternalLink, Gauge, LayoutGrid, Puzzle, RefreshCw, Sparkles, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { WorkspaceFactory } from "@/components/workspace/WorkspaceFactory";
 import { ACCENTS, KpiCard, Tile } from "@/components/charts/KpiCard";
 import { AgentMesh } from "@/components/mesh/AgentMesh";
 import { ActionBar } from "@/components/shell/ActionBar";
@@ -35,21 +36,6 @@ function DimensionPanel({ data, tab }: { data: WsDimensions | null; tab: WsTab }
           {d.prets}/{d.total} modules disponibles · N4 {data.autonomie.n4 ? "préautorisé (liste fermée)" : "fermé"} · N5 désactivé
         </span>
       </h2>
-      {tab === "BUILD" && (
-        <p className="mb-2 text-xs">
-          {data.plans.length === 0
-            ? "Aucun plan de transformation rattaché (sources communes ou désignation explicite)."
-            : data.plans.map((p) => (
-                <span key={p.plan_id} className="mr-3 inline-block">
-                  <Link to={`/transform/plans/${encodeURIComponent(p.plan_id)}/workforce`} className="underline">{p.nom}</Link>
-                  <span className="text-muted">
-                    {" "}· {p.lien}{p.recouvrement_pct != null ? ` (${p.recouvrement_pct} % des tables du plan)` : ""}
-                    {p.workforce ? ` · WorkforceSpec ${p.workforce.spec_version} v${p.workforce.version} ${p.workforce.statut} · ${p.workforce.employes} AI Employees` : " · WorkforceSpec non construite"}
-                  </span>
-                </span>
-              ))}
-        </p>
-      )}
       {data.avertissements.map((a) => (
         <p key={a} className="mb-1 border-l-2 border-brand-orange pl-2 text-xxs">{a}</p>
       ))}
@@ -158,7 +144,9 @@ export default function WorkspaceHome() {
   const [outils, setOutils] = useState(false);       // couches de l'organigramme : managers + agents (+ outils)
   const [error, setError] = useState("");
   const [computing, setComputing] = useState(false);
-  const [tab, setTab] = useState<WsTab>("WORK");
+  const [params] = useSearchParams();
+  const initial = params.get("tab");
+  const [tab, setTab] = useState<WsTab>((WS_TABS as readonly string[]).includes(initial ?? "") ? (initial as WsTab) : "WORK");
   const [wsDims, setDims] = useState<WsDimensions | null>(null);
 
   const node = mesh?.nodes.find((n) => n.id === selected) ?? null;
@@ -215,7 +203,7 @@ export default function WorkspaceHome() {
   if (error) {
     return (
       <div>
-        <Breadcrumb items={[{ label: "Factory Portal", to: "/" }, { label: "Workspace" }]} />
+        <Breadcrumb items={[{ label: "Accueil", to: "/" }, { label: "Workspace" }]} />
         <p className="border-l-2 border-brand-orange pl-2 text-xs">{error}</p>
       </div>
     );
@@ -224,7 +212,7 @@ export default function WorkspaceHome() {
   const dims = home ? Object.entries(home.dimensions) : [];
   return (
     <div>
-      <Breadcrumb items={[{ label: "Factory Portal", to: "/" }, { label: b?.nom ?? "Workspace" }]} />
+      <Breadcrumb items={[{ label: "Accueil", to: "/" }, { label: "Mes Workspaces" }, { label: b?.nom ?? "Workspace" }]} />
       <Card accent="green">
         <CardContent className="flex flex-wrap items-center gap-3 pt-3">
           <span className="flex size-10 items-center justify-center rounded-full border border-hair">
@@ -261,6 +249,7 @@ export default function WorkspaceHome() {
           </button>
         ))}
       </div>
+      <div className="mt-2"><WorkspaceFactory wid={id} tab={tab} /></div>
       <DimensionPanel data={wsDims} tab={tab} />
       <WorkspaceViewsPanel workspaceId={id} tab={tab} />
 
@@ -375,8 +364,8 @@ export default function WorkspaceHome() {
             <CardContent className="divide-y divide-hair">
               {[
                 { label: "Sources de données", value: home.sources.length, icon: Database, to: null, title: home.sources.join("\n") },
-                { label: "Agents", value: home.dimensions["Intelligence"]?.valeur, icon: Bot, to: "/resources/agents", title: "" },
-                { label: "Équipes", value: home.dimensions["Collaboration"]?.valeur, icon: Users, to: "/resources/teams", title: "" },
+                { label: "AI Employees", value: home.dimensions["Intelligence"]?.valeur, icon: Bot, to: "/resources/agents", title: "" },
+                { label: "AI Teams", value: home.dimensions["Collaboration"]?.valeur, icon: Users, to: "/resources/teams", title: "" },
                 { label: "Capacités activées", value: home.capacites.length, icon: Puzzle, to: null, title: home.capacites.join("\n") },
               ].map((r) => {
                 const Icon = r.icon;

@@ -31,7 +31,8 @@ DEPLOYABLE_STATUSES = ("disponible", "partiel")
 SUFFIX = {"AG02": "prevision", "AG03": "strategie", "AG04": "execution", "AG05": "amelioration",
           "AG07": "connaissance", "AG08": "gouvernance"}
 SHORT = {"AG05": "progres", "AG08": "gouv", "AG07": "savoir"}     # si le nom d'appel complet dépasse 20 caractères
-LABEL = {"AG02": "Prévision", "AG03": "Stratégie", "AG04": "Exécution", "AG05": "Amélioration",
+# C05 : AG03 spécialisé en AI Strategy & Growth Manager (libellé seulement ; nom d'appel inchangé : SUFFIX)
+LABEL = {"AG02": "Prévision", "AG03": "AI Strategy & Growth Manager", "AG04": "Exécution", "AG05": "Amélioration",
          "AG07": "Connaissance", "AG08": "Gouvernance"}
 ICON = {"AG01": "query_stats", "AG02": "trending_up", "AG03": "lightbulb", "AG04": "play_circle",
         "AG05": "school", "AG07": "menu_book", "AG08": "verified"}
@@ -46,7 +47,7 @@ TOOLS = {   # outils de la plateforme ; les outils qui écrivent demandent une c
 MISSION = {
     "AG01": "Analyser les données ({objet}) : KPI, évolutions, ruptures, liens et qualité",
     "AG02": "Prévoir les KPI prévisibles avec une fiabilité mesurée",
-    "AG03": "Proposer et prioriser des actions à partir des alertes et des prévisions",
+    "AG03": "Analyser, anticiper et proposer la stratégie de croissance du domaine (scénarios, plan, impact)",
     "AG04": "Préparer et suivre les missions validées, sans rien exécuter seul",
     "AG05": "Évaluer les missions terminées et proposer des améliorations",
     "AG07": "Rechercher et citer les documents et le glossaire du domaine",

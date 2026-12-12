@@ -519,7 +519,8 @@ def workforce_build(pid: str, body: WorkforceBody, sess: H.UserSession = Depends
     prev, skills = _wf(arch)
     spec = _do("WorkforceSpec impossible", lambda: ws.build(
         plan_id=pid, discovery=plan["discovery"], mesh=arch["mesh"], eia=arch["eia"], objectives=body.objectifs,
-        owner=sess.email, previous=prev))
+        owner=sess.email, previous=prev,
+        workspace_id=str((plan.get("context") or {}).get("workspace_id") or "")))   # C03 : Workspace racine
     ecarts = ws.validate(spec, {t.tool_id for t in H.cached_tools()} | _builtin_ids())
     if not spec.get("reutilisee"):
         _do("Enregistrement impossible", lambda: repo.update_architecture(

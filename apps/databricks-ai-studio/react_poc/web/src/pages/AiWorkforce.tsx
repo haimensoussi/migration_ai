@@ -4,7 +4,7 @@
  *  humain, versions de la WorkforceSpec et autopilote HAKIM (route tick). Toutes les règles restent dans le Core
  *  (routes /api/tc/.../workforce et /api/tc/autopilot/tick) ; aucune valeur n'est calculée ici. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { DataTable, Note, PageHeader, Section, Status, useApi } from "@/components/common/kit";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { usePageContext } from "@/lib/store";
 import { Confirm } from "@/pages/TransformationPlan";
 
 type R = Record<string, any>;
-type X = { pid: string; owner: boolean; spec: R | null; skills: R[]; act: (p: Promise<unknown>, ok: string) => void; busy: boolean; go: (n: number) => void };
+type X = { pid: string; owner: boolean; spec: R | null; skills: R[]; act: (p: Promise<unknown>, ok: string) => void; busy: boolean; go: (n: number) => void; prelude?: ReactNode };
 const SKILL_STATUT: Record<string, string> = { a_valider: "À valider", valide: "Validée", retire: "Retirée" };
 
 const cols = (keys: string[]) => keys.map((k) => ({ key: k, label: k }));
@@ -40,9 +40,11 @@ function DiscoveryTab({ x }: { x: X }) {
   const invalid = payload.some((o: R) => o.valeur_cible !== undefined && Number.isNaN(o.valeur_cible));
   return (
     <>
-      <Section title="1 · Choisir le domaine" accent="green">
-        <p className="text-xs text-muted">Le domaine Unity Catalog, la découverte et le découpage Data Mesh se choisissent et se valident dans le{" "}
-          <Link className="underline" to={`/transform/plans/${x.pid}`}>Transformation Center</Link>. Cette page part du découpage validé et de l'EIA conçue par AG10.</p>
+      {x.prelude}
+      <Section title={x.prelude ? "Domaines découpés par AG10" : "1 · Choisir le domaine"} accent="green">
+        {!x.prelude && <p className="text-xs text-muted">Le domaine Unity Catalog, la découverte et le découpage Data Mesh se choisissent et se valident dans le{" "}
+          <Link className="underline" to={`/transform/plans/${x.pid}`}>Transformation Center</Link>. Cette page part du découpage validé et de l'EIA conçue par AG10.</p>}
+        {x.prelude && doms.length === 0 && <p className="text-xs text-muted">Les domaines apparaissent après la construction de la WorkforceSpec.</p>}
         {doms.length > 0 && <DataTable rows={doms.map((d) => ({ Domaine: d.nom, Tables: (d.tables ?? []).length, Origine: d.origine ?? x.spec?.domaine?.origine }))} columns={cols(["Domaine", "Tables", "Origine"])} />}
       </Section>
       <Section title="Objectifs (facultatif)" right={<span className="text-xxs text-muted">Sans objectif saisi, les KPI découverts restent des hypothèses sans cible.</span>}>
@@ -413,30 +415,37 @@ function BuildTab({ x }: { x: X }) {
 /* ---------------------------------------------- Page ------------------------------------------------------------ */
 export function AiWorkforce() {
   const { id = "" } = useParams();
+  return <AiWorkforceView planId={id} />;
+}
+
+/** C03-C04 : même vue, intégrable dans un Workspace (planId = plan technique du Workspace, jamais affiché comme plan ;
+ *  prelude = étapes Discovery / architecture du Workspace, à la place du lien vers le Transformation Center). */
+export function AiWorkforceView({ planId, prelude, embedded = false, onChanged, initialTab = 0 }: { planId: string; prelude?: ReactNode; embedded?: boolean; onChanged?: () => void; initialTab?: number }) {
+  const id = planId;
   const pid = encodeURIComponent(id);
   const plan = useApi(() => api.get<R>(`tc/plans/${pid}`), [pid]);
   const wf = useApi(() => api.get<R>(`tc/plans/${pid}/workforce`), [pid]);
-  usePageContext({ page: "AI Workforce", ressource: plan.data?.plan?.name }, ["Quels employés mobiliser pour prévoir les ventes ?", "L'AI Workforce est-elle prête à construire ?"]);
-  const [tab, setTab] = useState(0);
+  usePageContext({ page: "AI Workforce", ressource: embedded ? undefined : plan.data?.plan?.name }, ["Quels AI Employees mobiliser pour cette mission ?", "L'AI Workforce est-elle prête à construire ?"]);
+  const [tab, setTab] = useState(initialTab);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const act = (p: Promise<unknown>, okMsg: string) => {
     setBusy(true); setErr(""); setMsg("");
-    p.then(() => { setMsg(okMsg); wf.reload(); }).catch((e: Error) => setErr(e.message)).finally(() => setBusy(false));
+    p.then(() => { setMsg(okMsg); wf.reload(); onChanged?.(); }).catch((e: Error) => setErr(e.message)).finally(() => setBusy(false));
   };
   const v = plan.data as R | null;
-  const x: X = { pid, owner: !!v?.proprietaire, spec: (wf.data?.workforce as R) ?? null, skills: (wf.data?.skills as R[]) ?? [], act, busy, go: setTab };
+  const x: X = { pid, owner: !!v?.proprietaire, spec: (wf.data?.workforce as R) ?? null, skills: (wf.data?.skills as R[]) ?? [], act, busy, go: setTab, prelude };
   const Body = [DiscoveryTab, ArchitectureTab, SimulationTab, BuildTab][tab];
   return (
     <div>
-      <PageHeader crumbs={[{ label: "Accueil", to: "/" }, { label: "TRANSFORM" }, { label: "Transformation Center", to: "/transform/plans" }, { label: v?.plan?.name ?? id, to: `/transform/plans/${pid}` }, { label: "AI Workforce" }]}
+      {!embedded && <PageHeader crumbs={[{ label: "Accueil", to: "/" }, { label: "TRANSFORM" }, { label: "Transformation Center", to: "/transform/plans" }, { label: v?.plan?.name ?? id, to: `/transform/plans/${pid}` }, { label: "AI Workforce" }]}
         title="AI Workforce" subtitle="Choisir le domaine, valider l'architecture, construire. HAKIM orchestre ; rien n'est créé ni exécuté sans votre validation."
-        actions={<div className="flex gap-1">{["Choisir le domaine", "Valider l'architecture", "Construire"].map((l, n) => <Button key={n} size="sm" variant={tab === [0, 2, 3][n] ? undefined : "outline"} onClick={() => setTab([0, 2, 3][n])}>{n + 1} · {l}</Button>)}</div>} />
+        actions={<div className="flex gap-1">{["Choisir le domaine", "Valider l'architecture", "Construire"].map((l, n) => <Button key={n} size="sm" variant={tab === [0, 2, 3][n] ? undefined : "outline"} onClick={() => setTab([0, 2, 3][n])}>{n + 1} · {l}</Button>)}</div>} />}
       <Status loading={plan.loading || wf.loading} error={plan.error || wf.error} />
       {msg && <Note tone="ok">{msg}</Note>}
       {err && <Note tone="warn">{err}</Note>}
-      {v && !x.owner && <Note>Plan de {v.plan?.owner} : consultation seule.</Note>}
+      {v && !x.owner && <Note>Propriétaire : {v.plan?.owner} — consultation seule.</Note>}
       {(wf.data?.ecarts ?? []).length > 0 && <Note tone="warn">Écarts de contrat : {list(wf.data?.ecarts)}</Note>}
       <div className="mt-2 flex flex-wrap gap-1 border-b border-hair">
         {TABS.map((t, n) => <button key={n} type="button" onClick={() => setTab(n)} className={`rounded-t-md px-3 py-1.5 text-xs ${tab === n ? "border border-b-0 border-hair bg-white font-semibold" : "text-muted"}`}>{n + 1} · {t}</button>)}

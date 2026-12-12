@@ -114,6 +114,29 @@ STEP_RULES = {"CAPTER": ("recurrente", "planifie", "N0", "aucune (lecture)"),
 STEP_ORDER = {"COORDONNER": -1, "CAPTER": 0, "COMPRENDRE": 1, "PRÉDIRE": 2, "ARBITRER": 3, "DÉCIDER": 4,
               "EXÉCUTER": 5, "APPRENDRE": 6}
 
+# C05 — AI Strategy & Growth Manager : spécialisation de l'AG03 existant (aucun nouveau template, aucun AG11).
+# Les 7 livrables stratégiques sont calculés par backend.eia.strategy_growth à partir des moteurs existants.
+STRATEGY_FUNCTION = "strategy_growth"
+STRATEGY_TITLE = "AI Strategy & Growth Manager"
+STRATEGY_MARK = "strategy_growth@1"           # entre dans l'empreinte : une spec antérieure est reconstruite
+STRATEGY_RESPONSIBILITIES = (
+    "Analyser la performance du domaine", "Comprendre les facteurs de croissance et de décroissance",
+    "Identifier les opportunités de croissance", "Anticiper les évolutions", "Simuler des scénarios stratégiques",
+    "Comparer les options possibles", "Proposer et prioriser une stratégie de croissance",
+    "Construire un plan de développement", "Coordonner les AI Employees concernés",
+    "Proposer des actions aux décideurs", "Suivre les résultats", "Mesurer l'impact des décisions")
+# (clé, livrable, capacité, étape du cycle, templates collaborateurs, preuve cible)
+STRATEGY_DELIVERABLES = (
+    ("business_assessment", "Business Assessment", "analytics", "COMPRENDRE", ("AG01",), "L1"),
+    ("growth_opportunities", "Growth Opportunities", "growth", "COMPRENDRE", ("AG01",), "L1"),
+    ("business_forecast", "Business Forecast", "prediction", "PRÉDIRE", ("AG02",), "L1"),
+    ("strategic_scenarios", "Strategic Scenarios", "simulation", "PRÉDIRE", ("AG02",), "L1"),
+    ("growth_strategy", "Growth Strategy", "strategy", "ARBITRER", (), "L1"),
+    ("business_development_plan", "Business Development Plan", "planning", "ARBITRER", ("AG04", "AG06"), "L2"),
+    ("business_impact_assessment", "Business Impact Assessment", "evaluation", "APPRENDRE", ("AG05",), "L1"),
+)
+STRATEGY_COLLABORATORS = ("AG01", "AG02", "AG04", "AG05", "AG06", "AG07")
+
 
 class SpecError(ValueError):
     pass
@@ -145,7 +168,70 @@ def inputs_fingerprint(discovery: dict, mesh: dict, eia: dict, objectives: Any =
                     for t in (discovery or {}).get("tables") or [])
     doms = sorted((d.get("cle"), tuple(sorted(d.get("tables") or []))) for d in (mesh or {}).get("domaines") or [])
     agents = sorted((k, a.get("categorie"), tuple(a.get("equipes") or [])) for k, a in ((eia or {}).get("agents") or {}).items())
-    return fingerprint(SPEC_VERSION, json.dumps([tables, doms, agents, list(objectives or [])], sort_keys=True, default=str))
+    return fingerprint(SPEC_VERSION, json.dumps([tables, doms, agents, list(objectives or []), STRATEGY_MARK],
+                                                sort_keys=True, default=str))
+
+
+def _strategy_growth(employees: dict[str, dict], missions: list[dict], deliverables: list[dict],
+                     teams: list[dict]) -> list[str]:
+    """C05 : l'AG03 devient l'AI Strategy & Growth Manager (missions et 7 livrables stratégiques, collaboration).
+
+    Un seul porteur des livrables par spec (le premier AG03, mutualisé à la conception) ; renvoie les avertissements.
+    """
+    ag03 = [e for e in employees.values() if e["template"] == "AG03"]
+    if not ag03:
+        return ["Aucun AG03 dans la conception : AI Strategy & Growth Manager absent (relancez la conception AG10)."]
+    lead = ag03[0]
+    emp = lead["id"]
+    dom = next((m["domaine"] for m in missions if m["employe"] == emp), "")
+    for e in ag03:
+        e["fonction"] = STRATEGY_FUNCTION
+        e["role_metier"] = STRATEGY_TITLE if e is lead else f"{STRATEGY_TITLE} ({e.get('role_metier') or e['id']})"
+        e["responsabilites"] = list(STRATEGY_RESPONSIBILITIES)
+    by_tpl: dict[str, list[str]] = {}
+    for e in employees.values():
+        if e["id"] != emp:
+            by_tpl.setdefault(e["template"], []).append(e["id"])
+    lead["collaboration"] += [k for t in STRATEGY_COLLABORATORS for k in by_tpl.get(t, [])]
+    managers = [t["manager"] for t in teams if emp in t["membres"]]
+    prev_mid = ""
+    for key, name, cap, step, collab, proof in STRATEGY_DELIVERABLES:
+        mid, did = f"m-{emp}-sg-{key}"[:100], f"d-{emp}-sg-{key}"[:100]
+        if any(m["id"] == mid for m in missions):
+            continue
+        mtype, trig, auto, appr = STEP_RULES[step]
+        # dépendances = données amont seulement (AG01, AG02) ; AG04 / AG05 / AG06 sont des collaborateurs en aval
+        ups = [d["id"] for d in deliverables
+               if d["producteur"] in {k for t in collab if t in ("AG01", "AG02") for k in by_tpl.get(t, [])}]
+        c = capability(cap)
+        inputs = {"id": f"in-{mid}", "sources": lead["contexte"]["tables"], "kpis": lead["contexte"]["kpis"],
+                  "documents": [], "connaissances": [], "parametres": [], "hypotheses": [],
+                  "livrables_amont": sorted(set(ups)), "formats": ["tables Delta (source)"], "qualite": [],
+                  "fraicheur": "", "permissions": "droits de l'utilisateur (lecture à la source)", "dependances": [],
+                  "disponibilite": "", "origine": "deduit"}
+        missions.append({"id": mid, "objectif": "", "type": "ponctuelle", "employe": emp, "declencheur": "demande",
+                         "etape": step, "domaine": dom, "entree": inputs, "skills": [], "outils": lead["outils"],
+                         "sortie": did, "dependances": [prev_mid] if prev_mid else [], "priorite": "haute",
+                         "echeance": "", "budget": None, "criteres_reussite": [], "autonomie": auto if auto != "N3" else "N1",
+                         "approbation": appr if auto != "N3" else "décision humaine (Decision Center)",
+                         "erreurs": "échec tracé, jamais silencieux", "escalade": "AI Manager puis HAKIM",
+                         "suivi": lead["kpi"], "statut": "a_valider", "origine": "deduit", "fonction": STRATEGY_FUNCTION})
+        deliverables.append({"id": did, "nom": name, "capacite": cap, "producteur": emp, "domaine": dom,
+                             "mission": mid, "entree": inputs["id"], "skills": [], "sources": inputs["sources"],
+                             "outils": list(c["producteurs"]), "format": "livrable calculé (strategy_growth)",
+                             "schema": {}, "qualite": [], "frequence": "à la demande", "declencheurs": ["demande"],
+                             "consommateurs": list(managers), "reutilisation": "même périmètre, droits et validité",
+                             "validite": "", "confidentialite": "interne", "validation": "à valider",
+                             "tracabilite": {"mission": mid, "sources": inputs["sources"]}, "hypotheses": [],
+                             "limites": ["Aucun lien causal démontré ; recommandations soumises à décision humaine."],
+                             "preuve": "L0", "preuve_cible": proof, "statut": "a_produire", "origine": "deduit",
+                             "fonction": STRATEGY_FUNCTION, "cle_strategique": key})
+        lead["missions"].append(mid)
+        lead["entrees"].append(inputs["id"])
+        lead["sorties"].append(did)
+        prev_mid = mid
+    lead["declencheurs"] = sorted(set(lead["declencheurs"]) | {"demande"})
+    return [] if len(ag03) == 1 else [f"{len(ag03)} AG03 : mutualisez AG03 à la conception pour un seul AI Strategy & Growth Manager."]
 
 
 def _objectives(given: Any, mesh: dict, eia: dict) -> list[dict]:
@@ -307,6 +393,7 @@ def build(*, plan_id: str, discovery: dict, mesh: dict, eia: dict, objectives: A
                 prior = [d for d in ups if step_of.get(d["mission"], 0) < step_of.get(m["id"], 0)]
                 m["entree"]["livrables_amont"] = sorted(set(m["entree"]["livrables_amont"]) | {d["id"] for d in prior})
                 m["dependances"] = sorted(set(m["dependances"]) | {d["mission"] for d in prior})
+    sg_warnings = _strategy_growth(employees, missions, deliverables, teams)          # C05
     for e in employees.values():                       # MIG01 : fiche de poste ; profils remplis par MIG02 / MIG03
         e["fiche_poste"] = job_description(e)
         e["expertise"], e["autonomie_profil"] = {}, {}
@@ -344,7 +431,7 @@ def build(*, plan_id: str, discovery: dict, mesh: dict, eia: dict, objectives: A
             "couts": {"agents_sans_optimisation": opt.get("agents_sans_optimisation"),
                       "agents_optimises": opt.get("agents_optimises"), "managers": len(teams),
                       "estimation": "à calculer (L03, metering)"},
-            "risques": list(eia.get("avertissements") or []), "evaluation": {}, "valeur": {}, "preuves": [],
+            "risques": list(eia.get("avertissements") or []) + sg_warnings, "evaluation": {}, "valeur": {}, "preuves": [],
             "evolution": {"parent_version": previous.get("version") if previous else None, "changements": []},
             "validations_humaines": list(eia.get("validations_humaines") or [])}
 
@@ -414,7 +501,8 @@ def job_description(e: dict) -> dict:
             "responsabilites": list(e.get("responsabilites") or []), "perimetre": list(ctx.get("domaines") or []),
             "donnees": list(ctx.get("tables") or []), "kpi": list(e.get("kpi") or []),
             "capacites": list(e.get("capacites") or []), "manager": e.get("manager", ""),
-            "template": e.get("template"), "template_nom": e.get("template_nom"), "origine": "deduit"}
+            "template": e.get("template"), "template_nom": e.get("template_nom"), "origine": "deduit",
+            **({"fonction": e["fonction"]} if e.get("fonction") else {})}
 
 
 def upgrade(spec: dict) -> dict:

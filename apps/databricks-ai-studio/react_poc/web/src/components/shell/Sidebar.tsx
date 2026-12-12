@@ -5,7 +5,7 @@ import {
   ShoppingBag, Sparkles, Store, Target, TrendingUp, Users, Workflow, Wrench, Zap, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { api, type NavEntry, type Navigation } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -13,9 +13,11 @@ import { cn } from "@/lib/utils";
 /** Icones referencees par l'API de navigation (nom Lucide -> composant) ; icone par defaut sinon. */
 export const ICONS: Record<string, LucideIcon> = {
   Activity, BarChart3, BellRing, BookOpen, Bot, Box, Boxes, Building2, ClipboardCheck, ClipboardList, Compass, Cpu, Factory,
-  FileLock, Gauge, GraduationCap, Hammer, Home, Layers, LayoutGrid, Library, LineChart, Network, Package, Plug, Puzzle,
+  FileLock, Gauge, GraduationCap, Hammer, Home, Layers, LayoutGrid, Library, LineChart, Network, Package, Plug, Plus, Puzzle,
   Route, Scale, ShieldCheck, ShoppingBag, Sparkles, Store, Target, TrendingUp, Users, Workflow, Wrench, Zap,
 };
+/** Groupes affiches comme une entree simple (C01 : Accueil, HAKIM AI, Nouveau Workspace, Enterprise Cockpit). */
+const FLAT = ["home", "hakim", "new_workspace", "enterprise_cockpit"];
 export const iconFor = (name: string): LucideIcon => ICONS[name] ?? LayoutGrid;
 
 const ETAT_DOT: Record<string, string> = { a_venir: "bg-brand-orange" };
@@ -62,7 +64,8 @@ function Group({ label, icon: Icon, collapsed, children, defaultOpen = true }: {
   );
 }
 
-/** Menu gauche dynamique (servi par /api/navigation) : Accueil, HAKIM AI, Workspaces, RUN, TRANSFORM, GROW, ... */
+/** Menu gauche dynamique (servi par /api/navigation) : Accueil, HAKIM AI, Nouveau Workspace, Mes Workspaces,
+ * Enterprise Cockpit, Administration. Les autres pages restent accessibles par leur route (masquees, non supprimees). */
 export function Sidebar() {
   const { shell } = useStore();
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 1100);
@@ -74,21 +77,13 @@ export function Sidebar() {
   }, [wsKey]); // le groupe Workspaces suit le registre reel
   return (
     <nav className={cn("flex shrink-0 flex-col border-r border-hair py-2", collapsed ? "w-14" : "w-60")} aria-label="Navigation">
-      <Link
-        to="/transform/factory?creer=1"
-        title="Créer un nouveau Workspace"
-        className="mx-2 mb-2 flex h-8 items-center justify-center gap-1.5 rounded-md border border-brand-green text-[13px] font-medium hover:border-ink"
-      >
-        <Plus className="size-4" />
-        {!collapsed && "Créer un nouveau Workspace"}
-      </Link>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && !collapsed && <p className="px-3 py-1 text-xxs">Menu indisponible : {error}</p>}
         {nav?.groupes.map((g) =>
-          g.id === "home" || g.id === "hakim" ? (
+          FLAT.includes(g.id) ? (
             g.entries.map((e) => <EntryLink key={e.id} e={e} collapsed={collapsed} />)
           ) : (
-            <Group key={g.id} label={g.id === "workspaces" ? `Workspaces (${g.entries.length})` : g.label} icon={iconFor(g.icon)} collapsed={collapsed} defaultOpen={["workspaces", "run", "transform", "grow"].includes(g.id)}>
+            <Group key={g.id} label={g.id === "workspaces" ? `Mes Workspaces (${g.entries.length})` : g.label} icon={iconFor(g.icon)} collapsed={collapsed} defaultOpen={g.id === "workspaces"}>
               {g.entries.length === 0 && !collapsed && <p className="px-3 py-1 text-xxs text-muted">Aucun Workspace</p>}
               {g.entries.map((e) => <EntryLink key={e.id} e={e} collapsed={collapsed} />)}
             </Group>

@@ -57,7 +57,7 @@ def search_hits(query: str, workspaces: list[dict], agents: list[dict], teams: l
 # --- Agent Mesh (ex ui/denf_mesh.py) -------------------------------------------------------------------------------
 LAYERS_DEFAULT = ("managers", "agents")
 # UX06 : page ouverte depuis un noeud selectionne (identifiants de page ; outil : pas de fiche dediee)
-NODE_PAGES = {"agent": ("views/agent_catalog.py", "Catalogue d'agents"), "manager": ("views/equipes.py", "\u00c9quipes"),
+NODE_PAGES = {"agent": ("views/agent_catalog.py", "Catalogue des AI Employees"), "manager": ("views/equipes.py", "AI Teams"),
               "racine": ("views/equipes.py", "\u00c9quipes")}
 
 

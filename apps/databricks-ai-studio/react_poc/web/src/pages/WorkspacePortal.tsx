@@ -136,7 +136,7 @@ export function WorkspacePortal() {
                 </div>
               ))}
             </div>
-            {data.agents.length > 0 && <Link to="/transform/eia-factory" className="mt-2 inline-block text-xs underline">Construire les agents dans Team Builder</Link>}
+            {data.agents.length > 0 && <Link to="/transform/eia-factory" className="mt-2 inline-block text-xs underline">Construire l'AI Workforce</Link>}
           </Section>
           <Organisation id={id} portal={data} onLinked={reload} />
         </>
