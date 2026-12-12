@@ -76,7 +76,7 @@ export default function WorkspaceCreate() {
       </Section>
       <Section title="2 · Connexion">
         <select value={cx} onChange={(e) => setCx(e.target.value)} className="rounded border border-hair px-1 py-0.5 text-xs">
-          {((conns.data?.connexions ?? []) as R[]).map((c) => <option key={c.id} value={c.id} disabled={!c.decouverte}>{c.nom}{c.decouverte ? "" : " (affichage seul en v1)"}</option>)}
+          {((conns.data?.connexions ?? []) as R[]).map((c) => <option key={c.id} value={c.id} disabled={!c.decouverte} className={c.decouverte ? "" : "text-muted"}>{c.nom}{c.decouverte ? "" : " — disponible en v2"}</option>)}
         </select>
         {conn && <p className="mt-1 text-xxs text-muted">{conn.detail}</p>}
       </Section>

@@ -422,14 +422,22 @@ class DesignBody(BaseModel):
 def eia_design(pid: str, body: DesignBody, sess: H.UserSession = Depends(session)):
     """F130 : conception et optimisation de l'EIA par AG10 (decoupage valide)."""
     from backend.eia import mesh_architect as ma
-    _, arch, repo = _arch(sess, pid)
+    plan, arch, repo = _arch(sess, pid)
     if arch is None or arch["status"] != "mesh_valide":
         raise HTTPException(400, "Validez d'abord le d\u00e9coupage Data Mesh.")
     agents = sess.agents()
     taken = [a.get("handle") for a in agents] + [t.get("handle") for t in sess.teams()]
+    prefix = ""                                  # D : noms d'appel pr\u00e9fix\u00e9s par le Workspace
+    wid = str(((plan or {}).get("context") or {}).get("workspace_id") or "")
+    if wid:
+        try:
+            m = H.factory_service().find(wid)
+            prefix = m.name if m else ""
+        except Exception:  # noqa: BLE001 - registre illisible : nommage historique
+            prefix = ""
     _do("Conception impossible", lambda: repo.update_architecture(arch["arch_id"], "eia", ma.design_eia(
         arch["mesh"], mutualiser=body.mutualiser, filiere=body.filiere, owner=sess.email, taken=taken, existing=agents,
-        reuse=body.reutiliser), sess.email))       # la WorkforceSpec (colonne workforce) n'est pas touchee
+        reuse=body.reutiliser, handle_prefix=prefix), sess.email))       # la WorkforceSpec (colonne workforce) n'est pas touchee
     return ok({"ok": True})
 
 

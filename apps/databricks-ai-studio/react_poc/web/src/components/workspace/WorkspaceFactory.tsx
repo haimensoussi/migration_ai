@@ -27,12 +27,13 @@ function InitCard({ wid, onDone }: { wid: string; onDone: () => void }) {
       <p className="text-xs">Choisissez la connexion utilisée pour découvrir le domaine de données de ce Workspace.</p>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
         <select value={cx} onChange={(e) => setCx(e.target.value)} className="rounded border border-hair px-1 py-0.5">
-          {list.map((c) => <option key={c.id} value={c.id} disabled={!c.decouverte}>{c.nom}{c.decouverte ? "" : " (affichage seul en v1)"}</option>)}
+          {list.map((c) => <option key={c.id} value={c.id} disabled={!c.decouverte} className={c.decouverte ? "" : "text-muted"}>{c.nom}{c.decouverte ? "" : " — disponible en v2"}</option>)}
         </select>
         <Confirm label="Initialiser l'EIA Factory" ask="Créer l'espace de conception de ce Workspace ?"
           onOk={() => { setErr(""); api.post(`workspaces/${enc(wid)}/factory/init`, { connexion: cx }).then(onDone).catch((e: Error) => setErr(e.message)); }} />
       </div>
-      {list.filter((c) => !c.decouverte).map((c) => <p key={c.id} className="text-xxs text-muted">{c.nom} : {c.detail}</p>)}
+      {list.some((c) => !c.decouverte) && <p className="mt-1 text-xxs text-muted">v1 : seule la connexion Unity Catalog permet la découverte. Les autres connexions sont affichées pour information et seront disponibles en v2.</p>}
+      {list.filter((c) => !c.decouverte).map((c) => <p key={c.id} className="text-xxs text-muted opacity-70">{c.nom} (v2) : {c.detail}</p>)}
       {err && <Note tone="warn">{err}</Note>}
     </Section>
   );
@@ -72,6 +73,23 @@ function GoLive({ m }: { m: R | null }) {
   );
 }
 
+/** G : une seule indication « prochaine action » ; le bouton correspondant reste soumis à confirmation (aucune
+ *  validation n'est faite à la place de l'utilisateur). */
+function NextAction({ d }: { d: R }) {
+  const arch = (d.architecture ?? {}) as R;
+  const st: Record<string, string> = Object.fromEntries((d.etapes as R[]).map((e) => [e.id, e.statut]));
+  const next = st.discovery !== "fait" ? "Lancer la Discovery du domaine."
+    : !arch.statut ? "Demander à AG10 de proposer le découpage des données."
+    : arch.statut === "brouillon" ? "Relire puis valider le découpage des données."
+    : arch.statut === "mesh_valide" && !d.workforce ? "Concevoir l'AI Workforce, puis construire la WorkforceSpec ci-dessous."
+    : arch.statut === "mesh_valide" ? "Relire l'organisation (simulation, évaluation) puis la valider."
+    : arch.statut === "eia_valide" ? "Construire les AI Employees en brouillon."
+    : ((d.mise_en_service?.reste ?? []) as string[]).length ? `Mise en service : ${(d.mise_en_service.reste as string[])[0]}.`
+    : "";
+  if (!next) return null;
+  return <p className="mt-2 border-l-2 border-brand-green pl-2 text-xs"><b>Prochaine action</b> : {next} <span className="text-muted">Chaque étape demande votre confirmation.</span></p>;
+}
+
 /** Les 4 étapes : chaque action appelle le moteur existant, avec confirmation (décision humaine). */
 function Steps({ d, reload }: { d: R; reload: () => void }) {
   const [msg, setMsg] = useState("");
@@ -97,6 +115,7 @@ function Steps({ d, reload }: { d: R; reload: () => void }) {
           </div>
         ))}
       </div>
+      {owner && <NextAction d={d} />}
       <div className="mt-2 space-y-1 text-xs">
         <p>Domaine : {(d.sources as string[]).length} table(s) · {d.decouverte ? `découverte du ${d.decouverte.date ?? "—"} : ${d.decouverte.tables} table(s), ${d.decouverte.liens} lien(s) probable(s)` : "Discovery à lancer"}</p>
         {d.workforce && <p>AI Workforce : {d.workforce.employes} AI Employees · {d.workforce.managers} AI Manager(s) · {d.workforce.missions} missions · {d.workforce.livrables} livrables · version {d.workforce.version} ({d.workforce.statut})</p>}

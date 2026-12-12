@@ -374,15 +374,21 @@ def _reusable(code: str, tables: list[str], existing: list[dict]) -> dict | None
 
 
 def design_eia(mesh: dict, *, mutualiser: Any = SHAREABLE, filiere: str = "Transverse", owner: str = "",
-               taken: Any = (), existing: Any = (), reuse: bool = True) -> dict:
-    """Une EIA par domaine, puis optimisation globale. Résultat compatible avec org_designer.deploy."""
+               taken: Any = (), existing: Any = (), reuse: bool = True, handle_prefix: str = "") -> dict:
+    """Une EIA par domaine, puis optimisation globale. Résultat compatible avec org_designer.deploy.
+
+    D (phase 2) : `handle_prefix` (nom du Workspace) préfixe les noms d'appel proposés ; un domaine unique prend le
+    préfixe seul, plusieurs domaines prennent « préfixe-domaine » (20 caractères max). Les collisions restantes gardent
+    le suffixe numérique existant ; aucun agent déjà créé n'est renommé."""
     if filiere not in T.FILIERES:
         raise MeshError(f"Filière inconnue : {filiere} (attendu : {', '.join(T.FILIERES)}).")
     if not mesh.get("domaines"):
         raise MeshError("Aucun domaine : validez d'abord le découpage Data Mesh.")
     shared_codes = {c for c in (mutualiser or ()) if c in SHAREABLE}
     used = {od._key(h) for h in taken if h}
-    ent = od._fit(mesh.get("entreprise") or "eia", 10) or "eia"
+    pre = od._fit(handle_prefix, 10) if handle_prefix else ""
+    ent = pre or od._fit(mesh.get("entreprise") or "eia", 10) or "eia"
+    single = len(mesh["domaines"]) == 1
     needs = {d["cle"]: _needs(d) for d in mesh["domaines"]}
     demand = {c: [d for d in mesh["domaines"] if c in needs[d["cle"]]] for c in am.CATEGORIES}
     agents: dict[str, dict] = {}
@@ -411,6 +417,8 @@ def design_eia(mesh: dict, *, mutualiser: Any = SHAREABLE, filiere: str = "Trans
             mutualises.append(key)
     for d in mesh["domaines"]:
         dom = od._fit(d["nom"], 10) or "eia"
+        if pre:
+            dom = pre if single else (f"{pre[:5].rstrip('-_')}-{od._fit(d['nom'], 4) or 'd'}".rstrip("-_"))
         members = []
         for code in needs[d["cle"]]:
             key = code.lower() if code.lower() in mutualises else f"{code.lower()}-{d['cle']}"
