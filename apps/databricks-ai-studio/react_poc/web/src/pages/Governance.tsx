@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { api, type Proposition } from "@/lib/api";
 import { usePageContext, useStore } from "@/lib/store";
 import { fmt } from "@/lib/utils";
+import { GovernanceCompletion } from "@/pages/CompletionPanels";
 
 /** Validation humaine des propositions de la Workspace Factory (portal_ops.supervision / decide). */
 export default function Governance() {
@@ -103,6 +104,7 @@ export default function Governance() {
           </CardContent>
         </Card>
       )}
+      <div className="mt-4"><GovernanceCompletion /></div>
     </div>
   );
 }

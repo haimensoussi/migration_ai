@@ -929,3 +929,9 @@ def provider_op(connection_id: str, op: str, sess: H.UserSession = Depends(sessi
     c = _call("Connexion", lambda: fns[op](c, actor=sess.email, is_admin=admin), 400)
     H._CONNECTIONS.clear()
     return ok({"connexion": connection_id, "operation": op, "statut": getattr(c, "status", "")})
+
+
+# --- Couverture V1.1 : fonctionnalités complétées (Factory, Mesh, Équipes, Maker, Gouvernance, Voix) -------------
+from react_poc.api.completion_routes import router as _completion_router  # noqa: E402
+
+router.include_router(_completion_router)

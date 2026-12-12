@@ -8,6 +8,7 @@ import { api, type Block, type Etat, type Libelle, type Navigation } from "@/lib
 import { usePageContext } from "@/lib/store";
 import { FindSkills } from "@/pages/TransformationPlan";
 import { KnowledgeCenter } from "@/pages/KnowledgeCenter";
+import { MeshCompletion, MonitoringCompletion } from "@/pages/CompletionPanels";
 import { fmt } from "@/lib/utils";
 
 type Row = Record<string, unknown>;
@@ -54,6 +55,7 @@ export function AgentMeshIndex() {
       <PageHeader crumbs={[HOME, { label: "TRANSFORM" }, { label: "Agent Mesh" }]} title="Agent Mesh" subtitle="Choisissez un Workspace : son mesh est généré depuis l'organisation liée." />
       <Status loading={loading} error={error} />
       {data && <Section title="Workspaces" accent="purple"><DataTable rows={data.cockpits} onRow={(r) => nav(`/workspaces/${encodeURIComponent(String(r.workspace_id))}`)} columns={[{ key: "nom", label: "Workspace" }, { key: "organisation", label: "Mesh", render: (r) => (r.organisation ? "Organisation liée" : "Organisation non générée") }]} /></Section>}
+      <MeshCompletion />
     </div>
   );
 }
@@ -189,6 +191,7 @@ export function Monitoring() {
           <Note>{data.couts}</Note>
         </>
       )}
+      <MonitoringCompletion />
     </div>
   );
 }

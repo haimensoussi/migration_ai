@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { api, type Enterprise, type Factory } from "@/lib/api";
 import { usePageContext, useStore } from "@/lib/store";
+import { FactoryCompletion } from "@/pages/CompletionPanels";
 
 const KPI_ICONS = [LayoutGrid, Layers, Puzzle, CheckCircle2];
 const RESOURCE_ROUTES: Record<string, string> = { Agents: "/resources/agents", Équipes: "/resources/teams", Outils: "/resources/tools" };
@@ -254,6 +255,7 @@ export default function FactoryPortal() {
           </Card>
         </div>
       )}
+      <div className="mt-4"><FactoryCompletion /></div>
     </div>
   );
 }

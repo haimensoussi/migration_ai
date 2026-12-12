@@ -64,8 +64,9 @@ def test_coverage_registry_matches_the_audit():
     # lot 2 : F46 F47 F48 F49 F51 F52 F60 F61 (X -> M)
     # lot 3 : F64-F72 F74 F126-F129 F131 (X -> M), F130 (P -> M)
     # lot 4 : F110-F115 (X -> M)
-    assert (s["M"], s["P"], s["X"]) == (102, 7, 23)
-    assert (s["stricte"], s["ponderee"]) == (77.3, 79.9)
+    # completion 12/12 : 21 X -> M, F16 et F17 X -> P (voir le docstring du registre)
+    assert (s["M"], s["P"], s["X"]) == (123, 9, 0)
+    assert (s["stricte"], s["ponderee"]) == (93.2, 96.6)
     lot4 = {i for i, _, _, e, lo in COV.FEATURES if lo == 4}
     assert lot4 == {"F110", "F111", "F112", "F113", "F114", "F115"} and all(
         e == COV.M for i, _, _, e, lo in COV.FEATURES if lo == 4)
@@ -79,14 +80,14 @@ def test_coverage_registry_matches_the_audit():
     assert lot1 == {"F25", "F26", "F31", "F34", "F35", "F36", "F37", "F39", "F40", "F43"}
     assert all(e == COV.M for i, _, _, e, lo in COV.FEATURES if lo == 1)            # lot 1 entierement livre
     sp = {e["espace"]: (e["total"], e["M"], e["P"], e["X"]) for e in s["espaces"]}
-    assert sp == {"Accueil et param\u00e8tres": (4, 3, 0, 1), "HAKIM": (14, 11, 1, 2), "Factory": (10, 6, 1, 3),
+    assert sp == {"Accueil et param\u00e8tres": (4, 4, 0, 0), "HAKIM": (14, 11, 3, 0), "Factory": (10, 9, 1, 0),
                   "Workspace": (12, 12, 0, 0), "RUN": (22, 22, 0, 0), "Transformation et Skills": (18, 18, 0, 0),
-                  "Agent Mesh": (3, 0, 1, 2), "Maker Studio": (18, 11, 1, 6), "Team Builder et \u00c9quipes": (14, 7, 3, 4),
-                  "Knowledge Center": (7, 7, 0, 0), "Marketplace": (2, 2, 0, 0), "Gouvernance": (8, 3, 0, 5)}
+                  "Agent Mesh": (3, 2, 1, 0), "Maker Studio": (18, 17, 1, 0), "Team Builder et \u00c9quipes": (14, 11, 3, 0),
+                  "Knowledge Center": (7, 7, 0, 0), "Marketplace": (2, 2, 0, 0), "Gouvernance": (8, 8, 0, 0)}
     for i, _, _, etat, lot in COV.FEATURES:            # chaque ecart a son lot ; le lot 0 est livre
         assert (etat == COV.M) or (lot in range(1, 10)), i
         assert lot != 0 or etat == COV.M, i
-    assert sum(x["fonctionnalites"] for x in s["restant_par_lot"]) == 30
+    assert sum(x["fonctionnalites"] for x in s["restant_par_lot"]) == 9
     assert not {1, 2, 3, 4} & {x["lot"] for x in s["restant_par_lot"]}
 
 

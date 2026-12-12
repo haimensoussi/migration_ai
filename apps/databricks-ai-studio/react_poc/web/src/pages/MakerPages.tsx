@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { usePageContext } from "@/lib/store";
+import { AgentCompletion, FluxCompletion, MentionPanel, ToolRestorePanel } from "@/pages/CompletionPanels";
 
 type Row = Record<string, unknown>;
 const HOME = { label: "Accueil", to: "/" };
@@ -41,12 +42,12 @@ type Outil = { id: string; nom: string; categorie: string };
 type AgentsList = { agents: Row[]; modele_defaut: string; outils: Outil[] };
 
 export function AgentBuilder() {
-  usePageContext({ page: "Agent Builder" }, ["Aide-moi à créer un agent", "Lesquels de mes agents sont en brouillon ?"]);
+  usePageContext({ page: "AI Employee Builder" }, ["Aide-moi à créer un AI Employee", "Lesquels de mes AI Employees sont en brouillon ?"]);
   const nav = useNavigate();
   const { data, error, loading } = useApi(() => api.get<AgentsList>("maker/agents"));
   return (
     <div>
-      <PageHeader crumbs={[HOME, { label: "TRANSFORM" }, MAKER, { label: "Agent Builder" }]} title="Agent Builder" subtitle="Mes agents et agents publiés. Création en brouillon ; publication uniquement par demande de validation." actions={<Button onClick={() => nav("/transform/maker/agents/new")}><Plus /> Nouvel agent</Button>} />
+      <PageHeader crumbs={[HOME, { label: "TRANSFORM" }, MAKER, { label: "AI Employee Builder" }]} title="AI Employee Builder" subtitle="Mes AI Employees et AI Employees publiés. Création en brouillon ; publication uniquement par demande de validation." actions={<Button onClick={() => nav("/transform/maker/agents/new")}><Plus /> Nouvel AI Employee</Button>} />
       <Status loading={loading} error={error} />
       {data && (
         <Section title={`Agents (${data.agents.length})`} accent="green">
@@ -68,7 +69,7 @@ export function AgentEditor() {
   const { id = "new" } = useParams();
   const isNew = id === "new";
   const nav = useNavigate();
-  usePageContext({ page: "Agent Builder", ressource: isNew ? undefined : id }, ["Améliore les instructions de cet agent", "Quels outils lui ajouter ?"]);
+  usePageContext({ page: "AI Employee Builder", ressource: isNew ? undefined : id }, ["Améliore les instructions de cet AI Employee", "Quels outils lui ajouter ?"]);
   const catalog = useApi(() => api.get<AgentsList>("maker/agents"));
   const detail = useApi(() => (isNew ? Promise.resolve(null) : api.get<{ agent: Row; config: Row; modifiable: boolean }>(`maker/agents/${encodeURIComponent(id)}`)), [id]);
   const [form, setForm] = useState<Form>(EMPTY);
@@ -115,7 +116,7 @@ export function AgentEditor() {
   const a = detail.data?.agent;
   return (
     <div>
-      <PageHeader crumbs={[HOME, { label: "TRANSFORM" }, MAKER, { label: "Agent Builder", to: "/transform/maker/agents" }, { label: isNew ? "Nouvel agent" : form.name || id }]} title={isNew ? "Nouvel agent" : form.name || "Agent"} subtitle={a ? `Statut : ${str(a.status)} · version ${str(a.current_version)} · ${str(a.owner)}` : "Brouillon : la publication passe par une demande de validation au responsable du domaine."} />
+      <PageHeader crumbs={[HOME, { label: "TRANSFORM" }, MAKER, { label: "AI Employee Builder", to: "/transform/maker/agents" }, { label: isNew ? "Nouvel AI Employee" : form.name || id }]} title={isNew ? "Nouvel AI Employee" : form.name || "AI Employee"} subtitle={a ? `Statut : ${str(a.status)} · version ${str(a.current_version)} · ${str(a.owner)}` : "Brouillon : la publication passe par une demande de validation au responsable du domaine."} />
       <Status loading={detail.loading || catalog.loading} error={detail.error || catalog.error} />
       {act.feedback}
       {!isNew && <Tabs tabs={["Configuration", "Test"]} value={tab} onChange={setTab} />}
@@ -172,6 +173,8 @@ export function AgentEditor() {
           </Section>
         </>
       )}
+      {!isNew && <AgentCompletion agentId={id} />}
+      {!isNew && <MentionPanel />}
     </div>
   );
 }
@@ -334,6 +337,7 @@ export function ToolBuilder() {
             </div>) : <span className="text-[11px] text-muted">natif</span> }]} />
         </Section>
       )}
+      <ToolRestorePanel />
     </div>
   );
 }
@@ -365,7 +369,8 @@ export function FluxBuilder() {
           <Section title={`Mes demandes (${data.demandes.length})`} accent="ink"><DataTable rows={data.demandes} columns={autoColumns(data.demandes, 8)} /></Section>
         </>
       )}
-      <p className="text-xs text-muted">Les outils de flux se créent dans le <Link className="underline" to="/transform/maker/tools">Tool Builder</Link>.</p>
+      <FluxCompletion />
+      <p className="text-xs text-muted">Les outils de flux se créent ci-dessus ou dans le <Link className="underline" to="/transform/maker/tools">Tool Builder</Link>.</p>
     </div>
   );
 }

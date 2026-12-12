@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { usePageContext } from "@/lib/store";
+import { TeamCompletion } from "@/pages/CompletionPanels";
 
 type Row = Record<string, unknown>;
 const HOME = { label: "Accueil", to: "/" };
@@ -70,7 +71,7 @@ export function EiaFactory() {
   const config = (id: string, statut: string, label: string) => act.run(() => api.post(`eia/factory/configs/${encodeURIComponent(id)}`, { statut }), () => { f.reload(); return label; }, `${label} ?`);
   return (
     <div>
-      <PageHeader crumbs={[HOME, TR, { label: "EIA Factory" }]} title="EIA Factory (Team Builder)" subtitle="La méta-équipe EIA (AG01 découverte, AG10 architecture, AG09 déploiement, AG08 contrôles) projette une équipe sur vos données. KPI et paramètres restent « à valider » ; rien n'est mis en service sans votre décision." />
+      <PageHeader crumbs={[HOME, TR, { label: "AI Workforce" }]} title="AI Workforce (assemblage des AI Teams)" subtitle="La méta-équipe EIA (AG01 découverte, AG10 architecture, AG09 déploiement, AG08 contrôles) projette une équipe sur vos données. KPI et paramètres restent « à valider » ; rien n'est mis en service sans votre décision." />
       <Status loading={f.loading} error={f.error} />
       {act.feedback}
       <Tabs tabs={["1. Découverte", "2. Architecture", "3. Déploiement", "4. Organigramme", "Équipes conçues", "Team Designer"]} value={tab} onChange={setTab} />
@@ -173,6 +174,7 @@ export function EiaFactory() {
         </Section>
       )}
       {tab === "Team Designer" && <TeamDesigner />}
+      {tab === "Team Designer" && <TeamCompletion />}
     </div>
   );
 }
@@ -224,7 +226,7 @@ export function TeamDesigner() {
                 <Input placeholder="Nom de l'équipe" value={form.nom} onChange={(e) => setForm({ ...form, nom: e.target.value })} />
                 <Input placeholder="Mission" value={form.mission} onChange={(e) => setForm({ ...form, mission: e.target.value })} />
                 <select className={sel} value={form.chef} onChange={(e) => setForm({ ...form, chef: e.target.value })}>
-                  <option value="">Chef d'équipe (agent coordinateur)…</option>
+                  <option value="">AI Manager (coordinateur de l'AI Team)…</option>
                   {agents.filter((a) => a.coordinateur).map((a) => <option key={a.agent_id} value={a.agent_id}>{a.name}</option>)}
                 </select>
                 <div className="flex gap-2">
