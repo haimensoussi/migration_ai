@@ -42,9 +42,17 @@ function Actions({ actions, onPick, busy }: { actions: Act[]; onPick: (a: Act) =
 type Missions = { equipes: string[]; equipe: string; libelles: Record<string, Record<string, string>>; recommandations: Row[]; missions: Row[]; cycles: Row[] };
 type MissionDetail = { mission: Row; tasks: (Row & { actions: Act[]; assignments: (Row & { actions: Act[] })[]; depends_on_titles: string[] })[]; actions: Act[]; recommendation: Row; hours: number; done: number };
 
-export function MissionsPage() {
-  usePageContext({ page: "Missions" }, ["Quelles recommandations sont à traiter ?", "Lancer un aperçu de cycle"]);
+/** A3 : `workspaceId` = Mission Center intégré au Workspace (équipes du Workspace seulement, contrôlé côté serveur). */
+export function MissionsPage({ workspaceId }: { workspaceId?: string } = {}) {
+  usePageContext(
+    workspaceId ? { page: "Workspace · Missions", workspace: workspaceId, onglet: "WORK" } : { page: "Missions" },
+    ["Quelles recommandations sont à traiter ?", "Lancer un aperçu de cycle"],
+  );
   const [team, setTeam] = useState("");
+  const q = (t: string) => {
+    const p = [t ? `team=${encodeURIComponent(t)}` : "", workspaceId ? `workspace=${encodeURIComponent(workspaceId)}` : ""].filter(Boolean);
+    return p.length ? `?${p.join("&")}` : "";
+  };
   const { data, error, loading, reload } = useApi(() => api.get<Missions>(`eia/missions${q(team)}`), [team]);
   const [open, setOpen] = useState("");
   const detail = useApi(() => (open ? api.get<MissionDetail>(`eia/missions/${encodeURIComponent(open)}${q(team)}`) : Promise.resolve(null)), [open, team]);
@@ -55,7 +63,11 @@ export function MissionsPage() {
     act.run(() => api.post(`eia/missions/${encodeURIComponent(open)}/decision${q(team)}`, { objet, statut: a.target, ...extra }), () => { refresh(); return `${a.label} : enregistré à votre nom.`; }, `${a.label} ? Cette décision est enregistrée à votre nom.`);
   return (
     <div>
-      <PageHeader crumbs={[HOME, RUN, { label: "Missions" }]} title="Missions et prédictions" subtitle="Les agents EIA proposent ; vous décidez. Chaque décision est distincte et enregistrée à votre nom." actions={data && <TeamPicker teams={data.equipes} value={data.equipe} onChange={setTeam} />} />
+      {workspaceId ? (
+        data && <div className="mb-2 flex justify-end"><TeamPicker teams={data.equipes} value={data.equipe} onChange={setTeam} /></div>
+      ) : (
+        <PageHeader crumbs={[HOME, RUN, { label: "Missions" }]} title="Missions et prédictions" subtitle="Les agents EIA proposent ; vous décidez. Chaque décision est distincte et enregistrée à votre nom." actions={data && <TeamPicker teams={data.equipes} value={data.equipe} onChange={setTeam} />} />
+      )}
       <Status loading={loading} error={error} />
       {act.feedback}
       {data && (

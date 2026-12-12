@@ -85,7 +85,9 @@ def dimensions(workspace: dict, plans: list[dict], *, n4_configure: bool = False
         plan_route = f"{base}?tab=BUILD"
         no_plan = "EIA Factory du Workspace non initialisée : onglet BUILD."
         no_wf = "AI Workforce non construite : onglet BUILD (Discovery puis AI Workforce Architecture)."
+        grow_route = f"{base}?tab=GROW"     # F : GROW s'ouvre dans le Workspace (route /grow conservée, plus liée ici)
     else:
+        grow_route = "/grow"
         wf_route = f"/transform/plans/{main['plan_id']}/workforce" if main else None
         plan_route = f"/transform/plans/{main['plan_id']}" if main else "/transform/plans"
         no_plan = "Aucun plan de transformation ne partage les sources de ce Workspace : créez-en un dans l'EIA Factory."
@@ -148,12 +150,12 @@ def dimensions(workspace: dict, plans: list[dict], *, n4_configure: bool = False
            f"N0-N3 actifs · N4 {'préautorisé (liste fermée)' if n4_configure else 'fermé'} · N5 désactivé", "Politiques, autonomy"),
     ]
     grow = [
-        _m("GROW01", "Business Assessment", "/grow", "disponible", "Situation, écarts, risques", "GROW, assessment"),
-        _m("GROW02", "Growth Opportunities", "/grow", "disponible", "Leviers et segments réels, sans lien causal affirmé",
+        _m("GROW01", "Business Assessment", grow_route, "disponible", "Situation, écarts, risques", "GROW, assessment"),
+        _m("GROW02", "Growth Opportunities", grow_route, "disponible", "Leviers et segments réels, sans lien causal affirmé",
            "Livrable growth (MIG05)"),
-        _m("GROW03", "Prediction Center", wf_route or "/grow", "disponible" if wf else "partiel",
+        _m("GROW03", "Prediction Center", (grow_route if wid else wf_route) or "/grow", "disponible" if wf else "partiel",
            "Méthode, erreur de test et fiabilité affichées", "forecast"),
-        _m("GROW04", "Simulation Center", wf_route or "/grow", "disponible" if wf else "partiel",
+        _m("GROW04", "Simulation Center", (grow_route if wid else wf_route) or "/grow", "disponible" if wf else "partiel",
            "Scénarios comparés, hypothèses explicites", "simulation"),
     ]
     mods = {"BUILD": build, "WORK": work, "MANAGE": manage, "GROW": grow}
@@ -181,6 +183,16 @@ def produced_for(spec: dict, records: list[dict]) -> list[dict]:
             or r.get("producteur") in emps]
 
 
+def _result_summary(res: object, limit: int = 140) -> str:
+    """F : aperçu lisible du résultat structuré d'un livrable (clés et valeurs simples, tronqué)."""
+    if not isinstance(res, dict):
+        return "" if res is None else str(res)[:limit]
+    parts = [f"{k} : {v}" for k, v in res.items() if isinstance(v, (str, int, float, bool))]
+    parts += [f"{k} : {len(v)} élément(s)" for k, v in res.items() if isinstance(v, (list, dict))]
+    s = " · ".join(parts)
+    return s if len(s) <= limit else s[: limit - 1] + "…"
+
+
 def deliverables_view(spec: dict, records: list[dict]) -> dict:
     """WORK04 : distingue le catalogue (contrats de la spec) des livrables réellement produits (registre, preuve >= L1)."""
     emps = _employees(spec)
@@ -194,8 +206,9 @@ def deliverables_view(spec: dict, records: list[dict]) -> dict:
                   "Produit": f"v{last[d['id']]['version']}" if d["id"] in last else "non"} for d in spec.get("livrables") or []]
     produits = [{"Livrable": r.get("nom") or r["id"], "Version": r.get("version"), "Producteur": _name(emps, r.get("producteur")),
                  "Mission": r.get("mission") or "", "Objectif": r.get("objectif") or "", "Produit le": r.get("produit_le") or "",
-                 "Preuve": r.get("preuve"), "Validation": r.get("validation"), "Sources": len(r.get("sources") or []),
-                 "ref": r.get("ref", "")}
+                 "Preuve": r.get("preuve"), "Validation": r.get("validation"),
+                 "Sources": ", ".join(str(s).split(".")[-1] for s in (r.get("sources") or [])[:5]),
+                 "Résultat": _result_summary(r.get("resultat")), "ref": r.get("ref", "")}
                 for r in sorted(prod, key=lambda x: x.get("produit_le", ""), reverse=True)]
     return {"catalogue": catalogue, "produits": produits, "possibles": len(catalogue), "produits_distincts": len(last),
             "versions": len(prod), "valides": sum(1 for r in prod if r.get("validation") == "valide")}
@@ -218,10 +231,12 @@ def performance_view(spec: dict, deployment: dict | None, kpi_by_agent: dict[str
     """MANAGE05 : contribution mesurée par AI Employee. Les gains (temps, valeur) ne sont jamais estimés ici."""
     emps = _employees(spec)
     handle_to_agent = {a.get("handle"): a.get("agent_id") for a in (deployment or {}).get("agents") or []}
+    key_to_agent = {a.get("cle"): a.get("agent_id") for a in (deployment or {}).get("agents") or []}
     prod = produced_for(spec, records)
     lignes = []
     for eid, e in emps.items():
-        agent = handle_to_agent.get((e.get("identite") or {}).get("handle"))
+        # le nom d'appel déployé peut différer (suffixe anti-collision) : la clé d'employé fait foi
+        agent = key_to_agent.get(eid) or handle_to_agent.get((e.get("identite") or {}).get("handle"))
         k = kpi_by_agent.get(agent or "") or {}
         mine = [r for r in prod if r.get("producteur") == eid]
         lignes.append({"AI Employee": _name(emps, eid), "Rôle": (e.get("fiche_poste") or {}).get("role") or e.get("role") or "",
@@ -232,6 +247,12 @@ def performance_view(spec: dict, deployment: dict | None, kpi_by_agent: dict[str
                        "Actions L3": sum(1 for r in mine if r.get("preuve") == "L3"),
                        f"Conversations ({days} j)": k.get("conversations", 0), "Appels d'outils": k.get("appels_outils", 0),
                        "Succès outils": k.get("taux_succes_outils"), "Latence moy. (ms)": k.get("latence_moy_ms")})
+    metier_keys = ("AI Employee", "Rôle", "Missions", "Livrables produits", "Validés", "Rejetés", "Actions L3")
+    tech_keys = ("AI Employee", "Agent déployé", f"Conversations ({days} j)", "Appels d'outils", "Succès outils",
+                 "Latence moy. (ms)")
     return {"lignes": lignes, "fenetre_jours": days,
+            # F : performance métier (production, validation, preuve) distincte de la performance technique (exécution)
+            "metier": [{k: x[k] for k in metier_keys} for x in lignes],
+            "technique": [{k: x[k] for k in tech_keys} for x in lignes],
             "mesure": "Exécutions mesurées (agent_kpi_daily) et livrables publiés (registre).",
             "non_mesure": "Temps économisé, coûts et valeur métier : non mesurés, aucune estimation affichée."}

@@ -292,10 +292,14 @@ def mentions(texte: str = "", sess: H.UserSession = Depends(session)):
     """F16 / F85 — Agents et équipes appelables avec @ (publiés ou à moi) et mentions reconnues dans un texte."""
     from backend import mentions as MN
     from backend import personas as PS
-    agents = [a for a in sess.agents() if a.get("status") == "publie" or a.get("owner") == sess.email]
+    from backend import system_agents as SA
+    agents = [a for a in sess.agents() if a.get("status") != "archive" and (a.get("status") == "publie" or a.get("owner") == sess.email)]
     found = MN.parse_mentions(texte[:4000], agents) if texte else None
     return ok({"appelables": [{"appel": PS.mention(a), "nom": PS.display(a), "agent_id": a.get("agent_id"),
-                               "accroche": a.get("tagline") or ""} for a in agents if a.get("handle")],
+                               "accroche": a.get("tagline") or "", "statut": a.get("status") or ""}
+                              for a in agents if PS.mention(a)],
+               # agents système de HAKIM (@decouverte, @architecte, @builder, @gouvernance) : aiguillage de HAKIM
+               "systeme": [{"appel": s.name, "nom": s.title, "accroche": s.mission} for s in SA.AGENTS.values()],
                "mentions": [getattr(x, "__dict__", x) for x in ([found] if found else [])]})
 
 

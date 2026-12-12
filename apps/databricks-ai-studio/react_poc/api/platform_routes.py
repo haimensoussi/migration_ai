@@ -130,11 +130,18 @@ class Verdict(BaseModel):
 
 
 @router.get("/decisions")
-def decisions(sess: H.UserSession = Depends(session)):
+def decisions(workspace: str = "", sess: H.UserSession = Depends(session)):
     may = sess.may_validate()
     center = _call("Decision Center", sess.decision_center)
     inbox = _call("Decision Center", lambda: center.inbox(sess.email, may, sess.workspace_keys()))
-    hist = _call("Historique des d\u00e9cisions", lambda: center.history(50))
+    hist = _call("Historique des d\u00e9cisions", lambda: center.history(200 if workspace else 50))
+    if workspace:                         # A2 : filtrage serveur sur le périmètre du Workspace courant
+        from backend.factory import workspace_scope as WS
+        from react_poc.api.ws_scope import scope_for
+        sc = scope_for(sess, workspace)
+        inbox, hist = WS.decisions(inbox, sc), WS.decisions(hist, sc)[:50]
+        return ok({"valideur": may, "boite": inbox, "historique": hist, "workspace": workspace,
+                   "perimetre": WS.summary(sc)})
     return ok({"valideur": may, "boite": inbox, "historique": hist})
 
 
@@ -153,13 +160,23 @@ class CancelBody(BaseModel):
 
 
 @router.get("/actions")
-def actions(sess: H.UserSession = Depends(session)):
+def actions(workspace: str = "", sess: H.UserSession = Depends(session)):
     from backend import action_center as AC
     may, keys = sess.may_validate(), sess.workspace_keys()
     ac = _call("Action Center", sess.action_center)
-    return ok({"niveaux": AC.LEVELS, "types": AC.KINDS, "valideur": may,
-               "actions": _call("Action Center", lambda: ac.list(sess.email, keys, may)),
-               "missions": _call("Missions", lambda: ac.missions(sess.email, keys, may))})
+    acts = _call("Action Center", lambda: ac.list(sess.email, keys, may))
+    miss = _call("Missions", lambda: ac.missions(sess.email, keys, may))
+    if workspace:                         # A2 : actions et missions issues des décisions du Workspace
+        from backend.factory import workspace_scope as WS
+        from react_poc.api.ws_scope import scope_for
+        sc = scope_for(sess, workspace)
+        center = _call("Decision Center", sess.decision_center)
+        dids = [d.get("decision_id") for d in WS.decisions(
+            _call("Historique des d\u00e9cisions", lambda: center.history(500)), sc) if d.get("decision_id")]
+        acts, miss = WS.actions(acts, sc, dids), WS.actions(miss, sc, dids)
+        return ok({"niveaux": AC.LEVELS, "types": AC.KINDS, "valideur": may, "actions": acts, "missions": miss,
+                   "workspace": workspace, "perimetre": WS.summary(sc)})
+    return ok({"niveaux": AC.LEVELS, "types": AC.KINDS, "valideur": may, "actions": acts, "missions": miss})
 
 
 @router.post("/actions/{action_id}/{op}")

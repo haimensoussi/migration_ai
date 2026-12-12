@@ -82,3 +82,49 @@ def demander_a_equipe(ctx: ToolContext, equipe: str, question: str) -> dict:
                 "message": (f"Le chef de l'équipe demande une validation humaine pour l'outil {res.pending['tool']} : "
                             "l'action n'est pas exécutée par délégation. Utilisez l'équipe dans Chat & Test.")}
     return {**base, "statut": "succes", "reponse": res.final_text or "", "latence_ms": res.latency_ms}
+
+
+def callable_agents(agents: list[dict], user: str) -> list[dict]:
+    """Agents métier qu'un utilisateur peut solliciter avec @ : publiés, ou à lui (brouillon) ; jamais archivés."""
+    return [a for a in agents if a.get("status") != "archive" and (a.get("status") == "publie" or a.get("owner") == user)]
+
+
+def resolve_agent(ref: str, agents: list[dict]) -> dict | None:
+    """Identifiant exact, ou nom / nom d'appel / ancien nom (même règle que les mentions @)."""
+    from backend.mentions import parse_mentions
+    ref = (ref or "").strip()
+    exact = next((a for a in agents if a.get("agent_id") == ref), None)
+    if exact:
+        return exact
+    found = parse_mentions("@" + ref.lstrip("@") + " .", agents).agents
+    return found[0] if len(found) == 1 else None
+
+
+def demander_a_agent(ctx: ToolContext, agent: str, question: str) -> dict:
+    """F16 — Mention @agent dans HAKIM : transmet la question à UN agent métier (droits de l'utilisateur), sans
+    exécuter d'action soumise à validation humaine ; même relais que demander_a_equipe."""
+    p = _p(ctx)
+    question = (question or "").strip()
+    if not question:
+        raise ToolError("Question vide : formulez une question autonome pour l'agent.")
+    agents = callable_agents(p.repo.list_agents(), p.user)
+    a = resolve_agent(agent, agents)
+    if a is None:
+        raise ToolError(f"Agent introuvable ou non accessible : « {agent} ». Utilisez trouver_agents ou lister_agents.")
+    if p.team_runner is None:
+        raise ToolError("La sollicitation d'un agent n'est disponible que sur la page HakimAI.")
+    cfg = p.repo.get_config(a["agent_id"])
+    if cfg is None:
+        raise ToolError(f"Configuration de l'agent « {a.get('name')} » introuvable.")
+    rt, exec_cfg, warnings = p.team_runner(cfg)
+    res = rt.run(exec_cfg, [{"role": "user", "content": question[:MAX_QUESTION]}])
+    route = ["HakimAI", f"@{a.get('handle') or a.get('name')}"]
+    base = {"agent": a.get("name"), "agent_id": a["agent_id"], "statut_agent": a.get("status"),
+            "acheminement": " → ".join(route), "avertissements": warnings,
+            "outils_utilises": [e.tool_id for e in res.events],
+            "_ui_mesh": {"acheminement": " → ".join(route), "events": [_plain(e) for e in res.events]}}
+    if res.pending:
+        return {**base, "statut": "validation_requise",
+                "message": (f"L'agent demande une validation humaine pour l'outil {res.pending['tool']} : l'action n'est "
+                            "pas exécutée par relais. Utilisez l'agent dans Chat & Test.")}
+    return {**base, "statut": "succes", "reponse": res.final_text or "", "latence_ms": res.latency_ms}

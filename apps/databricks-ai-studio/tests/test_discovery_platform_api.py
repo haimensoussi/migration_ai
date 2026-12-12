@@ -83,8 +83,9 @@ def test_navigation_declares_pillars_and_never_claims_reserved_capabilities(clie
     nav = c.get("/api/navigation").json()
     ids = [g["id"] for g in nav["groupes"]]
     # C01 : menu principal simplifie ; MENU complet conserve (routes actives, entrees masquees, rien supprime).
-    assert ids == ["home", "hakim", "new_workspace", "workspaces", "enterprise_cockpit", "administration"]
+    assert ids == ["home", "hakim", "chat", "new_workspace", "workspaces", "enterprise_cockpit", "administration"]
     entries = {e["id"]: e for g in nav["groupes"] for e in g["entries"]}
+    assert entries["chat"]["route"] == NAV.CHAT_ROUTE == NAV.page_target("views/chat.py")["route"]
     assert entries["new_workspace"]["route"] == NAV.NEW_WORKSPACE_ROUTE
     assert entries["enterprise_cockpit"]["route"] == "/run/cockpit"
     assert entries["providers"]["etat"] == NAV.OPERATIONNEL                  # migre en React (migration_routes)
@@ -97,7 +98,7 @@ def test_navigation_declares_pillars_and_never_claims_reserved_capabilities(clie
         assert states[eid] == NAV.A_VENIR, eid                                 # jamais presentees comme operationnelles
     assert states["decision_center"] == NAV.OPERATIONNEL
     assert sum(nav["couverture"].values()) == sum(len(g.entries) for g in NAV.MENU)
-    assert nav["groupes"][3]["entries"] == []                                 # aucun Workspace invente
+    assert nav["groupes"][ids.index("workspaces")]["entries"] == []                                 # aucun Workspace invente
 
 
 def test_reserved_state_follows_the_core_registry(monkeypatch):

@@ -42,6 +42,21 @@ def reset(sess: H.UserSession) -> dict:
     return sess.hakim
 
 
+def business_mentions(question: str, agents: list[dict], user: str) -> dict | None:
+    """F16 — Agents métier mentionnés avec @ (les agents système restent gérés par l'aiguillage)."""
+    from backend import mentions as MN
+    from backend import system_agents as SA
+    from tools.hakim_mesh_tools import callable_agents
+    r = MN.parse_mentions(question, callable_agents(agents, user))
+    system = {k.lstrip("@").lower() for k in SA.HANDLES} | {"decouverte", "d\u00e9couverte"}
+    unknown = [u for u in r.unknown if str(u[0]).lower() not in system]
+    if not r.agents and not unknown:
+        return None
+    return {"agents_mentionnes": [{"agent_id": a["agent_id"], "nom": a.get("name"), "appel": a.get("handle") or ""}
+                                  for a in r.agents],
+            "question_sans_mention": r.text, "inconnues": unknown, "tronque": r.truncated}
+
+
 def page_context(sess: H.UserSession, origin: dict, question: str) -> dict:
     """Contexte de la page d'origine (Workspace, ressource, route), comme page_context() de views/hakim.py."""
     ctx: dict[str, Any] = {"page": origin.get("page") or "HakimAI"}
@@ -49,10 +64,22 @@ def page_context(sess: H.UserSession, origin: dict, question: str) -> dict:
         if question:
             from backend import routing
             ctx["aiguillage"] = routing.qualify(question).as_dict()
+            if "@" in question:
+                m = business_mentions(question, sess.agents(), sess.email)
+                if m:
+                    ctx["mentions"] = m
         shown = {k: v for k, v in origin.items() if v not in (None, "", [], {})}
         if shown and shown.get("page") not in (None, "HakimAI"):
             ctx["page_origine"] = shown          # FB01 : question posee depuis une autre page (panneau)
-        wctx = sess.workspace_context()          # FB27 : contexte du Workspace actif
+        if origin.get("workspace"):              # Phase 1 : Workspace courant (Factory), construit côté serveur
+            try:
+                from react_poc.api.ws_scope import hakim_context
+                wc = hakim_context(sess, str(origin["workspace"]), str(origin.get("onglet") or ""))
+                if wc:
+                    ctx["workspace_courant"] = wc
+            except Exception:  # noqa: BLE001 - contexte facultatif : HAKIM reste utilisable
+                pass
+        wctx = sess.workspace_context()          # FB27 : contexte du Workspace actif (repli)
         if wctx.get("workspace"):
             ctx["workspace_actif"] = wctx
     except Exception:  # noqa: BLE001 - le contexte est facultatif

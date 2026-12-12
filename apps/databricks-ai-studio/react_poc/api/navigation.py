@@ -100,7 +100,7 @@ PAGE_ROUTES: dict[str, str | int] = {
     "views/team_builder.py": "/transform/eia-factory", "views/business_skills.py": "/transform/skills",
     "views/knowledge_center.py": "/resources/knowledge", "views/equipes.py": "/resources/teams",
     "views/agent_builder.py": "/transform/maker/agents", "views/mes_agents.py": "/transform/maker/agents",
-    "views/agent_catalog.py": "/resources/agents", "views/chat.py": "/transform/maker/agents",
+    "views/agent_catalog.py": "/resources/agents", "views/chat.py": "/chat",
     "views/tool_catalog.py": "/transform/maker/tools", "views/flux.py": "/transform/maker/flux",
     "views/marketplace.py": "/marketplace", "views/cockpit.py": "/run/domain-cockpit", "views/decisions.py": "/run/decisions",
     "views/action_center.py": "/run/actions", "views/missions.py": "/run/missions",
@@ -149,6 +149,7 @@ ADMIN_ENTRIES = ("proposals", "validation", "policies", "capabilities", "monitor
                  "tools")
 ADMIN_LABELS = {"agents": "Catalogue des AI Employees", "teams": "Catalogue des AI Teams"}
 NEW_WORKSPACE_ROUTE = "/workspaces/new"
+CHAT_ROUTE = "/chat"                                # Chat & Test de l'ancienne version (views/chat.py)
 
 
 def hidden_entries() -> list[str]:
@@ -162,13 +163,15 @@ def _flat(eid: str, label: str, icon: str, route: str, detail: str = "") -> dict
 
 
 def menu(workspaces: list[dict]) -> list[dict]:
-    """Menu principal : Accueil, HAKIM AI, Nouveau Workspace, Mes Workspaces, Enterprise Cockpit, Administration."""
+    """Menu principal : Accueil, HAKIM AI, Chat (Chat & Test, mentions @), Nouveau Workspace, Mes Workspaces,
+    Enterprise Cockpit, Administration."""
     reserved = reserved_capabilities()
     entries = {e.id: e for g in MENU for e in g.entries}
     admin = [{"id": e.id, "label": ADMIN_LABELS.get(e.id, e.label), "icon": e.icon, "route": e.route or None,
               "core": e.core, **entry_state(e, reserved)} for e in (entries[i] for i in ADMIN_ENTRIES if i in entries)]
     return [_flat("home", "Accueil", "Home", "/"),
             _flat("hakim", "HAKIM AI", "Sparkles", "/hakim"),
+            _flat("chat", "Chat", "MessageSquare", CHAT_ROUTE),
             _flat("new_workspace", "Nouveau Workspace", "Plus", NEW_WORKSPACE_ROUTE),
             {"id": "workspaces", "label": "Mes Workspaces", "icon": "LayoutGrid", "entries": [
                 {"id": f"ws:{w['workspace_id']}", "label": w["nom"], "icon": "LayoutGrid",

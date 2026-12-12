@@ -13,9 +13,19 @@ type Row = Record<string, unknown>;
 const RUN = { label: "RUN" };
 const HOME = { label: "Accueil", to: "/" };
 
-export function DecisionCenter() {
-  usePageContext({ page: "Decision Center" }, ["Quelles décisions M3 attendent ma validation ?", "Résumer les décisions en retard"]);
-  const { data, error, loading, reload } = useApi(() => api.get<{ valideur: boolean; boite: Row[]; historique: Row[] }>("decisions"));
+/** A3 : `workspaceId` = vue intégrée au Workspace (filtrage serveur `?workspace=`, sans en-tête de page). */
+type Embedded = { workspaceId?: string };
+const wsq = (id?: string) => (id ? `?workspace=${encodeURIComponent(id)}` : "");
+
+export function DecisionCenter({ workspaceId }: Embedded = {}) {
+  usePageContext(
+    workspaceId ? { page: "Workspace · Décisions", workspace: workspaceId } : { page: "Decision Center" },
+    ["Quelles décisions M3 attendent ma validation ?", "Résumer les décisions en retard"],
+  );
+  const { data, error, loading, reload } = useApi(
+    () => api.get<{ valideur: boolean; boite: Row[]; historique: Row[] }>(`decisions${wsq(workspaceId)}`),
+    [workspaceId],
+  );
   const [motifs, setMotifs] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -28,7 +38,7 @@ export function DecisionCenter() {
   };
   return (
     <div>
-      <PageHeader crumbs={[HOME, RUN, { label: "Decision Center" }]} title="Decision Center" subtitle="Boîte de réception des décisions : validation humaine, second regard, motifs obligatoires (règles du Core)." />
+      {!workspaceId && <PageHeader crumbs={[HOME, RUN, { label: "Decision Center" }]} title="Decision Center" subtitle="Boîte de réception des décisions : validation humaine, second regard, motifs obligatoires (règles du Core)." />}
       <Status loading={loading} error={error} />
       {msg && <Note tone="ok">{msg}</Note>}
       {err && <Note tone="warn">{err}</Note>}
@@ -64,16 +74,22 @@ export function DecisionCenter() {
           <Section title="Historique" accent="ink">
             <DataTable rows={data.historique} columns={[{ key: "decided_at", label: "Date" }, { key: "title", label: "Décision" }, { key: "status", label: "Statut", render: (r) => <StatutBadge statut={r.status} /> }, { key: "decided_by", label: "Par" }]} />
           </Section>
-          <DecisionExtras rows={data.boite} valideur={data.valideur} onChange={reload} />
+          {!workspaceId && <DecisionExtras rows={data.boite} valideur={data.valideur} onChange={reload} />}
         </>
       )}
     </div>
   );
 }
 
-export function ActionCenter() {
-  usePageContext({ page: "Action Center" }, ["Quelles actions sont en échec ?", "Quelles actions N3 attendent une validation ?"]);
-  const { data, error, loading, reload } = useApi(() => api.get<{ niveaux: Record<string, string>; types: Record<string, string>; actions: Row[]; missions: Row[] }>("actions"));
+export function ActionCenter({ workspaceId }: Embedded = {}) {
+  usePageContext(
+    workspaceId ? { page: "Workspace · Actions", workspace: workspaceId } : { page: "Action Center" },
+    ["Quelles actions sont en échec ?", "Quelles actions N3 attendent une validation ?"],
+  );
+  const { data, error, loading, reload } = useApi(
+    () => api.get<{ niveaux: Record<string, string>; types: Record<string, string>; actions: Row[]; missions: Row[] }>(`actions${wsq(workspaceId)}`),
+    [workspaceId],
+  );
   const [err, setErr] = useState("");
   const op = (id: string, o: string) => {
     const motif = o === "cancel" ? window.prompt("Motif de l'annulation") ?? "" : "";
@@ -82,7 +98,7 @@ export function ActionCenter() {
   };
   return (
     <div>
-      <PageHeader crumbs={[HOME, RUN, { label: "Action Center" }]} title="Action Center" subtitle="Niveaux N0 Informer, N1 Recommander, N2 Préparer, N3 Exécuter après validation." />
+      {!workspaceId && <PageHeader crumbs={[HOME, RUN, { label: "Action Center" }]} title="Action Center" subtitle="Niveaux N0 Informer, N1 Recommander, N2 Préparer, N3 Exécuter après validation." />}
       <Status loading={loading} error={error} />
       {err && <Note tone="warn">{err}</Note>}
       {data && (
@@ -113,7 +129,7 @@ export function ActionCenter() {
           <Section title={`Missions (${data.missions.length})`} accent="ink">
             <DataTable rows={data.missions} columns={[{ key: "title", label: "Mission" }, { key: "status", label: "Statut", render: (r) => <StatutBadge statut={r.status} /> }, { key: "created_at", label: "Créée le" }]} />
           </Section>
-          <ActionForms niveaux={data.niveaux} types={data.types} onChange={reload} />
+          {!workspaceId && <ActionForms niveaux={data.niveaux} types={data.types} onChange={reload} />}
         </>
       )}
     </div>

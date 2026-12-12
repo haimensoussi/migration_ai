@@ -1,6 +1,7 @@
 /** Composants transverses DISCOVERY (Develop Once - Use Everywhere) : chargement API, etats, tableaux, en-tetes. */
 import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Breadcrumb, type Crumb } from "@/components/shell/Breadcrumb";
 import { Badge, statusDot } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -108,10 +109,21 @@ export function Planned({ title, detail }: { title: string; detail: string }) {
   );
 }
 
+/** A3 : page ouverte depuis un Workspace (`?workspace=&from=&wsn=`) : le fil d'Ariane ramène à l'onglet d'origine. */
+export function workspaceCrumbs(crumbs: Crumb[], params: URLSearchParams): Crumb[] {
+  const ws = params.get("workspace");
+  if (!ws) return crumbs;
+  const tab = params.get("from");
+  const back = `/workspaces/${encodeURIComponent(ws)}${tab ? `?tab=${encodeURIComponent(tab)}` : ""}`;
+  return [{ label: "Accueil", to: "/" }, { label: "Mes Workspaces", to: "/" }, { label: params.get("wsn") || "Workspace", to: back },
+    ...(tab ? [{ label: tab, to: back }] : []), ...crumbs.slice(-1)];
+}
+
 export function PageHeader({ crumbs, title, subtitle, actions }: { crumbs: Crumb[]; title: string; subtitle?: string; actions?: ReactNode }) {
+  const [params] = useSearchParams();
   return (
     <>
-      <Breadcrumb items={crumbs} />
+      <Breadcrumb items={workspaceCrumbs(crumbs, params)} />
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
           <h1>{title}</h1>

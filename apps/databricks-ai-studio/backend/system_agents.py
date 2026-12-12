@@ -18,7 +18,7 @@ from backend.agent_runtime import AgentConfig
 
 MAX_CALLS, MAX_SECONDS, CACHE_TTL, SUB_ITERATIONS = 6, 120.0, 600.0, 6
 # Outils jamais confiés à un agent système : délégation (pas de second niveau) et toute écriture.
-NO_DELEGATION = {"demander_a_equipe", "consulter_agent_systeme", "aiguiller_demande", "ouvrir_page", "hakim_plan_travail"}
+NO_DELEGATION = {"demander_a_equipe", "demander_a_agent", "consulter_agent_systeme", "aiguiller_demande", "ouvrir_page", "hakim_plan_travail"}
 
 
 @dataclass(frozen=True)

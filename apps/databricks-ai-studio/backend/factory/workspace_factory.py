@@ -142,6 +142,42 @@ def discover(tc, plan_id: str, user: str, sources: Any, run: Callable[[str, str,
             "liens": len(merged.get("liens_probables") or []), "constats": len(merged.get("constats") or [])}
 
 
+def go_live(arch: dict | None, team_status: dict[str, str], *, owner: bool, team_admin: bool) -> dict:
+    """B — Mise en service : étapes restantes, responsable, validation requise et droit d'agir de l'utilisateur.
+
+    Lecture seule : chaque ligne renvoie vers l'action existante (aucune n'est déclenchée ici). Les validations ne
+    sont jamais contournées : publication des équipes par un administrateur, activation par le propriétaire."""
+    arch = arch or {}
+    status = arch.get("status") or ""
+    dep = arch.get("deployment") or {}
+    spec = (arch.get("workforce") or {}).get("spec") or {}
+    teams = [t for t in dep.get("equipes") or [] if t.get("team_id")]
+    org_ok = status in ("eia_valide", "deployee")
+    built = bool(dep.get("agents")) and status == "deployee"
+    published = bool(teams) and all(team_status.get(t["team_id"]) == "publie" for t in teams)
+    active = spec.get("statut") == "active"
+    rows = [
+        ("organisation", "Organisation validée", org_ok, "Propriétaire du Workspace", owner,
+         "Valider l'organisation (BUILD · Simulation & Validation)", bool(spec)),
+        ("brouillons", "AI Employees construits en brouillon", built, "Propriétaire du Workspace", owner,
+         "Construire les AI Employees (BUILD · Build & Deploy)", org_ok),
+        ("publication", "AI Team publiée", published, "Administrateur des équipes", team_admin,
+         "Publier l'équipe (Administration · Validation des publications)", built),
+        ("activation", "Version de l'AI Workforce activée", active, "Propriétaire du Workspace", owner,
+         "Activer la version (BUILD · Versions et activation)", built and published),
+    ]
+    out, blocked = [], False
+    for key, title, done, who, can, action, ready in rows:
+        etat = "fait" if done else ("bloque" if blocked or not ready else "a_faire")
+        out.append({"id": key, "titre": title, "etat": etat, "responsable": who,
+                    "peut_agir": bool(can and etat == "a_faire"), "validation": action,
+                    "equipes": [{"handle": t.get("handle"), "statut": team_status.get(t["team_id"], "inconnu")}
+                                for t in teams] if key == "publication" else []})
+        blocked = blocked or not done
+    return {"lignes": out, "operationnelle": all(r["etat"] == "fait" for r in out),
+            "reste": [r["titre"] for r in out if r["etat"] != "fait"]}
+
+
 def state(plan: dict | None, arch: dict | None) -> dict:
     """État des 4 étapes de l'EIA Factory du Workspace, lu sur le plan technique et son architecture."""
     arch = arch or {}

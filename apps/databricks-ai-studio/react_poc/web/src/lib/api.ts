@@ -74,7 +74,7 @@ export type WsViews = {
   avertissements: string[];
   livrables: { catalogue: WsRow[]; produits: WsRow[]; possibles: number; produits_distincts: number; versions: number; valides: number } | null;
   activite: { lignes: WsRow[]; total: number; types: string[] };
-  performance: { lignes: WsRow[]; fenetre_jours: number; mesure: string; non_mesure: string } | null;
+  performance: { lignes: WsRow[]; metier?: WsRow[]; technique?: WsRow[]; fenetre_jours: number; mesure: string; non_mesure: string } | null;
 };
 
 export type Kpi = {
@@ -222,7 +222,7 @@ export type MapVisual = {
 };
 export type HakimVisualData = SmartArt | ChartVisual | MapVisual;
 
-export type PageContext = { page: string; workspace?: string; workspace_nom?: string; ressource?: string };
+export type PageContext = { page: string; workspace?: string; workspace_nom?: string; ressource?: string; onglet?: string };
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {

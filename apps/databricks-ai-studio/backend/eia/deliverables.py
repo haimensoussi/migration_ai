@@ -36,7 +36,7 @@ def scope_of(contract: dict) -> dict:
 
 def make_record(contract: dict, result: dict, *, proof: str, producer: str = "", version: int = 1,
                 valid_hours: float | None = 24, assumptions: Iterable[str] = (), artifact_ref: str = "",
-                now: dt.datetime | None = None) -> dict:
+                now: dt.datetime | None = None, plan_id: str = "") -> dict:
     """Production d'un livrable conforme à son contrat. Un texte seul (L0) n'est jamais « produit »."""
     if proof not in ws.PROOFS:
         raise DeliverableError(f"Niveau de preuve inconnu : {proof}")
@@ -52,7 +52,8 @@ def make_record(contract: dict, result: dict, *, proof: str, producer: str = "",
             "resultat": result, "artefact": artifact_ref, "validation": "a_valider", "preuve": proof,
             "confidentialite": contract.get("confidentialite", "interne"), "qualite": list(contract.get("qualite") or []),
             "valide_jusqu_au": _iso(t + dt.timedelta(hours=valid_hours)) if valid_hours else "",
-            "dependances": list(contract.get("dependances") or []), "reutilisations": []}
+            "dependances": list(contract.get("dependances") or []), "reutilisations": [],
+            "plan_id": plan_id or contract.get("plan_id") or ""}     # A1 : rattachement au Workspace (plan technique)
 
 
 class DeliverableRegistry:
@@ -121,6 +122,8 @@ class DeliverableRegistry:
         """Nouvelle version (n+1) : l'ancienne reste consultable et est référencée (remplace)."""
         prev = self.versions(record["id"], owner, workspace_keys if workspace_keys is not None else
                              ([workspace_key] if workspace_key else None))
+        if record.get("plan_id"):                       # A1 : la numérotation des versions reste propre au Workspace
+            prev = [p for p in prev if p.get("plan_id") == record["plan_id"]]
         rec = {**record, "version": int(prev[0].get("version") or 0) + 1 if prev else 1,
                "remplace": prev[0]["ref"] if prev else ""}
         return {**rec, "ref": self.publish(rec, owner, workspace_key, visibility)["ref"]}

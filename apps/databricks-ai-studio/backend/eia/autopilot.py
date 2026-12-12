@@ -52,9 +52,11 @@ def validate_objective(spec: dict, oid: str, by: str, now: str = "") -> dict:
 class _Run:
     """Production des livrables d'une exécution, chacun par l'employé porteur de la capacité."""
 
-    def __init__(self, plan: dict, registry: Any, user: str, wk: str, now: dt.datetime, budget: au.Budget):
+    def __init__(self, plan: dict, registry: Any, user: str, wk: str, now: dt.datetime, budget: au.Budget,
+                 plan_id: str = ""):
         self.by_cap = {m["capacite"]: (m, d) for m, d in zip(plan["missions"], plan["livrables"])}
         self.plan, self.registry, self.user, self.wk, self.now, self.budget = plan, registry, user, wk, now, budget
+        self.plan_id = plan_id                              # A1 : livrables rattachés au plan (Workspace)
         self.steps: list[dict] = []
         self.out: dict[str, dict] = {}
 
@@ -67,7 +69,8 @@ class _Run:
         m, c = found
         deps = [self.out[x]["id"] for x in self.out]
         rec = dl.make_record({**c, "sources": list(sources) or list(c.get("sources") or []), "dependances": deps},
-                             result, proof=proof, producer=m["employe"], assumptions=hypotheses, now=self.now)
+                             result, proof=proof, producer=m["employe"], assumptions=hypotheses, now=self.now,
+                             plan_id=self.plan_id)
         if self.registry is not None:
             rec = self.registry.publish_version(rec, self.user, self.wk, "workspace" if self.wk else "prive",
                                                 workspace_keys=[self.wk] if self.wk else None)
@@ -140,7 +143,7 @@ def run_objective(spec: dict, objective: dict, *, fetch: Fetch, user: str, now: 
     if not ledger.claim(key, user, now):
         return {"objectif": o["id"], "statut": "deja_traite", "cle": key, "etat": ledger.state(key, now)}
     plan = ob.decompose(o, spec)
-    run = _Run(plan, registry, user, workspace_key, now, budget)
+    run = _Run(plan, registry, user, workspace_key, now, budget, plan_id=spec.get("plan_id") or "")
     res: dict = {"objectif": o["id"], "cle": key, "declencheur": "planifie", "manager": plan["manager"],
                  "non_couvert": plan["non_couvert"], "actions": [], "appels_modele": 0}
     try:
@@ -341,7 +344,7 @@ def _close(res: dict, run: _Run, ledger: au.TickLedger, key: str, user: str, pla
     body = {k: res.get(k) for k in ("statut", "collaborateurs", "livrables", "decisions_en_attente", "preuves",
                                     "non_couvert", "raison")}
     body["mesure"] = {k: (res.get("mesure") or {}).get(k) for k in ("cible", "ecart", "ecart_pct", "statut")}
-    rec = dl.make_record(synth, body, proof="L1", producer=synth["producteur"], now=now)
+    rec = dl.make_record(synth, body, proof="L1", producer=synth["producteur"], now=now, plan_id=run.plan_id)
     if registry is not None:
         rec = registry.publish_version(rec, user, wk, "workspace" if wk else "prive", workspace_keys=[wk] if wk else None)
     res["synthese"] = rec.get("ref") or rec["id"]

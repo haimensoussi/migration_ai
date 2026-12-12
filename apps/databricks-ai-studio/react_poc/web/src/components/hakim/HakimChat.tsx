@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
+import { MentionTextarea } from "@/components/common/MentionTextarea";
 import { ExcelFile, MeshResult, ReportBlock } from "@/components/hakim/HakimOutputs";
 import { HakimVisual } from "@/components/hakim/HakimVisual";
 import { Badge, statusDot } from "@/components/ui/badge";
@@ -200,20 +201,15 @@ export function HakimChat({ variant }: { variant: "panel" | "page" }) {
           send(q);
         }}
       >
-        <textarea
+        <MentionTextarea
           value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              send(q);
-            }
-          }}
+          onChange={setQ}
+          onSubmit={() => send(q)}
           rows={variant === "page" ? 3 : 2}
-          placeholder="Posez votre question à HAKIM…"
-          className="min-h-[36px] flex-1 resize-none rounded-md border border-hair bg-white px-2.5 py-1.5 text-[13px] placeholder:text-muted focus:border-brand-green focus:outline-none"
+          placeholder="Posez votre question à HAKIM… (@ pour solliciter un agent)"
           disabled={busy || hakim?.actif === false}
-          aria-label="Question à HAKIM"
+          ariaLabel="Question à HAKIM"
+          system
         />
         <Button type="submit" size="icon" disabled={busy || !q.trim()} title="Envoyer">
           {busy ? <Loader2 className="animate-spin" /> : <Send />}

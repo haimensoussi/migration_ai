@@ -36,7 +36,7 @@ def test_every_hakim_target_resolves():
     for key, (path, title, _) in PAGES.items():
         t = NAV.page_target(path, title)
         assert t["route"] or "lot" in t["detail"], key
-    assert NAV.page_target("views/chat.py", "Chat & Test")["route"] == "/transform/maker/agents"
+    assert NAV.page_target("views/chat.py", "Chat & Test")["route"] == "/chat"          # page Chat (mentions @)
     assert NAV.page_target("views/parametres.py", "Param\u00e8tres") == {
         "route": None, "detail": "Param\u00e8tres : pas encore disponible, livr\u00e9 au lot 8 de V1.1."}
     assert NAV.page_target("views/inconnue.py")["route"] is None

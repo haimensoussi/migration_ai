@@ -363,7 +363,8 @@ def workspace_views(wid: str, type: str = "", depuis: str = "", refresh: bool = 
         if spec:
             try:
                 reg = dl.DeliverableRegistry(ArtifactStore(H.app_providers().data, H.settings().full_name))
-                records = reg.records(sess.email, sess.workspace_keys())
+                from backend.factory import workspace_scope as WS
+                records = WS.deliverables(reg.records(sess.email, sess.workspace_keys()), spec)   # A1 : strict
             except Exception as e:  # noqa: BLE001
                 avert.append(f"Registre des livrables indisponible : {e}")
             try:
@@ -387,6 +388,16 @@ def workspace_views(wid: str, type: str = "", depuis: str = "", refresh: bool = 
                "livrables": WD.deliverables_view(spec, raw["records"]) if spec else None,
                "activite": WD.activity_view(raw["events"], raw["journal"], kind=type, since=depuis),
                "performance": WD.performance_view(spec, raw["deployment"], raw["kpi"], raw["records"]) if spec else None})
+
+
+@app.get("/api/workspaces/{wid}/scope")
+def workspace_scope(wid: str, refresh: bool = False, sess: H.UserSession = Depends(session)):
+    """A2 : périmètre du Workspace (AI Employees et AI Teams déployés) ; sans identifiant de plan exposé."""
+    from backend.factory import workspace_scope as WS
+    from react_poc.api.ws_scope import scope_for
+    sc = scope_for(sess, wid, refresh)
+    return ok({"workspace_id": wid, "agents": sc["agent_ids"], "handles": sc["handles"], "equipes": sc["team_ids"],
+               "employes": sc["employes"], "resume": WS.summary(sc)})
 
 
 # --- C03 : EIA Factory native du Workspace (plan technique invisible, moteurs existants) ----------------------------
@@ -428,7 +439,14 @@ def workspace_factory(wid: str, sess: H.UserSession = Depends(session)):
     m, _, plan, arch = _factory_ctx(sess, wid)
     tech = ((plan or {}).get("context") or {}).get(WF.TECH_KEY) or {}
     d = (plan or {}).get("discovery") or {}
-    return ok({"workspace_id": m.workspace_id, "nom": m.name, "domaine": m.domain, "sources": list(m.sources),
+    owner = sess.is_admin() or (m.owner or "").lower() == sess.email.lower()
+    try:                                   # B : statut de publication des équipes déployées (registre existant)
+        team_status = {t.get("team_id"): t.get("status") for t in sess.teams(force=True)}
+        team_admin = bool(H.team_repository().is_admin(sess.email))
+    except Exception:  # noqa: BLE001 - registre illisible : publication affichée « inconnu »
+        team_status, team_admin = {}, False
+    live = WF.go_live(arch, team_status, owner=owner, team_admin=team_admin) if arch else None
+    return ok({"mise_en_service": live, "workspace_id": m.workspace_id, "nom": m.name, "domaine": m.domain, "sources": list(m.sources),
                "factory_id": plan["plan_id"] if plan else None, "connexion": tech.get("connexion"),
                "proprietaire": sess.is_admin() or (m.owner or "").lower() == sess.email.lower(),
                "decouverte": {"date": d.get("date"), "perimetre": d.get("perimetre"),
@@ -487,6 +505,118 @@ class StrategyBody(BaseModel):
     horizon: int = 6
 
 
+class KpiChoiceBody(BaseModel):
+    kpi: str
+
+
+def _kpi_alternatives(sess: H.UserSession, m, cands: list, current: str) -> dict:
+    from backend.factory import workspace_kpi as WK
+    dp = sess.providers().data
+    return WK.alternatives(cands, current, m.sources, lambda cat: dp.list_schemas(cat))
+
+
+@app.get("/api/workspaces/{wid}/kpi")
+def workspace_kpi(wid: str, sess: H.UserSession = Depends(session)):
+    """C : KPI candidats (Discovery) et KPI principal validé du Workspace ; aucune sélection automatique."""
+    from backend.eia import team_builder as tb
+    from backend.factory import workspace_kpi as WK
+    m, _, plan, _ = _factory_ctx(sess, wid)
+    d = (plan or {}).get("discovery")
+    cands = tb.kpi_candidates(d) if d else []
+    p = WK.principal((plan or {}).get("context"))
+    out = {"candidats": WK.candidates_view(cands), "principal": p, "min_mois": WK.MIN_MONTHS,
+           "modifiable": sess.is_admin() or (m.owner or "").lower() == sess.email.lower(),
+           "info": "" if d else "Lancez d'abord la Discovery du Workspace (onglet BUILD)."}
+    if d and not any(c["eligible"] for c in out["candidats"]):
+        out["alternatives"] = _kpi_alternatives(sess, m, cands, "")
+        out["info"] = "Aucun KPI candidat n'a assez d'historique pour GROW."
+    return ok(out)
+
+
+def _kpi_series(sess: H.UserSession, d: dict, kdef: dict) -> dict:
+    """Série mensuelle réelle d'un KPI candidat (même chemin que GROW : team_builder + fetch_kpi, droits utilisateur)."""
+    from backend.eia import kpi as K
+    from backend.eia import team_builder as tb
+    from backend.eia import team_config as tcfg
+    from tools.eia_kpi_tools import fetch_kpi
+    cfg = tcfg.from_dict(tb.design("ws_cockpit", "Business Cockpit", "", [], [kdef], [kdef["id"]], sess.email)["config"])
+    return K.by_dimension(fetch_kpi(sess.tool_context(), cfg, kdef["id"], "business_cockpit")[1]).get("", {})
+
+
+@app.get("/api/workspaces/{wid}/business-cockpit")
+def workspace_business_cockpit(wid: str, refresh: bool = False, sess: H.UserSession = Depends(session)):
+    """F : écran principal de MANAGE. KPI principal, objectifs validés (réalisé, écart), décisions, actions,
+    alertes et état de mise en service ; lecture seule, droits de l'utilisateur, périmètre du Workspace."""
+    from backend.eia import strategy_growth as SG
+    from backend.eia import team_builder as tb
+    from backend.factory import workspace_cockpit as WC
+    from backend.factory import workspace_factory as WF
+    from backend.factory import workspace_kpi as WK
+    from backend.factory import workspace_scope as WS
+    from react_poc.api.ws_scope import scope_for
+    m, _, plan, arch = _factory_ctx(sess, wid)
+
+    def compute():
+        spec = ((arch or {}).get("workforce") or {}).get("spec") or {}
+        d = (plan or {}).get("discovery")
+        p = WK.principal((plan or {}).get("context"))
+        series, assess, info = {}, None, ""
+        if not p:
+            info = "KPI principal non choisi : choisissez-le et validez-le (onglet GROW)."
+        elif d:
+            try:
+                kdef = SG.pick_kpi(tb.kpi_candidates(d), p["id"])
+                series = _kpi_series(sess, d, kdef)
+                pack = SG.compose(spec or None, kdef, series, {}, horizon=3)
+                assess = next((x["contenu"] for x in pack["livrables"] if x["cle"] == "business_assessment"), None)
+            except Exception as e:  # noqa: BLE001 - KPI illisible : signalé, aucune valeur inventée
+                info = f"KPI principal non calculé : {e}"
+        sc = scope_for(sess, wid)
+        center = sess.decision_center()
+        inbox = WS.decisions(center.inbox(sess.email, sess.may_validate(), sess.workspace_keys()), sc)
+        dids = [x.get("decision_id") for x in WS.decisions(center.history(500), sc)] + [x.get("decision_id") for x in inbox]
+        acts = WS.actions(sess.action_center().list(sess.email, sess.workspace_keys(), sess.may_validate()), sc, dids)
+        alerts = None
+        if sc["team_ids"]:
+            alerts = {"equipes": len(sc["team_ids"]), "note": "Alertes consultables quand l'équipe EIA est configurée."}
+        live = None
+        try:
+            team_status = {t.get("team_id"): t.get("status") for t in sess.teams()}
+            live = WF.go_live(arch, team_status, owner=False, team_admin=False) if arch else None
+        except Exception:  # noqa: BLE001
+            live = None
+        return WC.assemble(principal=p, assessment=assess, kpi_error=info,
+                           objectives=WC.objectives_status(spec.get("objectifs") or [], (p or {}).get("id", ""), series),
+                           decisions=inbox, actions=acts, alerts=alerts, workforce_live=live)
+    return ok(sess.cached(f"bcockpit:{m.workspace_id}", compute, force=refresh))
+
+
+@app.post("/api/workspaces/{wid}/kpi")
+def workspace_kpi_choose(wid: str, body: KpiChoiceBody, sess: H.UserSession = Depends(session)):
+    """C : le propriétaire choisit et valide le KPI principal (tracé : qui, quand) ; refus motivé sinon."""
+    from backend.eia import team_builder as tb
+    from backend.factory import workspace_kpi as WK
+    m, tc, plan, _ = _factory_ctx(sess, wid)
+    _factory_owner(sess, m)
+    d = (plan or {}).get("discovery")
+    if not d:
+        raise HTTPException(400, "Lancez d'abord la Discovery du Workspace (onglet BUILD).")
+    cands = tb.kpi_candidates(d)
+    try:
+        rec = WK.choose(cands, body.kpi, sess.email)
+    except WK.KpiChoiceError as e:
+        return ok({"valide": False, "raison": str(e), "alternatives": _kpi_alternatives(sess, m, cands, body.kpi)})
+    tc._set_internal(plan["plan_id"], sess.email, "_kpi_principal", rec)
+    avert = list(rec["avertissements"])
+    try:
+        H.kpi_registry().validate_principal(m.workspace_id, rec, sess.email)
+    except Exception as e:  # noqa: BLE001 - registre indisponible : choix conservé, signalé
+        avert.append(f"Registre KPI non mis à jour : {e}")
+    from react_poc.api import ws_scope
+    ws_scope.forget(sess, m.workspace_id)
+    return ok({"valide": True, "principal": rec, "avertissements": avert})
+
+
 @app.post("/api/workspaces/{wid}/factory/strategy")
 def workspace_strategy(wid: str, body: StrategyBody, sess: H.UserSession = Depends(session)):
     """C06 : 7 livrables de l'AI Strategy & Growth Manager, calculés sur un KPI réel du Workspace (lecture seule,
@@ -500,9 +630,13 @@ def workspace_strategy(wid: str, body: StrategyBody, sess: H.UserSession = Depen
     d = (plan or {}).get("discovery")
     if not d:
         raise HTTPException(400, "Lancez d'abord la Discovery du Workspace.")
+    from backend.factory import workspace_kpi as WK
+    cands = tb.kpi_candidates(d)
+    chosen = body.kpi or (WK.principal((plan or {}).get("context")) or {}).get("id")
+    if not chosen:                         # C : jamais de KPI de croissance choisi automatiquement
+        raise HTTPException(400, "Choisissez et validez d'abord le KPI principal du Workspace.")
     try:
-        cands = tb.kpi_candidates(d)
-        kdef = SG.pick_kpi(cands, body.kpi)
+        kdef = SG.pick_kpi(cands, chosen)
         segs = [s for s in (SG.segment_kpi(kdef, c) for c in SG.segment_columns(d, kdef["table"])) if s]
         allk = [kdef] + segs
         cfg = tcfg.from_dict(tb.design("ws_strategie", "AI Strategy & Growth Manager", "", [], allk,
@@ -519,7 +653,13 @@ def workspace_strategy(wid: str, body: StrategyBody, sess: H.UserSession = Depen
                           segments, horizon=body.horizon,
                           notes={k: v for k, v in notes.items() if k in ("mois_exclus_incomplets", "lignes_lues")})
     except SG.StrategyError as e:
-        raise HTTPException(400, str(e)) from e
+        alt = _kpi_alternatives(sess, _manifest(_service()[0], wid), cands, chosen)
+        hint = ""
+        if alt["kpi"]:
+            hint += " Autres KPI possibles : " + ", ".join(f"{a['libelle']} ({a['historique_mois']} mois)" for a in alt["kpi"][:3]) + "."
+        if alt["schemas"]:
+            hint += " Schémas du même domaine lisibles : " + ", ".join(alt["schemas"]) + "."
+        raise HTTPException(400, str(e) + hint) from e
     except Exception as e:  # noqa: BLE001 - droits, entrepôt ou requête : erreur technique explicite
         raise HTTPException(502, f"Calcul impossible : {e}") from e
     return ok({**pack, "resume": SG.summary(pack),

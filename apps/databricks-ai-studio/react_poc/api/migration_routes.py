@@ -399,11 +399,19 @@ def _eia_repo(sess: H.UserSession):
     return es.EiaRepository(es.SqlEiaStore(sess.providers().data, H.settings().table))     # identite utilisateur
 
 
-def _team(sess: H.UserSession, team_id: str):
+def _team(sess: H.UserSession, team_id: str, workspace: str = ""):
     from backend import config as app_config
     from backend.eia import team_builder as tb
     repo = _eia_repo(sess)
     teams = _call("\u00c9quipes EIA", lambda: tb.teams(repo))
+    if workspace:                         # A2 : seulement les équipes déployées par le Workspace courant
+        from backend.factory import workspace_scope as WS
+        from react_poc.api.ws_scope import scope_for
+        teams = WS.teams(teams, scope_for(sess, workspace))
+        if team_id and team_id not in teams:
+            raise HTTPException(403, f"\u00c9quipe hors du Workspace : {team_id}")
+        if not teams:
+            raise HTTPException(404, "Aucune \u00e9quipe de ce Workspace n'est encore d\u00e9ploy\u00e9e et configur\u00e9e.")
     if not teams:
         raise HTTPException(404, "Aucune \u00e9quipe EIA configur\u00e9e.")
     tid = team_id or teams[0]
@@ -413,8 +421,13 @@ def _team(sess: H.UserSession, team_id: str):
     return cfg, repo, teams
 
 
+def _team_ws(sess: H.UserSession, team_id: str, workspace: str = ""):
+    """A2 : sans Workspace, appel inchangé (compatibilité) ; avec Workspace, équipes du Workspace seulement."""
+    return _team(sess, team_id, workspace) if workspace else _team(sess, team_id)
+
+
 @router.get("/eia/cockpit")
-def eia_domain_cockpit(team: str = "", horizon: int = 3, refresh: bool = False,
+def eia_domain_cockpit(team: str = "", horizon: int = 3, refresh: bool = False, workspace: str = "",
                        sess: H.UserSession = Depends(session)):
     """Cockpit KPI du domaine (views/cockpit.py) : valeurs, variations, tendance, prevision et alertes, lecture seule
     avec les droits de l'utilisateur ; seuils et previsions gardent leur statut ("a valider")."""
@@ -423,7 +436,7 @@ def eia_domain_cockpit(team: str = "", horizon: int = 3, refresh: bool = False,
     from backend.eia.adapters import SqlKpiSource
     if not 1 <= horizon <= 6:
         raise HTTPException(400, "Horizon de pr\u00e9vision : 1 \u00e0 6 mois.")
-    cfg, _, teams = _team(sess, team)
+    cfg, _, teams = _team_ws(sess, team, workspace)
     cache = sess.sql_result_cache()
     if refresh:
         cache.store.clear()
@@ -433,9 +446,9 @@ def eia_domain_cockpit(team: str = "", horizon: int = 3, refresh: bool = False,
 
 
 @router.get("/eia/missions")
-def eia_missions(team: str = "", sess: H.UserSession = Depends(session)):
+def eia_missions(team: str = "", workspace: str = "", sess: H.UserSession = Depends(session)):
     from backend.eia import console as cs
-    cfg, repo, teams = _team(sess, team)
+    cfg, repo, teams = _team_ws(sess, team, workspace)
     return ok({"equipes": teams, "equipe": cfg.team_id, "libelles": cs.LABELS,
                "recommandations": _call("Recommandations", lambda: cs.open_recommendations(repo, cfg.team_id)),
                "missions": _call("Missions", lambda: repo.missions(cfg.team_id)),
@@ -443,9 +456,9 @@ def eia_missions(team: str = "", sess: H.UserSession = Depends(session)):
 
 
 @router.get("/eia/missions/{mission_id}")
-def eia_mission(mission_id: str, team: str = "", sess: H.UserSession = Depends(session)):
+def eia_mission(mission_id: str, team: str = "", workspace: str = "", sess: H.UserSession = Depends(session)):
     from backend.eia import console as cs
-    cfg, repo, _ = _team(sess, team)
+    cfg, repo, _ = _team_ws(sess, team, workspace)
     return ok(_call("Mission", lambda: cs.mission_detail(repo, cfg.team_id, mission_id), 400))
 
 
@@ -457,28 +470,28 @@ class EiaDecision(BaseModel):
 
 
 @router.post("/eia/missions/{mission_id}/decision")
-def eia_decide(mission_id: str, body: EiaDecision, team: str = "", sess: H.UserSession = Depends(session)):
+def eia_decide(mission_id: str, body: EiaDecision, team: str = "", workspace: str = "", sess: H.UserSession = Depends(session)):
     from backend.eia import console as cs
-    cfg, repo, _ = _team(sess, team)
+    cfg, repo, _ = _team_ws(sess, team, workspace)
     return ok(_call("D\u00e9cision", lambda: cs.decide(repo, cfg.team_id, sess.email, mission_id, body.objet, body.statut,
                                                      task_id=body.task_id, assignment_id=body.assignment_id), 400))
 
 
 @router.post("/eia/recommendations/{reco_id}/prepare")
-def eia_prepare(reco_id: str, team: str = "", sess: H.UserSession = Depends(session)):
+def eia_prepare(reco_id: str, team: str = "", workspace: str = "", sess: H.UserSession = Depends(session)):
     from backend.eia import engine
     from backend.eia.adapters import SqlKpiSource
-    cfg, repo, _ = _team(sess, team)
+    cfg, repo, _ = _team_ws(sess, team, workspace)
     return ok(_call("Pr\u00e9paration", lambda: engine.prepare_mission(cfg, repo, reco_id, sess.email,
                                                                     source=SqlKpiSource(sess.sql)), 400))
 
 
 @router.post("/eia/cycle")
-def eia_cycle(team: str = "", sess: H.UserSession = Depends(session)):
+def eia_cycle(team: str = "", workspace: str = "", sess: H.UserSession = Depends(session)):
     """Cycle d'analyse (propositions uniquement : aucune decision n'est prise par un agent)."""
     from backend.eia import engine
     from backend.eia.adapters import SqlKpiSource
-    cfg, repo, _ = _team(sess, team)
+    cfg, repo, _ = _team_ws(sess, team, workspace)
     def run():
         engine._human(sess.email)                  # meme controle que la page Streamlit : declenche par un humain
         out = engine.run_cycle(cfg, SqlKpiSource(sess.sql), repo, actor=sess.email)
@@ -487,30 +500,30 @@ def eia_cycle(team: str = "", sess: H.UserSession = Depends(session)):
 
 
 @router.post("/eia/missions/{mission_id}/learn")
-def eia_learn(mission_id: str, team: str = "", sess: H.UserSession = Depends(session)):
+def eia_learn(mission_id: str, team: str = "", workspace: str = "", sess: H.UserSession = Depends(session)):
     """Bilan d'une mission terminee (engine.learn_mission), comme l'onglet Missions."""
     from backend.eia import engine
     from backend.eia.adapters import SqlKpiSource
-    cfg, repo, _ = _team(sess, team)
+    cfg, repo, _ = _team_ws(sess, team, workspace)
     return ok(_call("Bilan", lambda: engine.learn_mission(cfg, repo, SqlKpiSource(sess.sql), mission_id), 400))
 
 
 @router.post("/eia/missions/{mission_id}/bilan")
-def eia_learning_bilan(mission_id: str, team: str = "", sess: H.UserSession = Depends(session)):
+def eia_learning_bilan(mission_id: str, team: str = "", workspace: str = "", sess: H.UserSession = Depends(session)):
     """F60 : bilan LEARN d'une mission EIA cloturee (LN.bilan_eia_mission), conserve en session pour F61."""
     from backend import learning as LN
     from backend.eia import engine
     from backend.eia.adapters import SqlKpiSource
-    cfg, repo, _ = _team(sess, team)
+    cfg, repo, _ = _team_ws(sess, team, workspace)
     b = _call("Bilan", lambda: LN.bilan_eia_mission(engine.learn_mission(cfg, repo, SqlKpiSource(sess.sql), mission_id)), 400)
     sess.values["ln_eia_b"] = b
     return ok(b)
 
 
 @router.get("/eia/alerts")
-def eia_alerts(team: str = "", sess: H.UserSession = Depends(session)):
+def eia_alerts(team: str = "", workspace: str = "", sess: H.UserSession = Depends(session)):
     from backend.eia import console as cs
-    cfg, repo, teams = _team(sess, team)
+    cfg, repo, teams = _team_ws(sess, team, workspace)
     alerts = _call("Alertes", lambda: repo.alerts(cfg.team_id, limit=1000))
     return ok({"equipes": teams, "equipe": cfg.team_id, "synthese": cs.alert_summary(alerts),
                "canal": _call("Canal", lambda: cs.notification_status(cfg, alerts, dt.date.today())),
@@ -522,9 +535,9 @@ class AlertDecision(BaseModel):
 
 
 @router.post("/eia/alerts/{alert_id}")
-def eia_alert_decide(alert_id: str, body: AlertDecision, team: str = "", sess: H.UserSession = Depends(session)):
+def eia_alert_decide(alert_id: str, body: AlertDecision, team: str = "", workspace: str = "", sess: H.UserSession = Depends(session)):
     from backend.eia import console as cs
-    cfg, repo, _ = _team(sess, team)
+    cfg, repo, _ = _team_ws(sess, team, workspace)
     _call("Alerte", lambda: cs.decide_alert(repo, cfg.team_id, sess.email, alert_id, body.statut), 400)
     return ok({"alerte": alert_id, "statut": body.statut})
 

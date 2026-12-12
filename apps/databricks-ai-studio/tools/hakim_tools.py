@@ -36,6 +36,12 @@ PAGES = {
 
 ACTIONS = {   # actions réellement disponibles sur chaque page (référence pour HakimAI ; ne rien ajouter d'autre)
     "Accueil": ["voir les indicateurs et les agents récents", "ouvrir les raccourcis vers les autres pages"],
+    # Phase 1 : Workspace courant (objet_affiche.workspace_courant : AI Employees, missions, livrables, objectifs, KPI)
+    "Accueil Workspace": ["BUILD : suivre Discovery, AI Workforce Architecture, Simulation & Validation, Build & Deploy",
+                          "WORK : consulter l'organigramme, les fiches AI Employees, les missions, livrables et activité",
+                          "MANAGE : consulter le Business Cockpit, les objectifs, décisions, actions et la performance",
+                          "GROW : produire les 7 livrables de l'AI Strategy & Growth Manager sur le KPI principal",
+                          "ne jamais présenter une mission comme opérationnelle si ai_workforce.operationnelle est faux"],
     "Mes agents": ["rechercher un agent (nom, @nom d'appel, rôle, accroche)", "ouvrir un agent dans Agent Builder ou le chat",
                    "archiver un de ses agents"],
     "Équipes": ["Organigramme : voir les équipes par filière, chef, membres, responsable humain, activité 30 jours",

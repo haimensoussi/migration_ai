@@ -12,6 +12,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/common/kit";
 import { api, type Cockpit, type Mesh, type WorkspaceHome as Home, type WsDimensions, type WsModule, type WsRow, type WsViews } from "@/lib/api";
 import { usePageContext, useStore } from "@/lib/store";
+import { MissionsPage } from "@/pages/OpsPages";
+import { ActionCenter, DecisionCenter } from "@/pages/RunPages";
 
 const DIM_ICONS: Record<string, typeof Bot> = { Intelligence: Bot, "Données": Database, Performances: Gauge, Collaboration: Users };
 const DIM_ACCENT = { Intelligence: "purple", "Données": "green", Performances: "green", Collaboration: "orange" } as const;
@@ -25,7 +27,14 @@ const ETAT: Record<WsModule["etat"], { label: string; dot: string }> = {
   a_configurer: { label: "à configurer", dot: "brouillon" },
 };
 
-function DimensionPanel({ data, tab }: { data: WsDimensions | null; tab: WsTab }) {
+// A3 : modules affichés DANS l'onglet (composants existants filtrés côté serveur) ; les autres gardent le contexte.
+const IN_TAB: Record<string, string> = { WORK03: "Missions", WORK07: "Actions", MANAGE04: "Décisions" };
+const inWorkspace = (route: string, wid: string, tab: WsTab, name: string) =>
+  route.startsWith("/workspaces/")
+    ? route
+    : `${route}${route.includes("?") ? "&" : "?"}workspace=${encodeURIComponent(wid)}&from=${tab}&wsn=${encodeURIComponent(name)}`;
+
+function DimensionPanel({ data, tab, wid, name }: { data: WsDimensions | null; tab: WsTab; wid: string; name: string }) {
   if (!data) return <p className="text-xs text-muted">Chargement des modules…</p>;
   const d = data.dimensions[tab];
   return (
@@ -50,10 +59,15 @@ function DimensionPanel({ data, tab }: { data: WsDimensions | null; tab: WsTab }
                 </div>
                 <p>{m.detail}</p>
                 <p className="text-xxs text-muted">Réutilise : {m.reutilise}</p>
+                {IN_TAB[m.id] && <p className="text-xxs">Affiché dans cet onglet : {IN_TAB[m.id]}</p>}
               </CardContent>
             </Card>
           );
-          return m.route ? <Link key={m.id} to={m.route} className="block hover:opacity-90">{body}</Link> : <div key={m.id}>{body}</div>;
+          return m.route && !IN_TAB[m.id] ? (
+            <Link key={m.id} to={inWorkspace(m.route, wid, tab, name)} className="block hover:opacity-90">{body}</Link>
+          ) : (
+            <div key={m.id}>{body}</div>
+          );
         })}
       </div>
     </section>
@@ -85,7 +99,16 @@ function WorkspaceViewsPanel({ workspaceId, tab }: { workspaceId: string; tab: W
         {!p ? <p className="text-xs text-muted">Aucune WorkforceSpec rattachée à ce Workspace.</p> : (
           <>
             <p className="mb-2 text-xxs text-muted">{p.mesure} Fenêtre : {p.fenetre_jours} jours. {p.non_mesure}</p>
-            <DataTable rows={p.lignes} columns={rowCols(p.lignes)} />
+            <div className="grid gap-3 xl:grid-cols-2">
+              <Card>
+                <CardHeader><CardTitle>Performance métier (livrables, validations, preuves)</CardTitle></CardHeader>
+                <CardContent><DataTable rows={p.metier ?? p.lignes} columns={rowCols(p.metier ?? p.lignes)} /></CardContent>
+              </Card>
+              <Card>
+                <CardHeader><CardTitle>Performance technique (exécutions, outils, latence)</CardTitle></CardHeader>
+                <CardContent><DataTable rows={p.technique ?? []} columns={rowCols(p.technique ?? [])} empty="Aucune exécution mesurée." /></CardContent>
+              </Card>
+            </div>
           </>
         )}
       </section>
@@ -151,7 +174,7 @@ export default function WorkspaceHome() {
 
   const node = mesh?.nodes.find((n) => n.id === selected) ?? null;
   usePageContext(
-    { page: "Accueil Workspace", workspace: id, workspace_nom: home?.bandeau.nom, ressource: node?.name },
+    { page: "Accueil Workspace", workspace: id, workspace_nom: home?.bandeau.nom, ressource: node?.name, onglet: tab },
     ["Résumer ce Workspace", "Quels KPI suivre ?", "Expliquer l'organisation des agents"],
   );
 
@@ -212,7 +235,7 @@ export default function WorkspaceHome() {
   const dims = home ? Object.entries(home.dimensions) : [];
   return (
     <div>
-      <Breadcrumb items={[{ label: "Accueil", to: "/" }, { label: "Mes Workspaces" }, { label: b?.nom ?? "Workspace" }]} />
+      <Breadcrumb items={[{ label: "Accueil", to: "/" }, { label: "Mes Workspaces", to: "/" }, { label: b?.nom ?? "Workspace", to: `/workspaces/${encodeURIComponent(id)}` }, { label: tab }]} />
       <Card accent="green">
         <CardContent className="flex flex-wrap items-center gap-3 pt-3">
           <span className="flex size-10 items-center justify-center rounded-full border border-hair">
@@ -250,14 +273,32 @@ export default function WorkspaceHome() {
         ))}
       </div>
       <div className="mt-2"><WorkspaceFactory wid={id} tab={tab} /></div>
-      <DimensionPanel data={wsDims} tab={tab} />
+      <DimensionPanel data={wsDims} tab={tab} wid={id} name={b?.nom ?? ""} />
       <WorkspaceViewsPanel workspaceId={id} tab={tab} />
+      {tab === "WORK" && (
+        <section id="ws-missions" className="mt-5">
+          <h2 className="mb-1">Mission Center <span className="text-xxs font-normal text-muted">missions des AI Teams de ce Workspace uniquement</span></h2>
+          <MissionsPage workspaceId={id} />
+        </section>
+      )}
+      {tab === "MANAGE" && (
+        <div className="mt-5 grid gap-3 xl:grid-cols-2">
+          <section>
+            <h2 className="mb-1">Décisions <span className="text-xxs font-normal text-muted">demandées par les AI Employees de ce Workspace</span></h2>
+            <DecisionCenter workspaceId={id} />
+          </section>
+          <section>
+            <h2 className="mb-1">Actions <span className="text-xxs font-normal text-muted">issues des décisions de ce Workspace</span></h2>
+            <ActionCenter workspaceId={id} />
+          </section>
+        </div>
+      )}
 
       {tab === "MANAGE" && (
       <section className="mt-5">
         <div className="mb-2 flex items-center gap-2">
           <h2 className="flex-1">
-            Business Cockpit <span className="text-xxs font-normal text-muted">KPI réels calculés avec vos droits · statut à valider</span>
+            KPI de l'organisation liée <span className="text-xxs font-normal text-muted">KPI réels calculés avec vos droits · statut à valider</span>
           </h2>
           <Button variant="outline" size="sm" onClick={() => loadCockpit(true)} disabled={computing}>
             <RefreshCw className={computing ? "animate-spin" : ""} /> Recalculer

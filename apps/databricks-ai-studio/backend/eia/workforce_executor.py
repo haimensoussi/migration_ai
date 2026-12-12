@@ -92,7 +92,8 @@ def execute(request: str, spec: dict, *, user: str, workspace_keys: Iterable[str
                     else:
                         rec = dl.make_record({**d, "dependances": [u["id"] for u in upstream if "id" in u]},
                                              out if isinstance(out, dict) else {"valeur": out}, proof="L1",
-                                             producer=emp, assumptions=spec_in.get("hypotheses") or [], now=now)
+                                             producer=emp, assumptions=spec_in.get("hypotheses") or [], now=now,
+                                             plan_id=spec.get("plan_id") or "")
                         if registry is not None:
                             rec["ref"] = registry.publish(rec, user, workspace_key,
                                                           "workspace" if workspace_key else "prive")["ref"]

@@ -3,7 +3,7 @@
  *  sur son moteur technique (`factory_id`), jamais présenté comme un plan. C06 : panneau GROW de l'AI Strategy & Growth
  *  Manager (7 livrables calculés, nature affichée). Aucune règle ni valeur n'est calculée ici. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DataTable, Note, Section, Status, useApi } from "@/components/common/kit";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -38,17 +38,54 @@ function InitCard({ wid, onDone }: { wid: string; onDone: () => void }) {
   );
 }
 
+/** G/B : progression des opérations longues (étape en cours et temps écoulé réels, sans pourcentage inventé). */
+function Progress({ label, hint }: { label: string; hint: string }) {
+  const [s, setS] = useState(0);
+  useEffect(() => {
+    setS(0);
+    const t = window.setInterval(() => setS((x) => x + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [label]);
+  return (
+    <p className="mt-2 border-l-2 border-ink pl-2 text-xs" role="status">
+      En cours : {label} · {s} s écoulées{hint ? ` · ${hint}` : ""}
+    </p>
+  );
+}
+
+/** B : vue unique de mise en service — étapes restantes, responsable, validation requise, droit d'agir. */
+function GoLive({ m }: { m: R | null }) {
+  if (!m) return null;
+  const ETATS: Record<string, string> = { fait: "fait", a_faire: "à faire", bloque: "en attente de l'étape précédente" };
+  return (
+    <Section title="Mise en service" accent={m.operationnelle ? "green" : "orange"}
+      right={<span className="text-xxs text-muted">{m.operationnelle ? "AI Workforce opérationnelle" : `Reste : ${(m.reste as string[]).join(" · ")}`}</span>}>
+      <DataTable rows={(m.lignes as R[]).map((r, i) => ({
+          Étape: `${i + 1} · ${r.titre}`, État: ETATS[r.etat] ?? r.etat, Responsable: r.responsable,
+          "Validation requise": r.validation,
+          Vous: r.etat === "fait" ? "—" : r.peut_agir ? "vous pouvez agir" : r.etat === "bloque" ? "—" : `action de : ${r.responsable}`,
+          Équipes: (r.equipes as R[]).map((t) => `@${t.handle} (${t.statut})`).join(", "),
+        }))}
+        columns={cols(["Étape", "État", "Responsable", "Validation requise", "Vous", "Équipes"])} />
+      {!m.operationnelle && <p className="mt-1 text-xxs text-muted">Tant que ces étapes ne sont pas faites, les missions des AI Employees ne sont pas opérationnelles.</p>}
+    </Section>
+  );
+}
+
 /** Les 4 étapes : chaque action appelle le moteur existant, avec confirmation (décision humaine). */
 function Steps({ d, reload }: { d: R; reload: () => void }) {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [running, setRunning] = useState<{ label: string; hint: string } | null>(null);
   const fid = enc(d.factory_id);
   const st: Record<string, string> = Object.fromEntries((d.etapes as R[]).map((e) => [e.id, e.statut]));
   const arch = (d.architecture ?? {}) as R;
+  const HINTS: Record<string, string> = { "Discovery terminée.": "une lecture par schéma (≈ 20 s observées pour 5 tables)",
+    "AI Employees construits en brouillon.": "création puis contrôle de chaque AI Employee (≈ 75 s observées pour 7)" };
   const act = (p: Promise<unknown>, ok: string) => {
-    setBusy(true); setErr(""); setMsg("");
-    p.then(() => { setMsg(ok); reload(); }).catch((e: Error) => setErr(e.message)).finally(() => setBusy(false));
+    setBusy(true); setErr(""); setMsg(""); setRunning({ label: ok.replace(/\.$/, "").replace(" terminée", ""), hint: HINTS[ok] ?? "" });
+    p.then(() => { setMsg(ok); reload(); }).catch((e: Error) => setErr(e.message)).finally(() => { setBusy(false); setRunning(null); });
   };
   const owner = !!d.proprietaire;
   return (
@@ -95,32 +132,81 @@ function Steps({ d, reload }: { d: R; reload: () => void }) {
           )}
         </div>
       )}
+      {running && <Progress label={running.label} hint={running.hint} />}
       {msg && <Note tone="ok">{msg}</Note>}
       {err && <Note tone="warn">{err}</Note>}
     </Section>
   );
 }
 
-/** C06 : 7 livrables de l'AI Strategy & Growth Manager, calculés à la demande (lecture seule). */
+/** C : KPI principal du Workspace, choisi parmi les candidats et validé par le propriétaire (jamais automatique). */
+export function KpiPrincipal({ wid, onChange }: { wid: string; onChange?: () => void }) {
+  const [n, setN] = useState(0);
+  const k = useApi(() => api.get<R>(`workspaces/${enc(wid)}/kpi`), [wid, n]);
+  const [pick, setPick] = useState("");
+  const [res, setRes] = useState<R | null>(null);
+  const [err, setErr] = useState("");
+  const d = k.data as R | null;
+  const p = d?.principal as R | null;
+  const cands = ((d?.candidats ?? []) as R[]);
+  const alt = (res?.alternatives ?? d?.alternatives) as R | undefined;
+  const save = () => {
+    setErr(""); setRes(null);
+    api.post<R>(`workspaces/${enc(wid)}/kpi`, { kpi: pick }).then((r) => { setRes(r); if (r.valide) { setN(n + 1); onChange?.(); } }).catch((e: Error) => setErr(e.message));
+  };
+  return (
+    <div className="rounded-md border border-hair p-2 text-xs">
+      <Status loading={k.loading && !d} error={k.error} />
+      {d && (
+        <>
+          <p><b>KPI principal du Workspace</b> : {p ? `${p.label} · validé par ${p.valide_par} le ${String(p.valide_le).slice(0, 10)} · ${p.historique_mois} mois d'historique` : "non choisi — GROW reste bloqué tant qu'il n'est pas validé."}</p>
+          {d.info && <p className="text-muted">{d.info}</p>}
+          {d.modifiable && cands.length > 0 && (
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <select value={pick} onChange={(e) => setPick(e.target.value)} className="rounded border border-hair px-1 py-0.5">
+                <option value="">Choisir un KPI candidat…</option>
+                {cands.map((c) => <option key={c.id} value={c.id}>{c.libelle} · {c.historique_mois} mois{c.eligible ? "" : " (historique insuffisant)"}</option>)}
+              </select>
+              <Confirm label={p ? "Remplacer le KPI principal" : "Valider ce KPI principal"} disabled={!pick} variant={p ? "outline" : undefined}
+                ask="Valider ce KPI comme KPI principal du Workspace ? Ce choix est enregistré à votre nom." onOk={save} />
+            </div>
+          )}
+          {res && !res.valide && <Note tone="warn">{res.raison}</Note>}
+          {res?.valide && (res.avertissements as string[]).map((a) => <p key={a} className="text-xxs text-muted">{a}</p>)}
+          {alt && ((alt.kpi as R[]).length > 0 || (alt.schemas as string[]).length > 0) && (
+            <div className="mt-1 text-xxs">
+              {(alt.kpi as R[]).length > 0 && <p>Autres KPI possibles : {(alt.kpi as R[]).map((a) => `${a.libelle} (${a.historique_mois} mois)`).join(" · ")}</p>}
+              {(alt.schemas as string[]).length > 0 && <p>Schémas du même domaine que vous pouvez lire (à ajouter au Workspace) : {(alt.schemas as string[]).join(" · ")}</p>}
+            </div>
+          )}
+          {err && <Note tone="warn">{err}</Note>}
+        </>
+      )}
+    </div>
+  );
+}
+
+// F : parcours GROW, dans cet ordre (livrables existants de l'AI Strategy & Growth Manager)
+const GROW_STEPS = ["Business Assessment", "Growth Opportunities", "Business Forecast", "Strategic Scenarios", "Growth Strategy",
+  "Business Development Plan", "Business Impact Assessment"];
+
+/** C06 + F : point d'entrée GROW — AI Strategy & Growth Manager, KPI principal validé, parcours en 7 étapes. */
 function StrategyPanel({ wid }: { wid: string }) {
-  const [kpi, setKpi] = useState("");
   const [horizon, setHorizon] = useState(6);
   const [res, setRes] = useState<R | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState("");
+  const [open, setOpen] = useState(GROW_STEPS[0]);
   const run = () => {
     setBusy(true); setErr("");
-    api.post<R>(`workspaces/${enc(wid)}/factory/strategy`, { kpi, horizon }).then(setRes).catch((e: Error) => setErr(e.message)).finally(() => setBusy(false));
+    api.post<R>(`workspaces/${enc(wid)}/factory/strategy`, { horizon }).then(setRes).catch((e: Error) => setErr(e.message)).finally(() => setBusy(false));
   };
   const liv = ((res?.livrables ?? []) as R[]);
+  const byName: Record<string, R> = Object.fromEntries(liv.map((x) => [x.nom, x]));
   return (
     <Section title="AI Strategy & Growth Manager" accent="purple" right={<span className="text-xxs text-muted">Valeurs calculées sur vos données · recommandations soumises à décision humaine</span>}>
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <select value={kpi} onChange={(e) => setKpi(e.target.value)} className="rounded border border-hair px-1 py-0.5">
-          <option value="">KPI le plus pertinent (automatique)</option>
-          {((res?.kpi_disponibles ?? []) as R[]).map((k) => <option key={k.id} value={k.id}>{k.libelle}</option>)}
-        </select>
+      <KpiPrincipal wid={wid} onChange={() => setRes(null)} />
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
         <label className="flex items-center gap-1">Horizon
           <select value={horizon} onChange={(e) => setHorizon(Number(e.target.value))} className="rounded border border-hair px-1 py-0.5">
             {[3, 6, 12].map((h) => <option key={h} value={h}>{h} mois</option>)}
@@ -131,9 +217,23 @@ function StrategyPanel({ wid }: { wid: string }) {
       <Status loading={busy} error={err} />
       {res && (
         <>
-          <p className="mt-2 text-xxs text-muted">KPI : {res.kpi?.label} ({res.kpi?.table}) · {res.kpi?.statut === "a_valider" ? "définition à valider par le métier" : res.kpi?.statut} · {res.autonomie}</p>
+          <p className="mt-2 text-xxs text-muted">KPI : {res.kpi?.label} ({res.kpi?.table}) · {res.autonomie}</p>
+          <ol className="mt-2 grid grid-cols-1 gap-1 md:grid-cols-7">
+            {GROW_STEPS.map((s, i) => {
+              const x = byName[s];
+              return (
+                <li key={s}>
+                  <button type="button" onClick={() => setOpen(s)}
+                    className={`h-full w-full rounded-md border p-2 text-left text-xxs ${open === s ? "border-ink bg-white" : "border-hair"}`}>
+                    <b>{i + 1} · {s}</b>
+                    <span className="block text-muted">{x ? `${NATURE[x.nature] ?? x.nature} · ${x.preuve ?? ""}` : "non produit"}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
           <DataTable rows={(res.resume as R[]).map((r) => ({ ...r, Nature: NATURE[r.Nature] ?? r.Nature }))} columns={cols(["Livrable", "Nature", "Preuve", "Statut", "Producteur", "Collaborateur"])}
-            onRow={(r) => setOpen(open === r.Livrable ? "" : String(r.Livrable))} />
+            onRow={(r) => setOpen(String(r.Livrable))} />
           {liv.filter((x) => x.nom === open).map((x) => (
             <div key={x.cle} className="mt-2 rounded-md border border-hair p-2 text-xs">
               <b>{x.nom}</b> · {NATURE[x.nature]} · {res.natures?.[x.nature]}
@@ -142,6 +242,36 @@ function StrategyPanel({ wid }: { wid: string }) {
             </div>
           ))}
         </>
+      )}
+    </Section>
+  );
+}
+
+const num = (v: unknown) => (typeof v === "number" ? v.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) : v == null ? "—" : String(v));
+
+/** F : Business Cockpit, écran principal de MANAGE (KPI principal, objectifs, écarts, décisions, actions, alertes). */
+function BusinessCockpit({ wid }: { wid: string }) {
+  const [refresh, setRefresh] = useState(0);
+  const c = useApi(() => api.get<R>(`workspaces/${enc(wid)}/business-cockpit${refresh ? "?refresh=true" : ""}`), [wid, refresh]);
+  const d = c.data as R | null;
+  const s = (d?.situation ?? null) as R | null;
+  return (
+    <Section title="Business Cockpit" accent="green"
+      right={<Button size="sm" variant="outline" disabled={c.loading} onClick={() => setRefresh(refresh + 1)}>Recalculer</Button>}>
+      <Status loading={c.loading && !d} error={c.error} />
+      {d && (
+        <div className="space-y-2 text-xs">
+          {!d.ai_workforce?.operationnelle && <Note>AI Workforce non opérationnelle : {((d.ai_workforce?.reste ?? []) as string[]).join(" · ")}. Les chiffres ci-dessous viennent de vos données, pas d'exécutions d'AI Employees.</Note>}
+          <p><b>KPI principal</b> : {d.kpi_principal ? d.kpi_principal.label : "non choisi"}{d.kpi_info ? ` — ${d.kpi_info}` : ""}</p>
+          {s && (
+            <DataTable rows={Object.entries(s).filter(([, v]) => typeof v !== "object" || v === null).map(([k, v]) => ({ Indicateur: k, Valeur: num(v) }))}
+              columns={cols(["Indicateur", "Valeur"])} />
+          )}
+          <p className="font-semibold">Objectifs</p>
+          <DataTable rows={(d.objectifs as R[]).map((o) => ({ Objectif: o.objectif, KPI: o.kpi, Statut: o.statut, Cible: num(o.cible), "Réalisé": num(o.realise), "Écart": num(o.ecart), "Écart %": num(o.ecart_pct), Situation: o.situation }))}
+            columns={cols(["Objectif", "KPI", "Statut", "Cible", "Réalisé", "Écart", "Écart %", "Situation"])} empty="Aucun objectif dans la WorkforceSpec." />
+          <p>Décisions à prendre : <b>{d.decisions?.a_prendre ?? 0}</b> · Actions en cours : <b>{d.actions?.en_cours ?? 0}</b> · Alertes : {d.alertes ? d.alertes.note : "aucune AI Team déployée et configurée"} (détail ci-dessous)</p>
+        </div>
       )}
     </Section>
   );
@@ -163,9 +293,22 @@ export function WorkspaceFactory({ wid, tab }: { wid: string; tab: FactoryTab })
     <AiWorkforceView key={`${tab}-${n}`} planId={d.factory_id} embedded initialTab={initialTab} onChanged={reload}
       prelude={<Note>Domaine du Workspace : {(d.sources as string[]).join(", ")}</Note>} />
   );
-  if (tab === "BUILD") return <><Steps d={d} reload={reload} />{d.etapes?.[1]?.statut === "fait" && view(0)}</>;
+  if (tab === "BUILD") return <><Steps d={d} reload={reload} /><GoLive m={d.mise_en_service ?? null} />{d.etapes?.[1]?.statut === "fait" && view(0)}</>;
   if (!d.workforce) return <Note>AI Workforce non construite : onglet BUILD, étapes Discovery puis AI Workforce Architecture.</Note>;
-  if (tab === "WORK") return view(1);
-  if (tab === "MANAGE") return view(3);
+  if (tab === "WORK") {
+    const live = d.mise_en_service as R | null;
+    const why = live?.operationnelle ? "" : `Disponible après la mise en service : ${((live?.reste ?? ["organisation à valider"]) as string[]).join(" · ")}.`;
+    return (
+      <>
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+          <Button size="sm" disabled={!live?.operationnelle} title={why}
+            onClick={() => document.getElementById("ws-missions")?.scrollIntoView({ behavior: "smooth" })}>Confier une mission</Button>
+          {why && <span className="text-muted">{why}</span>}
+        </div>
+        {view(1)}
+      </>
+    );
+  }
+  if (tab === "MANAGE") return <><BusinessCockpit wid={wid} />{view(3)}</>;
   return <><StrategyPanel wid={wid} />{view(2)}</>;
 }

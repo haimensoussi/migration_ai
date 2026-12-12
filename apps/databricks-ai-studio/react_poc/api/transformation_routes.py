@@ -673,7 +673,9 @@ def deploy(pid: str, body: DeployBody, sess: H.UserSession = Depends(session)):
     """F131 : AG09 cree en brouillon les agents choisis, leurs chefs et equipes, puis controle les interactions."""
     from backend.eia import mesh_architect as ma
     from backend.eia import org_designer as od
-    _, arch, repo = _arch(sess, pid)
+    from react_poc.api import ws_scope
+    plan, arch, repo = _arch(sess, pid)
+    ws_scope.forget(sess, str(((plan or {}).get("context") or {}).get("workspace_id") or ""))  # A2 : périmètre change
     if arch is None or arch["status"] != "eia_valide":
         raise HTTPException(400, "Validez d'abord l'architecture EIA.")
     eia = arch["eia"]

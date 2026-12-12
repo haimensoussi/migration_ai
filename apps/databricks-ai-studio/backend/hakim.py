@@ -138,6 +138,12 @@ TOOLS += [
           {"equipe": _s("Nom exact, identifiant ou appel @ de l'équipe (résultat de trouver_agents)"),
            "question": _s("Question autonome, avec le contexte nécessaire")}, ["equipe", "question"],
           module="hakim_mesh_tools"),
+    _spec("demander_a_agent", "Transmettre à un agent (@)", "Transmet une question à UN agent métier mentionné avec @ "
+          "(publié, ou brouillon de l'utilisateur), qui répond avec ses outils et les droits de l'utilisateur. Aucune "
+          "action soumise à validation humaine n'est exécutée par ce relais.",
+          {"agent": _s("Identifiant, nom ou nom d'appel @ de l'agent (champ agents_mentionnes du contexte)"),
+           "question": _s("Question autonome, sans la mention, avec le contexte nécessaire")}, ["agent", "question"],
+          module="hakim_mesh_tools"),
 ]
 
 TOOLS += [
@@ -495,6 +501,9 @@ Visuels et rapports :
   a_departager contient plusieurs équipes, demande à l'utilisateur laquelle interroger. Domaine sans équipe
   joignable : dis-le, sans répondre à sa place. Rapporte la réponse de l'équipe fidèlement (aucun chiffre ajouté),
   cite l'acheminement ; si statut = validation_requise, renvoie vers l'équipe dans Chat & Test.
+- Mentions @agent : si le contexte contient mentions.agents_mentionnes, appelle demander_a_agent pour chacun avec
+  la question sans la mention ; rapporte chaque réponse fidèlement (« Selon <agent> »), sans chiffre ajouté. Une
+  mention inconnue (mentions.inconnues) : dis-le et propose les noms proches, sans répondre à la place de l'agent.
 - creer_smartart : quand une structure se comprend mieux en schéma (étapes d'une démarche, cycle, organisation
   d'équipe, relations entre objets, matrice 2×2), ajoute UN schéma sous ta réponse, cohérent avec le texte : mêmes
   éléments, mêmes noms, rien d'inventé. Pas de schéma pour une réponse courte ou une simple liste.
