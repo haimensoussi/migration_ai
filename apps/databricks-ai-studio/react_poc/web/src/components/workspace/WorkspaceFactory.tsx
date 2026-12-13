@@ -4,6 +4,7 @@
  *  Manager (7 livrables calculés, nature affichée). Aucune règle ni valeur n'est calculée ici. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { DataTable, Note, Section, Status, useApi } from "@/components/common/kit";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -55,8 +56,28 @@ function Progress({ label, hint }: { label: string; hint: string }) {
 }
 
 /** B : vue unique de mise en service — étapes restantes, responsable, validation requise, droit d'agir. */
-function GoLive({ m }: { m: R | null }) {
+function GoLive({ m, wid, name, onActivate }: { m: R | null; wid: string; name: string; onActivate: () => void }) {
   if (!m) return null;
+  // Recette UX (SC05) : chaque étape restante ouvre l'écran où elle se fait, sans contourner la validation.
+  const ctx = `workspace=${enc(wid)}&from=BUILD&wsn=${enc(name)}`;
+  const go = (r: R) => {
+    if (r.etat === "fait") return "—";
+    if (r.id === "publication") {
+      const bl = (r.blocages ?? []) as string[];
+      const needAgents = bl.some((b) => /publié/.test(b));
+      const needTest = bl.some((b) => /test/i.test(b));
+      return (
+        <span className="flex flex-col gap-0.5">
+          {needAgents && <Link className="underline" to={`/resources/agents?${ctx}`}>1 · Soumettre puis publier les AI Employees (boutons Soumettre / Publier)</Link>}
+          {needAgents && <Link className="underline" to={`/governance/validation?${ctx}`}>2 · Valider les demandes de publication</Link>}
+          {needTest && <Link className="underline" to={`/transform/eia-factory?tab=${enc("Team Designer")}&${ctx}`}>3 · Tester l'AI Team (test multi-agents)</Link>}
+          <Link className="underline" to={`/governance/validation?${ctx}`}>{bl.length ? "4 · " : ""}Publier l'AI Team (administrateur)</Link>
+        </span>
+      );
+    }
+    if (r.id === "activation") return r.etat === "bloque" ? "après la publication" : <button type="button" className="underline" onClick={onActivate}>Ouvrir Versions et activation</button>;
+    return "EIA Factory ci-dessus";
+  };
   const ETATS: Record<string, string> = { fait: "fait", a_faire: "à faire", bloque: "en attente de l'étape précédente" };
   return (
     <Section title="Mise en service" accent={m.operationnelle ? "green" : "orange"}
@@ -66,8 +87,13 @@ function GoLive({ m }: { m: R | null }) {
           "Validation requise": r.validation,
           Vous: r.etat === "fait" ? "—" : r.peut_agir ? "vous pouvez agir" : r.etat === "bloque" ? "—" : `action de : ${r.responsable}`,
           Équipes: (r.equipes as R[]).map((t) => `@${t.handle} (${t.statut})`).join(", "),
+          _r: r,
         }))}
-        columns={cols(["Étape", "État", "Responsable", "Validation requise", "Vous", "Équipes"])} />
+        columns={[...cols(["Étape", "État", "Responsable", "Validation requise", "Vous", "Équipes"]),
+          { key: "_go", label: "Où agir", render: (row: R) => go(row._r as R) }]} />
+      {(m.lignes as R[]).filter((r) => (r.blocages ?? []).length).map((r) => (
+        <Note key={r.id} tone="warn">Publication bloquée : {(r.blocages as string[]).join(" · ")}</Note>
+      ))}
       {!m.operationnelle && <p className="mt-1 text-xxs text-muted">Tant que ces étapes ne sont pas faites, les missions des AI Employees ne sont pas opérationnelles.</p>}
     </Section>
   );
@@ -298,6 +324,7 @@ function BusinessCockpit({ wid }: { wid: string }) {
 
 export function WorkspaceFactory({ wid, tab }: { wid: string; tab: FactoryTab }) {
   const [n, setN] = useState(0);
+  const [buildTab, setBuildTab] = useState(0);   // Recette UX : « Ouvrir Versions et activation » bascule sur Build & Deploy
   const f = useApi(() => api.get<R>(`workspaces/${enc(wid)}/factory`), [wid, n]);
   const reload = () => setN(n + 1);
   const d = f.data as R | null;
@@ -309,10 +336,17 @@ export function WorkspaceFactory({ wid, tab }: { wid: string; tab: FactoryTab })
     return <Note>EIA Factory non initialisée : onglet BUILD{d.proprietaire ? "" : " (propriétaire du Workspace)"}.</Note>;
   }
   const view = (initialTab: number) => (
-    <AiWorkforceView key={`${tab}-${n}`} planId={d.factory_id} embedded initialTab={initialTab} onChanged={reload}
+    <AiWorkforceView key={`${tab}-${n}-${initialTab}`} planId={d.factory_id} embedded initialTab={initialTab} onChanged={reload}
       prelude={<Note>Domaine du Workspace : {(d.sources as string[]).join(", ")}</Note>} />
   );
-  if (tab === "BUILD") return <><Steps d={d} reload={reload} /><GoLive m={d.mise_en_service ?? null} />{d.etapes?.[1]?.statut === "fait" && view(0)}</>;
+  if (tab === "BUILD") return (
+    <>
+      <Steps d={d} reload={reload} />
+      <GoLive m={d.mise_en_service ?? null} wid={wid} name={String(d.nom ?? "")}
+        onActivate={() => { setBuildTab(3); window.setTimeout(() => document.getElementById("ws-aiwf")?.scrollIntoView({ behavior: "smooth" }), 50); }} />
+      {d.etapes?.[1]?.statut === "fait" && <div id="ws-aiwf">{view(buildTab)}</div>}
+    </>
+  );
   if (!d.workforce) return <Note>AI Workforce non construite : onglet BUILD, étapes Discovery puis AI Workforce Architecture.</Note>;
   if (tab === "WORK") {
     const live = d.mise_en_service as R | null;

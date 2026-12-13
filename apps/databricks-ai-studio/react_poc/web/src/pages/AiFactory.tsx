@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { DataTable, Note, PageHeader, Section, Status, useApi } from "@/components/common/kit";
 import { Card, CardContent } from "@/components/ui/card";
 import { api } from "@/lib/api";
-import { usePageContext } from "@/lib/store";
+import { usePageContext, useStore } from "@/lib/store";
 
 type Row = Record<string, unknown>;
 type Lien = { titre: string; route: string; detail: string };
@@ -12,8 +12,8 @@ type Lien = { titre: string; route: string; detail: string };
 const GROUPES: { titre: string; accent: "green" | "purple" | "orange" | "ink"; liens: Lien[] }[] = [
   { titre: "Concevoir", accent: "green", liens: [
     { titre: "AI Employee Builder", route: "/transform/maker/agents", detail: "Créer ou modifier un AI Employee, le tester puis le soumettre." },
-    { titre: "AI Workforce Builder", route: "/transform/plans", detail: "Choisir un plan de transformation, puis ouvrir son AI Workforce (liste ci-dessous)." },
-    { titre: "EIA Factory", route: "/transform/eia-factory", detail: "Organisation des équipes d'agents (Data Mesh et Agent Mesh)." },
+    { titre: "AI Workforce", route: "/transform/eia-factory", detail: "Assembler, organiser et tester les AI Teams (Team Designer, Mes équipes)." },
+    { titre: "Nouveau Workspace", route: "/workspaces/new", detail: "Créer un Workspace puis générer son AI Workforce dans l'EIA Factory (onglet BUILD)." },
     { titre: "Tool Builder", route: "/transform/maker/tools", detail: "Concevoir, tester et publier les outils des agents." },
     { titre: "Flux Builder", route: "/transform/maker/flux", detail: "Flux et automatisations." },
     { titre: "Business Skills", route: "/transform/skills", detail: "Catalogue des compétences métier." },
@@ -36,10 +36,30 @@ const GROUPES: { titre: string; accent: "green" | "purple" | "orange" | "ink"; l
 export function AiFactory() {
   usePageContext({ page: "AI Factory" }, ["Comment publier un AI Employee ?", "Ouvrir l'AI Workforce d'un plan"]);
   const plans = useApi(() => api.get<{ plans: Row[] }>("transformation/plans"));
+  const { shell } = useStore();
+  const wss = (shell?.workspaces ?? []).filter((w) => w.statut !== "archive");
   return (
     <div>
       <PageHeader crumbs={[{ label: "Accueil", to: "/" }, { label: "AI Factory" }]} title="AI Factory"
         subtitle="Tous les liens utiles pour concevoir, tester, publier et piloter les AI Employees et les AI Workforces." />
+      {/* Recette UX (SC02) : l'EIA Factory se lance depuis le Workspace (onglet BUILD), pas depuis un plan. */}
+      <Section title="EIA Factory de vos Workspaces" accent="green">
+        <DataTable rows={wss as unknown as Row[]} empty="Aucun Workspace : créez-en un." columns={[
+          { key: "nom", label: "Workspace" },
+          { key: "domaine", label: "Domaine" },
+          { key: "workspace_id", label: "Ouvrir", render: (r) => {
+            const w = `/workspaces/${encodeURIComponent(String(r.workspace_id))}`;
+            return (
+              <span className="flex gap-3">
+                <Link className="underline" to={`${w}?tab=BUILD`}>EIA Factory (BUILD)</Link>
+                <Link className="underline" to={`${w}?tab=WORK`}>WORK</Link>
+                <Link className="underline" to={`${w}?tab=MANAGE`}>MANAGE</Link>
+                <Link className="underline" to={`${w}?tab=GROW`}>GROW</Link>
+              </span>
+            );
+          } },
+        ]} />
+      </Section>
       {GROUPES.map((g) => (
         <Section key={g.titre} title={g.titre} accent={g.accent}>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -56,8 +76,8 @@ export function AiFactory() {
           </div>
         </Section>
       ))}
-      <Section title="AI Workforce par plan" accent="ink">
-        <Note>L'AI Workforce se construit à partir du découpage validé d'un plan de transformation.</Note>
+      <Section title="AI Workforce par plan (historique, hors Workspace)" accent="ink">
+        <Note>Plans créés avant les Workspaces autonomes (référence). Pour un nouveau domaine, passez par un Workspace.</Note>
         <Status loading={plans.loading} error={plans.error} />
         {plans.data && (
           <DataTable rows={plans.data.plans} empty="Aucun plan de transformation." columns={[

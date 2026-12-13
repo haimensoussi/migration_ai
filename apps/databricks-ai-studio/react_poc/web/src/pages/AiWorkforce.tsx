@@ -391,8 +391,13 @@ function BuildTab({ x }: { x: X }) {
     <>
       <Section title="3 · Construire" accent="ink">
         <Assessment pid={x.pid} />
-        <p className="mt-2 text-xs">La construction crée les agents et les équipes en brouillon avec les contrôles existants (AG09), dans l'onglet{" "}
-          <Link className="underline" to={`/transform/plans/${x.pid}`}>Deployment du Transformation Center</Link>. La publication reste une décision d'administrateur.</p>
+        {x.prelude ? (
+          /* Recette UX : dans un Workspace, ne jamais renvoyer vers le plan technique (contexte perdu). */
+          <p className="mt-2 text-xs">La construction crée les AI Employees et les AI Teams en brouillon (bouton « Construire les AI Employees » de l'EIA Factory du Workspace, au-dessus). La publication reste une décision d'administrateur : voir « Mise en service ».</p>
+        ) : (
+          <p className="mt-2 text-xs">La construction crée les agents et les équipes en brouillon avec les contrôles existants (AG09), dans l'onglet{" "}
+            <Link className="underline" to={`/transform/plans/${x.pid}`}>Deployment du Transformation Center</Link>. La publication reste une décision d'administrateur.</p>
+        )}
       </Section>
       <VersionsPanel x={x} />
       <AutopilotPanel x={x} />

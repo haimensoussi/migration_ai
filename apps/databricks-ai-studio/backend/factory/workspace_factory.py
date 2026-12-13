@@ -142,7 +142,8 @@ def discover(tc, plan_id: str, user: str, sources: Any, run: Callable[[str, str,
             "liens": len(merged.get("liens_probables") or []), "constats": len(merged.get("constats") or [])}
 
 
-def go_live(arch: dict | None, team_status: dict[str, str], *, owner: bool, team_admin: bool) -> dict:
+def go_live(arch: dict | None, team_status: dict[str, str], *, owner: bool, team_admin: bool,
+            blockers: dict[str, list[str]] | None = None) -> dict:
     """B — Mise en service : étapes restantes, responsable, validation requise et droit d'agir de l'utilisateur.
 
     Lecture seule : chaque ligne renvoie vers l'action existante (aucune n'est déclenchée ici). Les validations ne
@@ -172,7 +173,11 @@ def go_live(arch: dict | None, team_status: dict[str, str], *, owner: bool, team
         out.append({"id": key, "titre": title, "etat": etat, "responsable": who,
                     "peut_agir": bool(can and etat == "a_faire"), "validation": action,
                     "equipes": [{"handle": t.get("handle"), "statut": team_status.get(t["team_id"], "inconnu")}
-                                for t in teams] if key == "publication" else []})
+                                for t in teams] if key == "publication" else [],
+                    # Recette UX (SC05) : prérequis réels de la publication (AI Employees publiés, test multi-agents),
+                    # lus sur les contrôles existants (teams.publish_errors, team_testing.publish_ready).
+                    "blocages": [b for t in teams for b in (blockers or {}).get(t["team_id"], [])]
+                    if key == "publication" and not done else []})
         blocked = blocked or not done
     return {"lignes": out, "operationnelle": all(r["etat"] == "fait" for r in out),
             "reste": [r["titre"] for r in out if r["etat"] != "fait"]}

@@ -198,6 +198,9 @@ export function MyTeamsPanel() {
             {team.Statut !== "archive" && <Button size="sm" variant="danger" disabled={act.busy} onClick={() => setStatus("archive")}>Archiver</Button>}
             {mine.data?.administrateur && team.Statut !== "publie" && <Button size="sm" disabled={act.busy} onClick={() => setStatus("publie")}>Publier (administrateur)</Button>}
           </div>
+          {!mine.data?.administrateur && team.Statut !== "publie" && (
+            <p className="mt-1 text-xxs text-muted">Publication bloquée pour vous : elle est décidée par un administrateur des équipes (test multi-agents réussi exigé). Transmettez-lui l'appel @{txt(team.Appel).replace(/^@/, "")}.</p>
+          )}
           {act.feedback}
           <Status loading={hist.loading} error={hist.error} />
           {hist.data && hist.data.historique.length > 0 && <DataTable rows={hist.data.historique} columns={autoColumns(hist.data.historique)} />}

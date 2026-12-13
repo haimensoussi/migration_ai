@@ -86,12 +86,18 @@ def dimensions(workspace: dict, plans: list[dict], *, n4_configure: bool = False
         no_plan = "EIA Factory du Workspace non initialisée : onglet BUILD."
         no_wf = "AI Workforce non construite : onglet BUILD (Discovery puis AI Workforce Architecture)."
         grow_route = f"{base}?tab=GROW"     # F : GROW s'ouvre dans le Workspace (route /grow conservée, plus liée ici)
+        # Recette UX : chaque module s'ouvre dans l'onglet qui le porte (WORK, MANAGE), pas dans BUILD.
+        work_route = f"{base}?tab=WORK" if main else None
+        manage_route = f"{base}?tab=MANAGE" if main else None
+        team_route = f"{base}?tab=BUILD"
     else:
         grow_route = "/grow"
         wf_route = f"/transform/plans/{main['plan_id']}/workforce" if main else None
         plan_route = f"/transform/plans/{main['plan_id']}" if main else "/transform/plans"
         no_plan = "Aucun plan de transformation ne partage les sources de ce Workspace : créez-en un dans l'EIA Factory."
         no_wf = "WorkforceSpec V2 non construite : onglet Build & Deploy de l'EIA Factory."
+        work_route = manage_route = wf_route
+        team_route = "/transform/eia-factory"
     nsrc, org = len(workspace.get("sources") or []), bool(workspace.get("org_ref"))
     actif = bool(wf and wf.get("statut") == "active")
     valides = (wf or {}).get("objectifs_valides", 0)
@@ -103,7 +109,7 @@ def dimensions(workspace: dict, plans: list[dict], *, n4_configure: bool = False
            "Transformation Center, AiWorkforce (MIG07)"),
         _m("BUILD02", "AI Employee Builder", "/transform/maker/agents", "disponible",
            f"{wf['employes']} AI Employees dans la WorkforceSpec" if wf else "Agent Builder existant", "Agent Builder, templates AG"),
-        _m("BUILD03", "AI Team Builder", "/resources/teams", "disponible",
+        _m("BUILD03", "AI Workforce", team_route, "disponible",
            f"{wf['equipes']} équipe(s), {wf['managers']} AI Manager(s)" if wf else "Team Builder existant", "Team Builder"),
         _m("BUILD04", "Knowledge Center", "/resources/knowledge", "disponible", "Collections, recherche, citations",
            "Knowledge Center"),
@@ -117,9 +123,9 @@ def dimensions(workspace: dict, plans: list[dict], *, n4_configure: bool = False
            if wf else no_wf, "workforce_versions (MIG01)"),
     ]
     work = [
-        _m("WORK01", "AI Workforce", wf_route, "disponible" if (wf or org) else "a_configurer",
+        _m("WORK01", "AI Workforce", work_route, "disponible" if (wf or org) else "a_configurer",
            "Organigramme et Agent Mesh" if (wf or org) else "Organisation non générée", "OrgChart (MIG07), Agent Mesh"),
-        _m("WORK02", "AI Employee Profile", wf_route, "disponible" if wf else "a_configurer",
+        _m("WORK02", "AI Employee Profile", work_route, "disponible" if wf else "a_configurer",
            "Fiche de poste, expertise, autonomie" if wf else no_wf, "EmployeeCard (MIG07)"),
         _m("WORK03", "Mission Center", "/run/missions", "disponible",
            f"{wf['missions']} mission(s) dans la WorkforceSpec" if wf else "Missions EIA", "Mission Contracts, Autopilot"),
@@ -136,9 +142,9 @@ def dimensions(workspace: dict, plans: list[dict], *, n4_configure: bool = False
     manage = [
         _m("MANAGE01", "Business Cockpit", None, "disponible" if org else "a_configurer",
            "KPI réels calculés avec vos droits" if org else "Organisation non liée : KPI indisponibles", "cockpits.business_cockpit"),
-        _m("MANAGE02", "Business Objectives", wf_route, "disponible" if wf else "a_configurer",
+        _m("MANAGE02", "Business Objectives", manage_route, "disponible" if wf else "a_configurer",
            f"{wf['objectifs_saisis']} objectif(s) saisi(s), {valides} validé(s)" if wf else no_wf, "objectives (MIG04)"),
-        _m("MANAGE03", "HAKIM Autopilot", wf_route, "disponible" if wf and not autopilot_cond else ("partiel" if wf else "a_configurer"),
+        _m("MANAGE03", "HAKIM Autopilot", manage_route, "disponible" if wf and not autopilot_cond else ("partiel" if wf else "a_configurer"),
            ("Prêt à surveiller les objectifs validés" if not autopilot_cond else "Prérequis : " + ", ".join(autopilot_cond))
            if wf else no_wf, "autopilot (MIG05-06)"),
         _m("MANAGE04", "Decision Center", "/run/decisions", "disponible", "Décisions, justifications, validations", "Decision Center"),

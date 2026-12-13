@@ -2,6 +2,7 @@
  *  equipes concues, et Team Designer (modes IA, manuel, modele) avec test multi-agents. Aucune mise en service tacite. */
 import { ArrowDown, ArrowUp, Check, Play, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { DataTable, Note, PageHeader, Section, StatutBadge, Status, useAction, useApi } from "@/components/common/kit";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
@@ -51,7 +52,8 @@ type Org = { agents: Record<string, OrgAgent>; equipes: Row[]; a_venir: Row[]; u
 export function EiaFactory() {
   usePageContext({ page: "EIA Factory" }, ["Quels KPI candidats ressortent de la découverte ?", "Propose un organigramme d'agents"]);
   const f = useApi(() => api.get<Factory>("eia/factory"));
-  const [tab, setTab] = useState("1. Découverte");
+  const [sp] = useSearchParams();   // Recette UX : ?tab=Mes équipes ouvre directement l'onglet demandé
+  const [tab, setTab] = useState(sp.get("tab") || "1. Découverte");
   const [plan, setPlan] = useState("");
   const [out, setOut] = useState<RunOut | null>(null);
   const [params, setParams] = useState({ team_id: "", nom: "", description: "", objectifs: "" });

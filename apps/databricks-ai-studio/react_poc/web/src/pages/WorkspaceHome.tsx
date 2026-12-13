@@ -28,7 +28,12 @@ const ETAT: Record<WsModule["etat"], { label: string; dot: string }> = {
 };
 
 // A3 : modules affichés DANS l'onglet (composants existants filtrés côté serveur) ; les autres gardent le contexte.
-const IN_TAB: Record<string, string> = { WORK03: "Missions", WORK07: "Actions", MANAGE04: "Décisions" };
+const IN_TAB: Record<string, string> = {
+  WORK03: "Missions", WORK04: "Business Deliverables", WORK05: "Activity Center", WORK07: "Actions",
+  MANAGE01: "Business Cockpit", MANAGE04: "Décisions", MANAGE05: "Workforce Performance",
+};
+// Recette UX : les pages complètes restent ouvrables depuis la carte (contexte Workspace conservé).
+const FULL_PAGE: Record<string, string> = { WORK03: "/run/missions", WORK07: "/run/actions", MANAGE04: "/run/decisions" };
 const inWorkspace = (route: string, wid: string, tab: WsTab, name: string) =>
   route.startsWith("/workspaces/")
     ? route
@@ -60,6 +65,9 @@ function DimensionPanel({ data, tab, wid, name }: { data: WsDimensions | null; t
                 <p>{m.detail}</p>
                 <p className="text-xxs text-muted">Réutilise : {m.reutilise}</p>
                 {IN_TAB[m.id] && <p className="text-xxs">Affiché dans cet onglet : {IN_TAB[m.id]}</p>}
+                {FULL_PAGE[m.id] && (
+                  <Link to={inWorkspace(FULL_PAGE[m.id], wid, tab, name)} className="text-xxs underline">Ouvrir la page complète</Link>
+                )}
               </CardContent>
             </Card>
           );
@@ -167,9 +175,18 @@ export default function WorkspaceHome() {
   const [outils, setOutils] = useState(false);       // couches de l'organigramme : managers + agents (+ outils)
   const [error, setError] = useState("");
   const [computing, setComputing] = useState(false);
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const initial = params.get("tab");
-  const [tab, setTab] = useState<WsTab>((WS_TABS as readonly string[]).includes(initial ?? "") ? (initial as WsTab) : "WORK");
+  const [tab, setTabState] = useState<WsTab>((WS_TABS as readonly string[]).includes(initial ?? "") ? (initial as WsTab) : "WORK");
+  // Recette UX : l'onglet suit ?tab= (liens internes, fil d'Ariane, retour arrière du navigateur).
+  useEffect(() => {
+    const t = params.get("tab");
+    if (t && (WS_TABS as readonly string[]).includes(t)) setTabState(t as WsTab);
+  }, [params]);
+  const setTab = (t: WsTab) => {
+    setTabState(t);
+    setParams((p) => { const n = new URLSearchParams(p); n.set("tab", t); return n; });
+  };
   const [wsDims, setDims] = useState<WsDimensions | null>(null);
 
   const node = mesh?.nodes.find((n) => n.id === selected) ?? null;
@@ -405,8 +422,8 @@ export default function WorkspaceHome() {
             <CardContent className="divide-y divide-hair">
               {[
                 { label: "Sources de données", value: home.sources.length, icon: Database, to: null, title: home.sources.join("\n") },
-                { label: "AI Employees", value: home.dimensions["Intelligence"]?.valeur, icon: Bot, to: "/resources/agents", title: "" },
-                { label: "AI Teams", value: home.dimensions["Collaboration"]?.valeur, icon: Users, to: "/resources/teams", title: "" },
+                { label: "AI Employees", value: home.dimensions["Intelligence"]?.valeur, icon: Bot, to: inWorkspace("/resources/agents", id, tab, b?.nom ?? ""), title: "" },
+                { label: "AI Teams", value: home.dimensions["Collaboration"]?.valeur, icon: Users, to: inWorkspace("/resources/teams", id, tab, b?.nom ?? ""), title: "" },
                 { label: "Capacités activées", value: home.capacites.length, icon: Puzzle, to: null, title: home.capacites.join("\n") },
               ].map((r) => {
                 const Icon = r.icon;

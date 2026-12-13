@@ -445,7 +445,24 @@ def workspace_factory(wid: str, sess: H.UserSession = Depends(session)):
         team_admin = bool(H.team_repository().is_admin(sess.email))
     except Exception:  # noqa: BLE001 - registre illisible : publication affichée « inconnu »
         team_status, team_admin = {}, False
-    live = WF.go_live(arch, team_status, owner=owner, team_admin=team_admin) if arch else None
+    blockers: dict[str, list[str]] = {}
+    try:                                   # Recette UX (SC05) : prérequis de publication, contrôles existants (lecture)
+        from backend import teams as T
+        from backend.runtime.team_testing import publish_ready
+        trepo = H.team_repository()
+        mine = {t["team_id"] for t in ((arch or {}).get("deployment") or {}).get("equipes") or [] if t.get("team_id")}
+        agents = trepo.agents.list_agents()
+        for t in trepo.list_teams(include_archived=True):
+            if t["team_id"] in mine and t.get("status") != "publie":
+                errs = list(T.publish_errors(T.normalize(t), agents))
+                if trepo.require_test:
+                    okt, why = publish_ready(trepo.test_history(t["team_id"]), t)
+                    if not okt:
+                        errs.append(why)
+                blockers[t["team_id"]] = errs
+    except Exception:  # noqa: BLE001 - contrôles illisibles : aucun blocage inventé
+        blockers = {}
+    live = WF.go_live(arch, team_status, owner=owner, team_admin=team_admin, blockers=blockers) if arch else None
     return ok({"mise_en_service": live, "workspace_id": m.workspace_id, "nom": m.name, "domaine": m.domain, "sources": list(m.sources),
                "factory_id": plan["plan_id"] if plan else None, "connexion": tech.get("connexion"),
                "proprietaire": sess.is_admin() or (m.owner or "").lower() == sess.email.lower(),

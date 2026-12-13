@@ -9,7 +9,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { usePageContext } from "@/lib/store";
 import { AgentCompletion, FluxCompletion, MentionPanel, ToolRestorePanel } from "@/pages/CompletionPanels";
-import { FluxHistoryPanel } from "@/pages/PartialPanels";
+import { FluxHistoryPanel, MyTeamsPanel } from "@/pages/PartialPanels";
 
 type Row = Record<string, unknown>;
 const HOME = { label: "Accueil", to: "/" };
@@ -264,6 +264,9 @@ export function PublicationValidation() {
           <Section title="Historique" accent="ink"><DataTable rows={data.historique} columns={autoColumns(data.historique, 8)} /></Section>
         </>
       )}
+      {/* Recette UX (SC05/SC16) : la publication des AI Teams (AI Workforce) se décide ici aussi ; bouton Publier réservé à l'administrateur, test réussi exigé par l'API. */}
+      <Note>Publication des AI Teams : sélectionnez une équipe. Seul un administrateur des équipes peut publier ; sinon, la ligne indique qui doit intervenir.</Note>
+      <MyTeamsPanel />
     </div>
   );
 }
