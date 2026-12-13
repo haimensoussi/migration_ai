@@ -611,6 +611,11 @@ def team_create(body: TeamCreate, sess: H.UserSession = Depends(session)):
     unknown = [m for m in data["members"] + ([data["lead_agent_id"]] if data["lead_agent_id"] else []) if m not in visible]
     if unknown:
         raise HTTPException(400, f"Agents inconnus ou non accessibles : {', '.join(unknown)}.")
+    if data["lead_agent_id"] and not trepo.is_admin(sess.email):
+        # TeamRepository._sync_lead modifie le chef (outils, statut) : jamais l'agent d'un autre propriétaire
+        lead = next((a for a in sess.agents() if a["agent_id"] == data["lead_agent_id"]), {})
+        if lead.get("owner") != sess.email:
+            raise HTTPException(400, "Chef d'équipe : choisissez l'un de vos agents, ou créez un chef prérempli.")
     try:
         if body.creer_chef and not body.lead_agent_id:
             data["lead_agent_id"] = trepo.create_lead(data, sess.email)
@@ -620,6 +625,8 @@ def team_create(body: TeamCreate, sess: H.UserSession = Depends(session)):
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
     sess.teams(force=True)
+    if body.creer_chef:
+        sess.agents(force=True)            # le chef prérempli vient d'être créé : noms à jour dans les vues
     return ok({"team_id": tid, "statut": "brouillon", "chef": data["lead_agent_id"],
                "message": "Équipe enregistrée en brouillon. Testez-la dans Team Designer avant de demander sa publication."})
 

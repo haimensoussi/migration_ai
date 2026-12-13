@@ -50,6 +50,8 @@ def test_writes_reuse_team_repository_rules():
     assert "trepo.set_status(team_id, body.statut, sess.email)" in st and "403" in st
     cr = src.split("def team_create", 1)[1].split("\n@router", 1)[0]
     assert "trepo.save(" in cr and "create_lead" in cr and "non accessibles" in cr
+    # _sync_lead modifie le chef : jamais l'agent d'un autre propriétaire (hors administrateur) ; cache des agents rafraîchi
+    assert 'lead.get("owner") != sess.email' in cr and "sess.agents(force=True)" in cr
     fh = src.split("def flux_history", 1)[1]
     assert "user_name = :u" in fh                       # appels des autres visibles seulement pour un administrateur
 
