@@ -36,9 +36,20 @@ def ok(v: Any) -> JSONResponse:
 
 def session(request: Request) -> H.UserSession:
     try:
-        return H.session_for(request.headers)
+        sess = H.session_for(request.headers)
     except H.UserAuthMissing as e:
         raise HTTPException(401, str(e)) from e
+    from react_poc.api import ws_scope              # E : Workspace invisible pour un non-membre (404)
+    ws_scope.guard(sess, str(request.path_params.get("wid") or request.query_params.get("workspace") or ""))
+    return sess
+
+
+def _mine(sess: H.UserSession, rows: list[dict]) -> list[dict]:
+    """E : Workspaces dont l'utilisateur est membre (ou tous pour un administrateur)."""
+    from backend.factory import workspace_members as WM
+    svc = H.factory_service()
+    keep = {m.workspace_id for m in WM.visible(svc.engine.store.manifests.values(), sess.email, sess.is_admin())}
+    return [r for r in rows if r.get("workspace_id") in keep]
 
 
 def _service():
@@ -90,7 +101,7 @@ def shell(sess: H.UserSession = Depends(session)):
     from react_poc.api.shell_model import ACTIONS
     try:
         workspaces = [{"workspace_id": w["workspace_id"], "nom": w["nom"], "domaine": w["domaine"], "statut": w["statut"]}
-                      for w in H.factory_service().workspaces()]
+                      for w in _mine(sess, H.factory_service().workspaces())]
         error = ""
     except Exception as e:  # noqa: BLE001 - le shell s'affiche meme si la Factory est indisponible
         workspaces, error = [], f"Workspace Factory indisponible : {e}"
@@ -107,7 +118,7 @@ def shell(sess: H.UserSession = Depends(session)):
 def search(q: str = "", sess: H.UserSession = Depends(session)):
     from react_poc.api.shell_model import search_hits
     svc, _ = _service()
-    hits = search_hits(q, svc.workspaces(), _visible(sess.agents(), sess.email), _visible(sess.teams(), sess.email),
+    hits = search_hits(q, _mine(sess, svc.workspaces()), _visible(sess.agents(), sess.email), _visible(sess.teams(), sess.email),
                        _visible_tools(sess.email))
     routes = {"views/agent_catalog.py": "/resources/agents", "views/equipes.py": "/resources/teams",
               "views/tool_catalog.py": "/resources/tools"}
@@ -123,6 +134,8 @@ def factory(sess: H.UserSession = Depends(session)):
     from backend.factory import portal_model as PM
     svc, reg = _service()
     home = PM.factory_home(svc, lambda ref: reg.known(ref))
+    mine = {w["workspace_id"] for w in _mine(sess, svc.workspaces())}
+    home["cartes"] = [c for c in home["cartes"] if c.get("workspace_id") in mine or not c.get("workspace_id")]
     counts = {"Workspaces": len(home["cartes"])}
     for label, fn in (("Agents", lambda: len(sess.agents())), ("\u00c9quipes", lambda: len(sess.teams())),
                       ("Outils", lambda: len(H.cached_tools()))):
@@ -132,7 +145,7 @@ def factory(sess: H.UserSession = Depends(session)):
             pass
     names = {w["workspace_id"]: w["nom"] for w in svc.workspaces()}
     events = [{"date": j[0], "workspace": names.get(j[1], j[1]), "action": j[2], "detail": j[3]}
-              for j in reversed(svc.engine.store.journal)][:8]
+              for j in reversed(svc.engine.store.journal) if j[1] in mine][:8]
     return ok({"cartes": home["cartes"], "kpis": [{"libelle": k, "valeur": v} for k, v in home["kpis"]],
                "ressources": counts, "activites": events})
 
@@ -411,13 +424,14 @@ def factory_connections(sess: H.UserSession = Depends(session)):
 def _factory_ctx(sess: H.UserSession, wid: str):
     from backend.factory import workspace_factory as WF
     from react_poc.api.migration_routes import _eia_repo
+    from react_poc.api import ws_scope
     svc, _ = _service()
     m = _manifest(svc, wid)
     tc = H.transformation_service()
-    plan = WF.technical_plan(tc.plan_contexts(sess.email, sess.is_admin()), m.workspace_id)
+    plan = ws_scope.technical_plan(sess, m)         # E : lisible par tout membre du Workspace
     arch = None
     if plan:
-        plan = tc.get(plan["plan_id"], sess.email, sess.is_admin())
+        plan = tc.get(plan["plan_id"], sess.email, True)
         try:
             arch = _eia_repo(sess).current_architecture(plan["plan_id"])
         except Exception:  # noqa: BLE001 - table absente : pas encore d'architecture
@@ -425,9 +439,80 @@ def _factory_ctx(sess: H.UserSession, wid: str):
     return m, tc, plan, arch
 
 
-def _factory_owner(sess: H.UserSession, m) -> None:
-    if not (sess.is_admin() or (m.owner or "").lower() == sess.email.lower()):
-        raise HTTPException(403, "EIA Factory du Workspace : r\u00e9serv\u00e9e au propri\u00e9taire ou \u00e0 un administrateur.")
+def _factory_owner(sess: H.UserSession, m, action: str = "valider") -> str:
+    """E : droit d'agir selon le rôle dans le Workspace (par défaut : propriétaire ou administrateur)."""
+    from react_poc.api import ws_scope
+    return ws_scope.require(sess, m, action)
+
+
+# --- E : membres du Workspace (propriétaire, contributeur, lecteur) -------------------------------------------------
+class MemberBody(BaseModel):
+    email: str
+    role: str = "lecteur"
+
+
+def _members_view(sess: H.UserSession, m) -> dict:
+    from backend.factory import workspace_members as WM
+    from react_poc.api import ws_scope
+    r = ws_scope.role(sess, m)
+    return {"workspace_id": m.workspace_id, "mon_role": r, "droits": WM.rights(r), "roles": list(WM.ROLES),
+            "libelles": WM.LABELS, "membres": [{**x, "libelle": WM.LABELS.get(x["role"], x["role"])} for x in WM.members(m)],
+            "note": "Un rôle n'ouvre aucun accès aux données : chacun lit les sources avec ses propres droits."}
+
+
+@app.get("/api/workspaces/{wid}/members")
+def workspace_members(wid: str, sess: H.UserSession = Depends(session)):
+    svc, _ = _service()
+    return ok(_members_view(sess, _manifest(svc, wid)))
+
+
+@app.post("/api/workspaces/{wid}/members")
+def workspace_member_set(wid: str, body: MemberBody, sess: H.UserSession = Depends(session)):
+    """E : le propriétaire (ou un administrateur) ajoute un membre ou change son rôle ; tracé dans le journal."""
+    from backend.factory import workspace_members as WM
+    svc, _ = _service()
+    m = _manifest(svc, wid)
+    _factory_owner(sess, m, "gerer_membres")
+    try:
+        cfg = WM.with_member(m, body.email, body.role)
+    except WM.MemberError as e:
+        raise HTTPException(400, str(e)) from e
+    before = dict(m.config).get(WM.PREFIX + body.email.strip().lower())
+    action = "membre_role" if before else "membre_ajout"
+    svc.engine.store.save(m.evolve(config=cfg), action,
+                          f"{body.email.strip().lower()} : {WM.LABELS[body.role]} (par {sess.email})")
+    _forget_ws(sess, m.workspace_id)
+    return ok(_members_view(sess, svc.find(m.workspace_id)))
+
+
+class MemberRemove(BaseModel):
+    email: str
+
+
+@app.post("/api/workspaces/{wid}/members/remove")
+def workspace_member_remove_post(wid: str, body: MemberRemove, sess: H.UserSession = Depends(session)):
+    """E : même action que DELETE, pour le client web (api.post)."""
+    return workspace_member_remove(wid, body.email, sess)
+
+
+@app.delete("/api/workspaces/{wid}/members/{email}")
+def workspace_member_remove(wid: str, email: str, sess: H.UserSession = Depends(session)):
+    from backend.factory import workspace_members as WM
+    svc, _ = _service()
+    m = _manifest(svc, wid)
+    _factory_owner(sess, m, "gerer_membres")
+    try:
+        cfg = WM.without_member(m, email)
+    except WM.MemberError as e:
+        raise HTTPException(400, str(e)) from e
+    svc.engine.store.save(m.evolve(config=cfg), "membre_retrait", f"{email.strip().lower()} (par {sess.email})")
+    _forget_ws(sess, m.workspace_id)
+    return ok(_members_view(sess, svc.find(m.workspace_id)))
+
+
+def _forget_ws(sess: H.UserSession, wid: str) -> None:
+    from react_poc.api import ws_scope
+    ws_scope.forget(sess, wid)
 
 
 @app.get("/api/workspaces/{wid}/factory")
@@ -463,7 +548,10 @@ def workspace_factory(wid: str, sess: H.UserSession = Depends(session)):
     except Exception:  # noqa: BLE001 - contrôles illisibles : aucun blocage inventé
         blockers = {}
     live = WF.go_live(arch, team_status, owner=owner, team_admin=team_admin, blockers=blockers) if arch else None
-    return ok({"mise_en_service": live, "workspace_id": m.workspace_id, "nom": m.name, "domaine": m.domain, "sources": list(m.sources),
+    from backend.factory import workspace_members as WM
+    from react_poc.api import ws_scope
+    my_role = ws_scope.role(sess, m)
+    return ok({"mon_role": my_role, "droits": WM.rights(my_role), "mise_en_service": live, "workspace_id": m.workspace_id, "nom": m.name, "domaine": m.domain, "sources": list(m.sources),
                "factory_id": plan["plan_id"] if plan else None, "connexion": tech.get("connexion"),
                "proprietaire": sess.is_admin() or (m.owner or "").lower() == sess.email.lower(),
                "decouverte": {"date": d.get("date"), "perimetre": d.get("perimetre"),
@@ -483,7 +571,7 @@ def workspace_factory_init(wid: str, body: FactoryInit, sess: H.UserSession = De
     """Crée (une fois) le plan technique du Workspace : aucun plan existant n'est réutilisé."""
     from backend.factory import workspace_factory as WF
     m, tc, _, _ = _factory_ctx(sess, wid)
-    _factory_owner(sess, m)
+    _factory_owner(sess, m, "initialiser")
     try:
         plan, created = WF.ensure_plan(tc, m, sess.email, tc.plan_contexts(sess.email, sess.is_admin()),
                                        body.connexion, H.active_connections())
@@ -500,15 +588,16 @@ def workspace_factory_discover(wid: str, sess: H.UserSession = Depends(session))
     from backend import transformation as T
     from backend.factory import workspace_factory as WF
     m, tc, plan, _ = _factory_ctx(sess, wid)
-    _factory_owner(sess, m)
+    _factory_owner(sess, m, "discovery")             # E : contributeur autorisé
     if not plan:
         raise HTTPException(400, "Initialisez d'abord l'EIA Factory du Workspace.")
-    dp = sess.providers().data
+    dp = sess.providers().data                      # lecture avec les droits de l'utilisateur qui lance
 
     def run(cat: str, sch: str, tables: list[str]) -> dict:
         return T.discover(T.provider_lister(dp), dp, cat, sch, prefix=None, tables=tables, tags=T.provider_tags(dp))
     try:
-        out = WF.discover(tc, plan["plan_id"], sess.email, m.sources, run)    # propriétaire du plan (règle du Core)
+        # moteur détenu par le propriétaire du Workspace (règle du Core) ; un contributeur l'alimente par délégation
+        out = WF.discover(tc, plan["plan_id"], plan.get("owner") or sess.email, m.sources, run)
     except (WF.FactoryError, T.TransformationError) as e:
         raise HTTPException(400, str(e)) from e
     except Exception as e:  # noqa: BLE001 - droits ou entrepot indisponibles : message explicite

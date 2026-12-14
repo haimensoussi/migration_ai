@@ -50,10 +50,34 @@ def _svc():
     return _do("Transformation Center indisponible", H.transformation_service)
 
 
-def _plan(sess: H.UserSession, pid: str, owner: bool = False) -> dict:
-    p = _do("Lecture du plan impossible", lambda: _svc().get(pid, sess.email, sess.is_admin()))
+def _ws_role(sess: H.UserSession, p: dict) -> tuple[str | None, Any]:
+    """E : rôle de l'utilisateur dans le Workspace auquel appartient le moteur technique (None si aucun)."""
+    from react_poc.api import ws_scope
+    wid = str((p.get("context") or {}).get("workspace_id") or "")
+    if not wid:
+        return None, None
+    try:
+        m = H.factory_service().find(wid)
+    except Exception:  # noqa: BLE001
+        return None, None
+    return (ws_scope.role(sess, m), m) if m is not None else (None, None)
+
+
+def _plan(sess: H.UserSession, pid: str, owner: bool = False, allow: str = "") -> dict:
+    """Lecture : propriétaire, administrateur ou membre du Workspace du moteur (E).
+    Écriture (owner=True) : propriétaire ; un rôle du Workspace autorisé pour `allow` (ex. architecture) aussi."""
+    from backend.factory import workspace_members as WM
+    try:
+        p = _svc().get(pid, sess.email, sess.is_admin())
+    except Exception as first:  # noqa: BLE001 - non propriétaire : membre du Workspace ?
+        p = _do("Lecture du plan impossible", lambda: _svc().get(pid, sess.email, True))
+        if _ws_role(sess, p)[0] is None:
+            raise HTTPException(400, str(first)) from first
     if owner and (p.get("owner") or "").lower() != sess.email.lower():
-        raise HTTPException(403, "Seul le propri\u00e9taire du plan le modifie et d\u00e9cide.")
+        role, _m = _ws_role(sess, p)
+        if not (allow and WM.can(role, allow)):
+            raise HTTPException(403, WM.refusal(role, allow or "valider") if role else
+                                "Seul le propri\u00e9taire du plan le modifie et d\u00e9cide.")
     return p
 
 
@@ -314,8 +338,8 @@ def find_skills(need: str = "", sess: H.UserSession = Depends(session)):
     return ok(out)
 
 # --- F127 a F131 : architecture (memoire EIA sous l'identite de l'utilisateur) ------------------------------------
-def _arch(sess: H.UserSession, pid: str, owner: bool = True) -> tuple[dict, dict, Any]:
-    plan = _plan(sess, pid, owner=owner)
+def _arch(sess: H.UserSession, pid: str, owner: bool = True, allow: str = "") -> tuple[dict, dict, Any]:
+    plan = _plan(sess, pid, owner=owner, allow=allow)
     if not plan.get("discovery"):
         raise HTTPException(400, "Lancez d'abord la d\u00e9couverte (onglet Data Discovery).")
     repo = _do("M\u00e9moire EIA indisponible", lambda: _eia_repo(sess))
@@ -339,7 +363,7 @@ class EntBody(BaseModel):
 def mesh_propose(pid: str, body: EntBody, sess: H.UserSession = Depends(session)):
     """F127 : decoupage Data Mesh propose par AG10 et enregistre en brouillon ; ou recalcule s'il est en brouillon."""
     from backend.eia import mesh_architect as ma
-    plan, arch, repo = _arch(sess, pid)
+    plan, arch, repo = _arch(sess, pid, allow="architecture")       # E : contributeur autorisé (proposition)
     d, c = plan["discovery"], _cands(plan)
     if arch is None:
         ent = (body.entreprise or plan["name"][:60]).strip() or "Entreprise"
@@ -363,7 +387,7 @@ class MeshEdit(BaseModel):
 def mesh_edit(pid: str, body: MeshEdit, sess: H.UserSession = Depends(session)):
     """F128 : deplacer une table, renommer ou fusionner des domaines (decoupage en brouillon seulement)."""
     from backend.eia import mesh_architect as ma
-    plan, arch, repo = _arch(sess, pid)
+    plan, arch, repo = _arch(sess, pid, allow="architecture")       # E : contributeur autorisé (brouillon)
     if arch is None or arch["status"] != "brouillon":
         raise HTTPException(400, "Le d\u00e9coupage n'est modifiable qu'en brouillon.")
     m, d, c = arch["mesh"], plan["discovery"], _cands(plan)
@@ -422,7 +446,7 @@ class DesignBody(BaseModel):
 def eia_design(pid: str, body: DesignBody, sess: H.UserSession = Depends(session)):
     """F130 : conception et optimisation de l'EIA par AG10 (decoupage valide)."""
     from backend.eia import mesh_architect as ma
-    plan, arch, repo = _arch(sess, pid)
+    plan, arch, repo = _arch(sess, pid, allow="architecture")       # E : contributeur autorisé (conception)
     if arch is None or arch["status"] != "mesh_valide":
         raise HTTPException(400, "Validez d'abord le d\u00e9coupage Data Mesh.")
     agents = sess.agents()

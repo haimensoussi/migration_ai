@@ -132,6 +132,9 @@ function Steps({ d, reload }: { d: R; reload: () => void }) {
     p.then(() => { setMsg(ok); reload(); }).catch((e: Error) => setErr(e.message)).finally(() => { setBusy(false); setRunning(null); });
   };
   const owner = !!d.proprietaire;
+  // E : droits du rôle (contributeur : Discovery et architecture ; validations réservées au propriétaire)
+  const can = (d.droits ?? { discovery: owner, architecture: owner, valider: owner, construire: owner }) as Record<string, boolean>;
+  const role = String(d.mon_role ?? "");
   return (
     <Section title="EIA Factory du Workspace" accent="green" right={<span className="text-xxs text-muted">Rien n'est créé, activé ou exécuté sans votre validation · N4 fermé · N5 désactivé</span>}>
       <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
@@ -141,36 +144,37 @@ function Steps({ d, reload }: { d: R; reload: () => void }) {
           </div>
         ))}
       </div>
-      {owner && <NextAction d={d} />}
+      {(owner || can.discovery) && <NextAction d={d} />}
+      {!owner && <p className="mt-1 text-xxs text-muted">Votre rôle : {role || "lecteur"}. {can.discovery ? "Vous pouvez lancer la Discovery et proposer l'architecture ; la validation, la construction et l'activation restent au propriétaire." : "Consultation seulement."}</p>}
       <div className="mt-2 space-y-1 text-xs">
         <p>Domaine : {(d.sources as string[]).length} table(s) · {d.decouverte ? `découverte du ${d.decouverte.date ?? "—"} : ${d.decouverte.tables} table(s), ${d.decouverte.liens} lien(s) probable(s)` : "Discovery à lancer"}</p>
         {d.workforce && <p>AI Workforce : {d.workforce.employes} AI Employees · {d.workforce.managers} AI Manager(s) · {d.workforce.missions} missions · {d.workforce.livrables} livrables · version {d.workforce.version} ({d.workforce.statut})</p>}
       </div>
-      {owner && (
+      {(owner || can.discovery || can.architecture) && (
         <div className="mt-2 flex flex-wrap gap-2">
-          <Confirm label={d.decouverte ? "Relancer la Discovery" : "Lancer la Discovery"} disabled={busy} variant={d.decouverte ? "outline" : undefined}
+          {can.discovery && <Confirm label={d.decouverte ? "Relancer la Discovery" : "Lancer la Discovery"} disabled={busy} variant={d.decouverte ? "outline" : undefined}
             ask="Découvrir les tables du domaine avec vos droits (lecture seule) ?"
-            onOk={() => act(api.post(`workspaces/${enc(d.workspace_id)}/factory/discover`), "Discovery terminée.")} />
-          {st.discovery === "fait" && (!arch.statut || arch.statut === "brouillon") && (
+            onOk={() => act(api.post(`workspaces/${enc(d.workspace_id)}/factory/discover`), "Discovery terminée.")} />}
+          {can.architecture && st.discovery === "fait" && (!arch.statut || arch.statut === "brouillon") && (
             <Confirm label={arch.statut ? "Recalculer le découpage" : "Proposer l'architecture (AG10)"} disabled={busy} variant="outline"
               ask="AG10 propose le découpage des données en domaines ?"
               onOk={() => act(api.post(`tc/plans/${fid}/mesh`, { entreprise: d.nom }), "Découpage proposé.")} />
           )}
-          {arch.statut === "brouillon" && (
+          {can.valider && arch.statut === "brouillon" && (
             <Confirm label="Valider le découpage" disabled={busy} ask="Valider le découpage des données ?"
               onOk={() => act(api.post(`tc/plans/${fid}/arch/status`, { status: "mesh_valide" }), "Découpage validé.")} />
           )}
-          {arch.statut === "mesh_valide" && (
+          {can.architecture && arch.statut === "mesh_valide" && (
             <Confirm label={st.architecture === "fait" ? "Reconcevoir l'AI Workforce" : "Concevoir l'AI Workforce (AG10)"} disabled={busy}
               variant={st.architecture === "fait" ? "outline" : undefined}
               ask="Concevoir les AI Employees propres à ce Workspace (un AI Strategy & Growth Manager mutualisé) ?"
               onOk={() => act(api.post(`tc/plans/${fid}/eia/design`, { filiere: "Transverse", mutualiser: ["AG03"], reutiliser: false }), "AI Workforce conçue : construisez la WorkforceSpec ci-dessous.")} />
           )}
-          {arch.statut === "mesh_valide" && d.workforce && (
+          {can.valider && arch.statut === "mesh_valide" && d.workforce && (
             <Confirm label="Valider l'organisation" disabled={busy} ask="Valider l'organisation (Simulation & Validation) ?"
               onOk={() => act(api.post(`tc/plans/${fid}/arch/status`, { status: "eia_valide" }), "Organisation validée.")} />
           )}
-          {arch.statut === "eia_valide" && (
+          {can.construire && arch.statut === "eia_valide" && (
             <Confirm label="Construire les AI Employees (brouillons)" disabled={busy || !(d.agents_deployables ?? []).length}
               ask="Créer en brouillon les AI Employees et AI Teams de ce Workspace ? Ils ne seront actifs qu'après activation autorisée."
               onOk={() => act(api.post(`tc/plans/${fid}/deploy`, { selection: d.agents_deployables }), "AI Employees construits en brouillon.")} />
@@ -322,6 +326,52 @@ function BusinessCockpit({ wid }: { wid: string }) {
   );
 }
 
+/** E : membres du Workspace ; le propriétaire ajoute, change le rôle ou retire (tracé dans le journal). */
+export function WorkspaceMembers({ wid }: { wid: string }) {
+  const [n, setN] = useState(0);
+  const mm = useApi(() => api.get<R>(`workspaces/${enc(wid)}/members`), [wid, n]);
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState("lecteur");
+  const [err, setErr] = useState("");
+  const d = mm.data as R | null;
+  const manage = !!d?.droits?.gerer_membres;
+  const done = () => { setErr(""); setEmail(""); setN(n + 1); };
+  const fail = (e: Error) => setErr(e.message);
+  const setMember = (e: string, r: string) => api.post(`workspaces/${enc(wid)}/members`, { email: e, role: r }).then(done).catch(fail);
+  return (
+    <Section title="Membres du Workspace" accent="green"
+      right={<span className="text-xxs text-muted">{d ? `Votre rôle : ${d.libelles?.[d.mon_role] ?? d.mon_role ?? "—"}` : ""}</span>}>
+      <Status loading={mm.loading && !d} error={mm.error} />
+      {d && (
+        <div className="space-y-2 text-xs">
+          <DataTable rows={(d.membres as R[]).map((x) => ({ Membre: x.email, "Rôle": x.libelle, email: x.email, role: x.role }))}
+            columns={[{ key: "Membre", label: "Membre" }, { key: "Rôle", label: "Rôle" },
+              ...(manage ? [{ key: "_act", label: "", render: (r: R) => r.role === "proprietaire" ? null : (
+                <span className="flex gap-1">
+                  <Button size="sm" variant="outline" onClick={() => setMember(r.email, r.role === "contributeur" ? "lecteur" : "contributeur")}>
+                    {r.role === "contributeur" ? "Passer lecteur" : "Passer contributeur"}
+                  </Button>
+                  <Confirm label="Retirer" variant="outline" ask={`Retirer ${r.email} du Workspace ?`}
+                    onOk={() => api.post(`workspaces/${enc(wid)}/members/remove`, { email: r.email }).then(done).catch(fail)} />
+                </span>) }] : [])]} />
+          {manage ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="prenom.nom@sncf.fr"
+                className="rounded border border-hair px-1 py-0.5" aria-label="E-mail du membre" />
+              <select value={role} onChange={(e) => setRole(e.target.value)} className="rounded border border-hair px-1 py-0.5">
+                {((d.roles ?? []) as string[]).map((r) => <option key={r} value={r}>{d.libelles?.[r] ?? r}</option>)}
+              </select>
+              <Button size="sm" disabled={!email.trim()} onClick={() => setMember(email, role)}>Ajouter</Button>
+            </div>
+          ) : <p className="text-muted">La liste des membres est gérée par le propriétaire du Workspace.</p>}
+          <p className="text-xxs text-muted">Contributeur : propose objectifs et missions, lance la Discovery et l'architecture. Lecteur : consultation. {d.note}</p>
+          {err && <Note tone="warn">{err}</Note>}
+        </div>
+      )}
+    </Section>
+  );
+}
+
 export function WorkspaceFactory({ wid, tab }: { wid: string; tab: FactoryTab }) {
   const [n, setN] = useState(0);
   const [buildTab, setBuildTab] = useState(0);   // Recette UX : « Ouvrir Versions et activation » bascule sur Build & Deploy
@@ -332,7 +382,7 @@ export function WorkspaceFactory({ wid, tab }: { wid: string; tab: FactoryTab })
   if (f.error) return <Note tone="warn">EIA Factory indisponible : {f.error}</Note>;
   if (!d) return null;
   if (!d.factory_id) {
-    if (tab === "BUILD" && d.proprietaire) return <InitCard wid={wid} onDone={reload} />;
+    if (tab === "BUILD" && d.proprietaire) return <><InitCard wid={wid} onDone={reload} /><WorkspaceMembers wid={wid} /></>;
     return <Note>EIA Factory non initialisée : onglet BUILD{d.proprietaire ? "" : " (propriétaire du Workspace)"}.</Note>;
   }
   const view = (initialTab: number) => (
@@ -345,6 +395,7 @@ export function WorkspaceFactory({ wid, tab }: { wid: string; tab: FactoryTab })
       <GoLive m={d.mise_en_service ?? null} wid={wid} name={String(d.nom ?? "")}
         onActivate={() => { setBuildTab(3); window.setTimeout(() => document.getElementById("ws-aiwf")?.scrollIntoView({ behavior: "smooth" }), 50); }} />
       {d.etapes?.[1]?.statut === "fait" && <div id="ws-aiwf">{view(buildTab)}</div>}
+      <WorkspaceMembers wid={wid} />
     </>
   );
   if (!d.workforce) return <Note>AI Workforce non construite : onglet BUILD, étapes Discovery puis AI Workforce Architecture.</Note>;

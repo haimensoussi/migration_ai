@@ -10,6 +10,41 @@ from fastapi import HTTPException
 from react_poc.api import host as H
 
 
+def role(sess: H.UserSession, m) -> str | None:
+    """E : rôle de l'utilisateur dans le Workspace (None = non membre)."""
+    from backend.factory import workspace_members as WM
+    return WM.role_of(m, sess.email, sess.is_admin())
+
+
+def guard(sess: H.UserSession, wid: str) -> None:
+    """E : un Workspace n'existe pas pour un non-membre (404, même message qu'un Workspace inconnu)."""
+    if not wid:
+        return
+    try:
+        m = H.factory_service().find(wid)
+    except Exception:  # noqa: BLE001 - service indisponible : la route rendra son propre message
+        return
+    if m is not None and role(sess, m) is None:
+        raise HTTPException(404, f"Workspace introuvable : {wid}")
+
+
+def require(sess: H.UserSession, m, action: str) -> str:
+    """E : droit d'agir selon le rôle (403 motivé) ; renvoie le rôle."""
+    from backend.factory import workspace_members as WM
+    r = role(sess, m)
+    if not WM.can(r, action):
+        raise HTTPException(403 if r else 404, WM.refusal(r, action) if r else f"Workspace introuvable : {m.workspace_id}")
+    return r
+
+
+def technical_plan(sess: H.UserSession, m) -> dict | None:
+    """Moteur technique du Workspace, lisible par tout membre (sinon par son seul propriétaire, règle du Core)."""
+    from backend.factory import workspace_factory as WF
+    tc = H.transformation_service()
+    member = role(sess, m) is not None
+    return WF.technical_plan(tc.plan_contexts(sess.email, sess.is_admin() or member), m.workspace_id)
+
+
 def scope_for(sess: H.UserSession, wid: str, refresh: bool = False) -> dict:
     """Périmètre du Workspace `wid` (404 s'il n'existe pas). Mis en cache dans la session."""
     from backend.factory import workspace_factory as WF
@@ -20,12 +55,11 @@ def scope_for(sess: H.UserSession, wid: str, refresh: bool = False) -> dict:
     except Exception as e:  # noqa: BLE001 - service indisponible : message explicite
         raise HTTPException(503, f"Workspace Factory indisponible : {e}") from e
     m = svc.find(wid)
-    if m is None:
+    if m is None or role(sess, m) is None:
         raise HTTPException(404, f"Workspace introuvable : {wid}")
 
     def compute():
-        tc = H.transformation_service()
-        plan = WF.technical_plan(tc.plan_contexts(sess.email, sess.is_admin()), m.workspace_id)
+        plan = technical_plan(sess, m)
         arch = None
         if plan:
             try:
@@ -37,10 +71,8 @@ def scope_for(sess: H.UserSession, wid: str, refresh: bool = False) -> dict:
 
 
 def _arch_for(sess: H.UserSession, m) -> tuple[dict | None, dict | None]:
-    from backend.factory import workspace_factory as WF
     from react_poc.api.migration_routes import _eia_repo
-    tc = H.transformation_service()
-    plan = WF.technical_plan(tc.plan_contexts(sess.email, sess.is_admin()), m.workspace_id)
+    plan = technical_plan(sess, m)
     if not plan:
         return None, None
     try:
@@ -56,7 +88,7 @@ def hakim_context(sess: H.UserSession, wid: str, tab: str = "") -> dict:
     présentées comme opérationnelles tant que la version n'est pas active et l'équipe publiée."""
     svc = H.factory_service()
     m = svc.find(wid)
-    if m is None:
+    if m is None or role(sess, m) is None:          # E : aucun contexte d'un Workspace dont on n'est pas membre
         return {}
 
     def compute():
@@ -85,6 +117,7 @@ def hakim_context(sess: H.UserSession, wid: str, tab: str = "") -> dict:
         }
     ctx = dict(sess.cached(f"hctx:{m.workspace_id}", compute))
     ctx["onglet"] = tab or ""
+    ctx["mon_role"] = role(sess, m)
     return ctx
 
 

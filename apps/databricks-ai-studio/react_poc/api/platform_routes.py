@@ -46,9 +46,12 @@ def ok(v: Any) -> JSONResponse:
 
 def session(request: Request) -> H.UserSession:
     try:
-        return H.session_for(request.headers)
+        sess = H.session_for(request.headers)
     except H.UserAuthMissing as e:
         raise HTTPException(401, str(e)) from e
+    from react_poc.api import ws_scope              # E : ?workspace= d'un Workspace dont on n'est pas membre : 404
+    ws_scope.guard(sess, str(request.path_params.get("wid") or request.query_params.get("workspace") or ""))
+    return sess
 
 
 def _call(label: str, fn: Callable[[], Any]) -> Any:

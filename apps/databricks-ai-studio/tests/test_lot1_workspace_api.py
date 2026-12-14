@@ -91,9 +91,13 @@ def test_generate_link_then_portal_and_registry(world):
 
 
 def test_link_rights_and_registry_failure_is_reported(world, monkeypatch):
+    from backend.factory import workspace_members as WM
     c, svc, sess, _ = world
     wid = _workspace(svc, owner=OTHER)
-    assert c.post(f"/api/workspaces/{wid}/org/generate").status_code == 200
+    assert c.post(f"/api/workspaces/{wid}/org/generate").status_code == 404     # phase 3 E : non-membre, invisible
+    m = svc.find(wid)
+    svc.engine.store.save(m.evolve(config=WM.with_member(m, USER, "lecteur")), "membre_ajout", f"{USER} : Lecteur")
+    assert c.post(f"/api/workspaces/{wid}/org/generate").status_code == 200     # membre lecteur : aperçu en lecture
     r = c.post(f"/api/workspaces/{wid}/org/link")
     assert r.status_code == 403 and "propri" in r.json()["detail"]                # ni proprietaire ni admin
     sess.is_admin = lambda: True

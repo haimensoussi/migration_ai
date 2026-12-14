@@ -36,9 +36,12 @@ def ok(v: Any) -> JSONResponse:
 
 def session(request: Request) -> H.UserSession:
     try:
-        return H.session_for(request.headers)
+        sess = H.session_for(request.headers)
     except H.UserAuthMissing as e:
         raise HTTPException(401, str(e)) from e
+    from react_poc.api import ws_scope              # E : ?workspace= d'un Workspace dont on n'est pas membre : 404
+    ws_scope.guard(sess, str(request.path_params.get("wid") or request.query_params.get("workspace") or ""))
+    return sess
 
 
 def _call(label: str, fn: Callable[[], Any], status: int = 503) -> Any:
@@ -807,11 +810,27 @@ def team_test_run(team_id: str, body: TeamTest, sess: H.UserSession = Depends(se
     if cfg is None:
         raise HTTPException(400, "\u00c9quipe sans agent cible (chef ou membre unique) : test impossible.")
 
+    # Recette SC05 : la délégation passe par l'outil dynamique ask_agent (argument « agent » = nom de l'agent) ;
+    # on la rattache à l'agent_id attendu par les scénarios (sinon le contrôle « délégation » échoue toujours).
+    # Noms rattachés en priorité aux membres de CETTE équipe (des homonymes existent dans d'autres équipes).
+    tnorm = TM.normalize(team)
+    team_ids = set(tnorm.get("members") or []) | {tnorm.get("lead_agent_id") or ""}
+    agents_all = sess.agents()
+    by_name = {str(a.get("name") or ""): a["agent_id"] for a in agents_all if a["agent_id"] not in team_ids}
+    by_name.update({str(a.get("name") or ""): a["agent_id"] for a in agents_all if a["agent_id"] in team_ids})
+
+    def _delegue(e) -> str | None:
+        if str(e.tool_id).startswith("agent:"):
+            return e.tool_id[6:]
+        if e.tool_id == "ask_agent":
+            nom = str((e.arguments or {}).get("agent") or "")
+            return by_name.get(nom, nom or None)
+        return None
+
     def ask(q: str) -> dict:
         rt, run_cfg, _ = sess.build_runtime_for(cfg, conversation_id="team-test")
         res = rt.run(run_cfg, [{"role": "user", "content": q}])
-        ev = [{"outil": e.tool_id, "statut": e.status,
-               "agent": e.tool_id[6:] if str(e.tool_id).startswith("agent:") else None} for e in res.events]
+        ev = [{"outil": e.tool_id, "statut": e.status, "agent": _delegue(e)} for e in res.events]
         return {"texte": res.final_text or "", "evenements": ev, "en_attente": bool(res.pending)}
     scs = [TT.Scenario(str(s.get("question") or ""), [str(x) for x in s.get("attendus") or []],
                        [str(x) for x in s.get("membres") or []]) for s in body.scenarios if str(s.get("question") or "").strip()]
