@@ -9,6 +9,7 @@ import { DataTable, Note, Section, Status, useApi } from "@/components/common/ki
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { AiWorkforceView } from "@/pages/AiWorkforce";
+import { WorkspaceMissions } from "@/components/workspace/WorkspaceMissions";
 import { Confirm } from "@/pages/TransformationPlan";
 
 type R = Record<string, any>;
@@ -267,6 +268,10 @@ function StrategyPanel({ wid }: { wid: string }) {
       {res && (
         <>
           <p className="mt-2 text-xxs text-muted">KPI : {res.kpi?.label} ({res.kpi?.table}) · {res.autonomie}</p>
+          <Note tone={(res.enregistres ?? []).length ? "ok" : "warn"}>
+            {(res.enregistres ?? []).length} livrable(s) enregistré(s) dans le registre du Workspace, à valider (consultables dans WORK · Business Deliverables)
+            {(res.non_enregistres ?? []).length ? ` · non enregistré(s) : ${((res.non_enregistres ?? []) as R[]).map((x) => `${x.nom} (${x.raison})`).join(" ; ")}` : ""}.
+          </Note>
           <ol className="mt-2 grid grid-cols-1 gap-1 md:grid-cols-7">
             {GROW_STEPS.map((s, i) => {
               const x = byName[s];
@@ -372,6 +377,65 @@ export function WorkspaceMembers({ wid }: { wid: string }) {
   );
 }
 
+/** LOT02 : trois parcours BUILD, chacun avec configuration, test, validation et publication (pages existantes). */
+function BuildPaths({ d, onOpen }: { d: R; onOpen: (buildTab: number, anchor: string) => void }) {
+  const st = Object.fromEntries(((d.etapes ?? []) as R[]).map((e) => [e.id, e.statut]));
+  const step = (label: string, to?: string, tab?: [number, string], etat?: string) => (
+    <li key={label}>
+      {to ? <Link className="underline" to={to}>{label}</Link>
+        : tab ? <button type="button" className="underline" onClick={() => onOpen(tab[0], tab[1])}>{label}</button> : label}
+      {etat ? <span className="text-muted"> · {STATUT[etat] ?? etat}</span> : null}
+    </li>
+  );
+  return (
+    <Section title="Construire : trois parcours" accent="green">
+      <div className="grid grid-cols-1 gap-2 text-xs md:grid-cols-3">
+        <div className="rounded-md border border-hair p-2">
+          <p className="font-semibold">1 · Générer automatiquement mon AI Workforce (EIA Factory)</p>
+          <ol className="mt-1 list-decimal pl-4">
+            {step("Discovery des données", undefined, [0, "ws-steps"], st.discovery)}
+            {step("AI Workforce Architecture", undefined, [1, "ws-aiwf"], st.architecture)}
+            {step("Simulation & Validation (test et décision)", undefined, [2, "ws-aiwf"], st.simulation_validation)}
+            {step("Build & Deploy", undefined, [3, "ws-aiwf"], st.build_deploy)}
+            {step("Publication puis activation (Mise en service)", undefined, [3, "ws-golive"])}
+          </ol>
+        </div>
+        <div className="rounded-md border border-hair p-2">
+          <p className="font-semibold">2 · Créer ou personnaliser un AI Employee (AI Employee Builder)</p>
+          <ol className="mt-1 list-decimal pl-4">
+            {step("Créer ou choisir l'AI Employee", "/transform/maker/agents")}
+            {step("Configurer : fiche contrat, outils, Skills, connaissances", "/transform/maker/agents")}
+            {step("Tester dans l'éditeur de l'AI Employee", "/transform/maker/agents")}
+            {step("Soumettre puis valider la publication", "/governance/validation")}
+          </ol>
+        </div>
+        <div className="rounded-md border border-hair p-2">
+          <p className="font-semibold">3 · Construire ou modifier manuellement mon AI Workforce</p>
+          <ol className="mt-1 list-decimal pl-4">
+            {step("Modifier l'architecture (organigramme, missions)", undefined, [1, "ws-aiwf"])}
+            {step("Composer et tester les AI Teams", `/transform/eia-factory?tab=${encodeURIComponent("Mes équipes")}`)}
+            {step("Valider la publication des AI Teams", "/governance/validation")}
+            {step("Versions et activation", undefined, [3, "ws-aiwf"])}
+          </ol>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+/** LOT01 : prochaine action calculée par le backend (règles déterministes, aucun LLM). */
+function WsNextAction({ a, wid, tab }: { a: R | null | undefined; wid: string; tab: FactoryTab }) {
+  if (!a) return null;
+  const here = a.onglet === tab;
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-brand-green bg-white p-2 text-xs">
+      <span className="font-semibold">Prochaine action : {a.titre}</span>
+      <span className="text-muted">{a.detail}</span>
+      {!here && <Link className="underline" to={`/workspaces/${enc(wid)}?tab=${a.onglet}`}>Ouvrir l'onglet {a.onglet}</Link>}
+    </div>
+  );
+}
+
 export function WorkspaceFactory({ wid, tab }: { wid: string; tab: FactoryTab }) {
   const [n, setN] = useState(0);
   const [buildTab, setBuildTab] = useState(0);   // Recette UX : « Ouvrir Versions et activation » bascule sur Build & Deploy
@@ -382,7 +446,7 @@ export function WorkspaceFactory({ wid, tab }: { wid: string; tab: FactoryTab })
   if (f.error) return <Note tone="warn">EIA Factory indisponible : {f.error}</Note>;
   if (!d) return null;
   if (!d.factory_id) {
-    if (tab === "BUILD" && d.proprietaire) return <><InitCard wid={wid} onDone={reload} /><WorkspaceMembers wid={wid} /></>;
+    if (tab === "BUILD" && d.proprietaire) return <><WsNextAction a={d.prochaine_action} wid={wid} tab={tab} /><InitCard wid={wid} onDone={reload} /><WorkspaceMembers wid={wid} /></>;
     return <Note>EIA Factory non initialisée : onglet BUILD{d.proprietaire ? "" : " (propriétaire du Workspace)"}.</Note>;
   }
   const view = (initialTab: number) => (
@@ -391,28 +455,40 @@ export function WorkspaceFactory({ wid, tab }: { wid: string; tab: FactoryTab })
   );
   if (tab === "BUILD") return (
     <>
-      <Steps d={d} reload={reload} />
+      <WsNextAction a={d.prochaine_action} wid={wid} tab={tab} />
+      <BuildPaths d={d} onOpen={(t, anchor) => { setBuildTab(t); window.setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" }), 50); }} />
+      <div id="ws-steps"><Steps d={d} reload={reload} /></div>
+      <div id="ws-golive" />
       <GoLive m={d.mise_en_service ?? null} wid={wid} name={String(d.nom ?? "")}
         onActivate={() => { setBuildTab(3); window.setTimeout(() => document.getElementById("ws-aiwf")?.scrollIntoView({ behavior: "smooth" }), 50); }} />
       {d.etapes?.[1]?.statut === "fait" && <div id="ws-aiwf">{view(buildTab)}</div>}
       <WorkspaceMembers wid={wid} />
     </>
   );
-  if (!d.workforce) return <Note>AI Workforce non construite : onglet BUILD, étapes Discovery puis AI Workforce Architecture.</Note>;
+  if (!d.workforce) return <><WsNextAction a={d.prochaine_action} wid={wid} tab={tab} /><Note>AI Workforce non construite : onglet BUILD, étapes Discovery puis AI Workforce Architecture.</Note></>;
   if (tab === "WORK") {
     const live = d.mise_en_service as R | null;
     const why = live?.operationnelle ? "" : `Disponible après la mise en service : ${((live?.reste ?? ["organisation à valider"]) as string[]).join(" · ")}.`;
     return (
       <>
+        <WsNextAction a={d.prochaine_action} wid={wid} tab={tab} />
         <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
           <Button size="sm" disabled={!live?.operationnelle} title={why}
             onClick={() => document.getElementById("ws-missions")?.scrollIntoView({ behavior: "smooth" })}>Confier une mission</Button>
           {why && <span className="text-muted">{why}</span>}
         </div>
+        <WorkspaceMissions wid={wid} />
         {view(1)}
       </>
     );
   }
-  if (tab === "MANAGE") return <><BusinessCockpit wid={wid} />{view(3)}</>;
-  return <><StrategyPanel wid={wid} />{view(2)}</>;
+  if (tab === "MANAGE") return (
+    <>
+      <WsNextAction a={d.prochaine_action} wid={wid} tab={tab} />
+      <BusinessCockpit wid={wid} />
+      <Section title="KPI principal" accent="ink"><KpiPrincipal wid={wid} /></Section>
+      {view(4)}
+    </>
+  );
+  return <><WsNextAction a={d.prochaine_action} wid={wid} tab={tab} /><StrategyPanel wid={wid} />{view(2)}</>;
 }

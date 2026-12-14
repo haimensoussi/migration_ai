@@ -363,7 +363,7 @@ function AutopilotPanel({ x }: { x: X }) {
   };
   return (
     <Section title="HAKIM · Enterprise Autopilot" accent="purple" right={<span className="text-xxs text-muted">CAPTER → COMPRENDRE → PRÉDIRE → ARBITRER → DÉCIDER → EXÉCUTER → APPRENDRE</span>}>
-      <p className="text-xs">En production, un job planifié appelle cette route sans utilisateur. Ici, déclenchement manuel du même cycle : objectifs validés de la version active uniquement ; une action N3 attend votre décision dans le Decision Center.</p>
+      <p className="text-xs">Déclenchement manuel du cycle : objectifs validés de la version active uniquement ; une action N3 attend votre décision dans le Decision Center. Aucune surveillance planifiée n'est active tant qu'un job planifié n'est pas autorisé par l'administrateur (voir le module HAKIM Autopilot).</p>
       {err && <Note tone="warn">{err}</Note>}
       {x.owner && <div className="mt-2 flex gap-2"><Input placeholder="Job autorisé à proposer en N3 (identifiant, facultatif)" value={job} onChange={(e) => setJob(e.target.value)} />
         <Button size="sm" disabled={busy || (job.trim() !== "" && Number.isNaN(Number(job)))} onClick={run}>Déclencher</Button></div>}
@@ -379,6 +379,30 @@ function AutopilotPanel({ x }: { x: X }) {
         </div>
       ))}
     </Section>
+  );
+}
+
+/** LOT05 : parcours MANAGE guidé (KPI → cible → validation → surveillance → écarts → décision → suivi),
+ *  états lus dans la WorkforceSpec ; réutilise Business Objectives et Autopilot. */
+function ManageTab({ x }: { x: X }) {
+  if (!x.spec) return <NoSpec x={x} />;
+  const objs = ((x.spec.objectifs ?? []) as R[]).filter((o) => o.origine === "saisi");
+  const val = objs.filter((o) => o.statut === "valide").length;
+  const active = x.spec.statut === "active";
+  const steps: [string, boolean][] = [
+    ["Choisir le KPI principal (ci-dessus)", true], ["Définir une cible", objs.length > 0], ["Valider l'objectif", val > 0],
+    ["Surveiller (Autopilot)", val > 0 && active], ["Décider et suivre (Décisions, Actions)", val > 0 && active]];
+  return (
+    <>
+      <Section title="Piloter : parcours guidé" accent="green">
+        <ol className="grid grid-cols-1 gap-1 text-xxs md:grid-cols-5">
+          {steps.map(([t, ok], i) => <li key={t} className={`rounded-md border p-2 ${ok ? "border-brand-green" : "border-hair text-muted"}`}><b>{i + 1} · {t}</b><span className="block">{ok ? "possible" : "étape précédente à faire"}</span></li>)}
+        </ol>
+        {!active && <p className="mt-1 text-xxs text-muted">La surveillance porte sur la version active : activez d'abord la version (BUILD · Mise en service).</p>}
+      </Section>
+      <ObjectivesPanel x={x} />
+      <AutopilotPanel x={x} />
+    </>
   );
 }
 
@@ -441,7 +465,7 @@ export function AiWorkforceView({ planId, prelude, embedded = false, onChanged, 
   };
   const v = plan.data as R | null;
   const x: X = { pid, owner: !!v?.proprietaire, spec: (wf.data?.workforce as R) ?? null, skills: (wf.data?.skills as R[]) ?? [], act, busy, go: setTab, prelude };
-  const Body = [DiscoveryTab, ArchitectureTab, SimulationTab, BuildTab][tab];
+  const Body = [DiscoveryTab, ArchitectureTab, SimulationTab, BuildTab, ManageTab][tab] ?? BuildTab;
   return (
     <div>
       {!embedded && <PageHeader crumbs={[{ label: "Accueil", to: "/" }, { label: "TRANSFORM" }, { label: "Transformation Center", to: "/transform/plans" }, { label: v?.plan?.name ?? id, to: `/transform/plans/${pid}` }, { label: "AI Workforce" }]}

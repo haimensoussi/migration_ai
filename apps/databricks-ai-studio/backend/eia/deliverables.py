@@ -56,12 +56,31 @@ def make_record(contract: dict, result: dict, *, proof: str, producer: str = "",
             "plan_id": plan_id or contract.get("plan_id") or ""}     # A1 : rattachement au Workspace (plan technique)
 
 
+def make_text_record(contract: dict, text: str, *, producer: str = "", sources: Iterable[str] = (),
+                     now: dt.datetime | None = None, plan_id: str = "", demande: str = "") -> dict:
+    """LOT04 (décision utilisateur 14/12) : réponse d'un AI Employee à sa mission, enregistrée comme livrable
+    « produit, non calculé (L0) », toujours à valider par un humain. Jamais réutilisé comme résultat calculé."""
+    text = (text or "").strip()
+    if not text:
+        raise DeliverableError("Réponse vide : aucun livrable à enregistrer.")
+    t = now or _now()
+    return {"id": contract["id"], "type": contract.get("capacite"), "nom": contract.get("nom"),
+            "producteur": producer or contract.get("producteur"), "mission": contract.get("mission"),
+            "objectif": contract.get("objectif", ""), "perimetre": scope_of(contract), "version": 1,
+            "produit_le": _iso(t), "sources": list(sources or contract.get("sources") or []), "hypotheses": [],
+            "resultat": {"texte": text[:20000], "demande": demande[:2000]}, "artefact": "", "validation": "a_valider",
+            "preuve": "L0", "nature": "reponse_agent", "confidentialite": contract.get("confidentialite", "interne"),
+            "qualite": list(contract.get("qualite") or []), "valide_jusqu_au": "", "dependances": [],
+            "reutilisations": [], "plan_id": plan_id or contract.get("plan_id") or ""}
+
+
 class DeliverableRegistry:
     def __init__(self, store: Any):
         self.store = store
 
-    def publish(self, record: dict, owner: str, workspace_key: str = "", visibility: str = "workspace") -> dict:
-        if record.get("preuve") == "L0":
+    def publish(self, record: dict, owner: str, workspace_key: str = "", visibility: str = "workspace",
+                allow_text: bool = False) -> dict:
+        if record.get("preuve") == "L0" and not (allow_text and record.get("nature") == "reponse_agent"):
             raise DeliverableError("Une description textuelle (L0) ne constitue pas un livrable produit.")
         return self.store.share(kind=KIND, title=f"{record.get('nom') or record['id']} v{record['version']}", owner=owner,
                                 payload=record, workspace_key=workspace_key, visibility=visibility,
@@ -86,7 +105,7 @@ class DeliverableRegistry:
         t, scope = _iso(now or _now()), scope_of(contract)
         ok = [(r, p) for r, p in self._records(user, workspace_keys)
               if p.get("type") == contract.get("capacite") and p.get("perimetre") == scope
-              and p.get("validation") != "rejete" and p.get("valide_jusqu_au", "") > t]
+              and p.get("preuve") != "L0" and p.get("validation") != "rejete" and p.get("valide_jusqu_au", "") > t]
         if not ok:
             return None
         r, p = max(ok, key=lambda x: x[1].get("produit_le", ""))
@@ -118,7 +137,7 @@ class DeliverableRegistry:
         return sorted(out, key=lambda p: (int(p.get("version") or 0), p.get("produit_le", "")), reverse=True)
 
     def publish_version(self, record: dict, owner: str, workspace_key: str = "", visibility: str = "workspace",
-                        workspace_keys: Iterable[str] | None = None) -> dict:
+                        workspace_keys: Iterable[str] | None = None, allow_text: bool = False) -> dict:
         """Nouvelle version (n+1) : l'ancienne reste consultable et est référencée (remplace)."""
         prev = self.versions(record["id"], owner, workspace_keys if workspace_keys is not None else
                              ([workspace_key] if workspace_key else None))
@@ -126,7 +145,7 @@ class DeliverableRegistry:
             prev = [p for p in prev if p.get("plan_id") == record["plan_id"]]
         rec = {**record, "version": int(prev[0].get("version") or 0) + 1 if prev else 1,
                "remplace": prev[0]["ref"] if prev else ""}
-        return {**rec, "ref": self.publish(rec, owner, workspace_key, visibility)["ref"]}
+        return {**rec, "ref": self.publish(rec, owner, workspace_key, visibility, allow_text=allow_text)["ref"]}
 
     def decide(self, ref: str, verdict: str, by: str, motif: str = "", now: dt.datetime | None = None) -> dict:
         """Niveau de validation d'un livrable : valide ou rejete (motif obligatoire), historisé."""

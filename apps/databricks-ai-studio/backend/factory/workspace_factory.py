@@ -183,6 +183,43 @@ def go_live(arch: dict | None, team_status: dict[str, str], *, owner: bool, team
             "reste": [r["titre"] for r in out if r["etat"] != "fait"]}
 
 
+def next_action(etapes: list[dict], live: dict | None, *, executed: int = 0, to_validate: int = 0,
+                objectives_validated: int = 0, factory: bool = True) -> dict:
+    """LOT01 — Prochaine action déterministe d'un Workspace (aucun LLM), calculée sur ses états réels.
+
+    Ordre : initialisation, Discovery, architecture, validation, Build & Deploy, publication, activation, première
+    mission, validation des livrables, objectif, pilotage. Renvoie {code, titre, detail, onglet}."""
+    def act(code, titre, detail, onglet):
+        return {"code": code, "titre": titre, "detail": detail, "onglet": onglet}
+    if not factory:
+        return act("initialiser", "Initialiser l'EIA Factory", "Choisir la connexion aux données du Workspace.", "BUILD")
+    st = {e.get("id"): e.get("statut") for e in etapes or []}
+    if st.get("discovery") != "fait":
+        return act("discovery", "Lancer Discovery", "Découvrir les données du domaine (étape 1).", "BUILD")
+    if st.get("architecture") != "fait":
+        return act("architecture", "Construire l'AI Workforce", "Concevoir l'architecture des AI Employees (étape 2).", "BUILD")
+    if st.get("simulation_validation") != "fait":
+        return act("validation", "Valider l'organisation", "Simulation & Validation (étape 3) : décision humaine.", "BUILD")
+    if st.get("build_deploy") != "fait":
+        return act("build", "Construire les AI Employees", "Build & Deploy (étape 4) : création en brouillon.", "BUILD")
+    rows = {r["id"]: r for r in (live or {}).get("lignes") or []}
+    pub, actv = rows.get("publication") or {}, rows.get("activation") or {}
+    if pub and pub.get("etat") != "fait":
+        bl = pub.get("blocages") or []
+        return act("publication", "Demander la publication" if bl else "Publication en attente",
+                   ("Prérequis : " + " · ".join(bl)) if bl else f"Décision de : {pub.get('responsable')}.", "BUILD")
+    if actv and actv.get("etat") != "fait":
+        return act("activation", "Activer la version de l'AI Workforce", "BUILD · Mise en service · Versions et activation.", "BUILD")
+    if executed == 0:
+        return act("premiere_mission", "Lancer la première mission", "WORK · Mission Center : choisir un AI Employee et une mission.", "WORK")
+    if to_validate:
+        return act("livrables", "Consulter et valider les livrables", f"{to_validate} livrable(s) à valider (WORK · Mission Center).", "WORK")
+    if objectives_validated == 0:
+        return act("objectif", "Définir un objectif", "MANAGE : choisir un KPI, fixer une cible, la faire valider.", "MANAGE")
+    return act("pilotage", "Piloter les objectifs", "MANAGE : suivi des écarts ; Autopilot prêt mais non planifié tant qu'aucun "
+               "déclencheur réel n'est configuré.", "MANAGE")
+
+
 def state(plan: dict | None, arch: dict | None) -> dict:
     """État des 4 étapes de l'EIA Factory du Workspace, lu sur le plan technique et son architecture."""
     arch = arch or {}

@@ -331,9 +331,19 @@ def workspace_dimensions(wid: str, refresh: bool = False, sess: H.UserSession = 
         ws_info = {"sources": list(m.sources), "org_ref": m.org_ref or None, "travaux": travaux,
                    "workspace_id": m.workspace_id}          # C04 : modules ouverts dans le Workspace
         return {"workspace_id": m.workspace_id, "nom": m.name, "domaine": m.domain, "plans": plans,
-                "dimensions": WD.dimensions(ws_info, plans, n4_configure=n4), "autonomie": {"n4": n4, "n5": False},
+                "dimensions": WD.dimensions(ws_info, plans, n4_configure=n4, autopilot_planifie=_autopilot_planned()),
+                "autonomie": {"n4": n4, "n5": False},
                 "avertissements": avert}
     return ok(sess.cached(f"dimensions:{m.workspace_id}", compute, force=refresh))
+
+
+def _autopilot_planned() -> bool:
+    """LOT05 : un déclenchement planifié n'existe que si un principal de job Autopilot est autorisé (app.yaml)."""
+    try:
+        from backend.eia import autopilot_service as aps
+        return bool(aps.autopilot_principals())
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def PM_home(svc, m) -> dict | None:
@@ -401,6 +411,115 @@ def workspace_views(wid: str, type: str = "", depuis: str = "", refresh: bool = 
                "livrables": WD.deliverables_view(spec, raw["records"]) if spec else None,
                "activite": WD.activity_view(raw["events"], raw["journal"], kind=type, since=depuis),
                "performance": WD.performance_view(spec, raw["deployment"], raw["kpi"], raw["records"]) if spec else None})
+
+
+# ============================ LOT03-04 : missions du Workspace et livrables (générique, tout Workspace) ==========
+def _missions_ctx(sess: H.UserSession, wid: str):
+    """(manifeste, plan technique, architecture, spec, catalogue, registre) du Workspace, avec les droits de l'utilisateur."""
+    from backend.eia import deliverables as dl
+    from backend.factory import workspace_missions as WMI
+    from backend.factory import workspace_scope as WS
+    from backend.runtime.artifacts import ArtifactStore
+    from tools.hakim_workforce_tools import _deployed
+    m, _, plan, arch = _factory_ctx(sess, wid)
+    spec = ((arch or {}).get("workforce") or {}).get("spec") or {}
+    reg = dl.DeliverableRegistry(ArtifactStore(H.app_providers().data, H.settings().full_name))
+    records = WS.deliverables(reg.records(sess.email, sess.workspace_keys()), spec) if spec else []
+    deployed = _deployed(arch or {}, spec) if spec else {}
+    status = {a["agent_id"]: a.get("status") for a in sess.agents(force=True)}
+    cat = WMI.catalogue(spec, deployed, status, records) if spec else None
+    return m, plan, arch, spec, cat, reg
+
+
+@app.get("/api/workspaces/{wid}/missions")
+def workspace_missions(wid: str, sess: H.UserSession = Depends(session)):
+    """LOT03 : AI Employees, missions disponibles (WorkforceSpec), prérequis et exécutions réelles (registre)."""
+    m, _plan, _arch, spec, cat, _reg = _missions_ctx(sess, wid)
+    if not spec:
+        return ok({"workspace_id": m.workspace_id, "catalogue": None,
+                   "message": "AI Workforce non construite : onglet BUILD (Discovery puis AI Workforce Architecture)."})
+    return ok({"workspace_id": m.workspace_id, "catalogue": cat, "message": ""})
+
+
+class MissionRun(BaseModel):
+    demande: str = ""
+    confirme: bool = False
+
+
+@app.post("/api/workspaces/{wid}/missions/{mission_id}/run")
+def workspace_mission_run(wid: str, mission_id: str, body: MissionRun, sess: H.UserSession = Depends(session)):
+    """LOT03-04 : exécute une mission par l'AI Employee publié qui la porte (runtime existant, droits de l'utilisateur)
+    et enregistre sa réponse comme livrable « produit, non calculé (L0) » à valider. Aucune action réelle : un appel
+    d'outil soumis à validation reste en attente et est signalé."""
+    from backend.eia import deliverables as dl
+    from backend.factory import workspace_missions as WMI
+    from react_poc.api import ws_scope
+    m, _plan, _arch, spec, cat, reg = _missions_ctx(sess, wid)
+    ws_scope.require(sess, m, "proposer")
+    if not cat:
+        raise HTTPException(400, "AI Workforce non construite : onglet BUILD.")
+    try:
+        emp, mission = WMI.check_run(cat, mission_id, body.confirme)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    cfg = H.repository().get_config(emp["agent"])
+    if cfg is None:
+        raise HTTPException(400, "Configuration de l'AI Employee illisible.")
+    from dataclasses import replace as _replace
+    rt, run_cfg, _w = sess.build_runtime_for(cfg, conversation_id=f"mission-{mission_id}")
+    # Une mission complète demande plus d'échanges qu'une question de chat (borné : 12 appels au modèle).
+    run_cfg = _replace(run_cfg, max_iterations=max(int(getattr(run_cfg, "max_iterations", 6) or 6), WMI.MAX_ITERATIONS))
+    res = rt.run(run_cfg, [{"role": "user", "content": WMI.prompt(body.demande, mission, emp)}])
+    if WMI.interrupted(res.final_text):          # erreur technique : jamais enregistrée comme livrable
+        raise HTTPException(502, f"Exécution interrompue, aucun livrable enregistré : {res.final_text}")
+    contract = next(d for d in spec["livrables"] if d["id"] == mission["livrable"]["id"])
+    try:
+        rec = dl.make_text_record({**contract, "mission": mission_id}, res.final_text or "", producer=emp["id"],
+                                  plan_id=spec.get("plan_id") or "", demande=body.demande)
+        saved = reg.publish_version(rec, sess.email, "", "prive", workspace_keys=sess.workspace_keys(), allow_text=True)
+    except dl.DeliverableError as e:
+        raise HTTPException(400, f"Aucun livrable enregistré : {e}") from e
+    ws_scope.forget(sess, m.workspace_id)          # vues WORK, cockpit et contexte HAKIM recalculés au prochain affichage
+    return ok({"mission": mission_id, "employe": emp["nom"], "statut": "en_attente_validation_outil" if res.pending else "produit",
+               "outil_en_attente": (res.pending or {}).get("tool_id") if res.pending else None,
+               "livrable": {"ref": saved["ref"], "version": saved["version"], "nom": saved.get("nom"), "preuve": "L0",
+                            "validation": "a_valider", "produit_le": saved.get("produit_le")},
+               "texte": (res.final_text or "")[:20000],
+               "regle": "Réponse de l'AI Employee (L0, non calculée) : à valider par un humain avant usage."})
+
+
+@app.get("/api/workspaces/{wid}/deliverables/{ref:path}")
+def workspace_deliverable(wid: str, ref: str, sess: H.UserSession = Depends(session)):
+    """LOT04 : un livrable du Workspace (contenu complet, sources, versions, validations)."""
+    _m, _plan, _arch, spec, _cat, reg = _missions_ctx(sess, wid)
+    from backend.factory import workspace_scope as WS
+    recs = WS.deliverables(reg.records(sess.email, sess.workspace_keys()), spec) if spec else []
+    hit = next((r for r in recs if r.get("ref") == ref), None)
+    if hit is None:
+        raise HTTPException(404, "Livrable introuvable dans ce Workspace.")
+    versions = sorted((r for r in recs if r.get("id") == hit.get("id")), key=lambda r: int(r.get("version") or 0), reverse=True)
+    return ok({"livrable": hit, "versions": [{"version": r.get("version"), "ref": r.get("ref"), "produit_le": r.get("produit_le"),
+                                              "validation": r.get("validation"), "preuve": r.get("preuve")} for r in versions]})
+
+
+class DeliverableDecision(BaseModel):
+    verdict: str
+    motif: str = ""
+
+
+@app.post("/api/workspaces/{wid}/deliverables/{ref:path}/decision")
+def workspace_deliverable_decide(wid: str, ref: str, body: DeliverableDecision, sess: H.UserSession = Depends(session)):
+    """LOT04 : validation humaine d'un livrable (valide / rejete avec motif), règle existante du registre."""
+    from backend.eia import deliverables as dl
+    from react_poc.api import ws_scope
+    m, _plan, _arch, _spec, _cat, reg = _missions_ctx(sess, wid)
+    ws_scope.require(sess, m, "valider")
+    try:
+        out = reg.decide(ref, body.verdict, sess.email, body.motif)
+    except dl.DeliverableError as e:
+        raise HTTPException(400, str(e)) from e
+    ws_scope.forget(sess, m.workspace_id)
+    return ok({"ref": ref, "validation": out.get("validation")})
 
 
 @app.get("/api/workspaces/{wid}/scope")
@@ -551,7 +670,24 @@ def workspace_factory(wid: str, sess: H.UserSession = Depends(session)):
     from backend.factory import workspace_members as WM
     from react_poc.api import ws_scope
     my_role = ws_scope.role(sess, m)
-    return ok({"mon_role": my_role, "droits": WM.rights(my_role), "mise_en_service": live, "workspace_id": m.workspace_id, "nom": m.name, "domaine": m.domain, "sources": list(m.sources),
+    st = WF.state(plan, arch)
+    wsum = WD.workforce_summary((arch or {}).get("workforce")) or {}
+    executed = to_validate = 0
+    spec_doc = ((arch or {}).get("workforce") or {}).get("spec") or {}
+    if spec_doc:                           # LOT01 : exécutions réelles lues dans le registre (jamais déduites de la spec)
+        try:
+            from backend.eia import deliverables as dl
+            from backend.factory import workspace_scope as WS
+            from backend.runtime.artifacts import ArtifactStore
+            reg = dl.DeliverableRegistry(ArtifactStore(H.app_providers().data, H.settings().full_name))
+            recs = WS.deliverables(reg.records(sess.email, sess.workspace_keys()), spec_doc)
+            executed = len(recs)
+            to_validate = sum(1 for r in recs if r.get("validation") == "a_valider")
+        except Exception:  # noqa: BLE001 - registre illisible : aucune exécution inventée
+            executed = to_validate = 0
+    nxt = WF.next_action(st.get("etapes") or [], live, executed=executed, to_validate=to_validate,
+                         objectives_validated=int(wsum.get("objectifs_valides") or 0), factory=bool(plan))
+    return ok({"mon_role": my_role, "prochaine_action": nxt, "droits": WM.rights(my_role), "mise_en_service": live, "workspace_id": m.workspace_id, "nom": m.name, "domaine": m.domain, "sources": list(m.sources),
                "factory_id": plan["plan_id"] if plan else None, "connexion": tech.get("connexion"),
                "proprietaire": sess.is_admin() or (m.owner or "").lower() == sess.email.lower(),
                "decouverte": {"date": d.get("date"), "perimetre": d.get("perimetre"),
@@ -668,7 +804,7 @@ def workspace_business_cockpit(wid: str, refresh: bool = False, sess: H.UserSess
         p = WK.principal((plan or {}).get("context"))
         series, assess, info = {}, None, ""
         if not p:
-            info = "KPI principal non choisi : choisissez-le et validez-le (onglet GROW)."
+            info = "KPI principal non choisi : choisissez-le et validez-le (MANAGE · KPI principal, ou GROW)."
         elif d:
             try:
                 kdef = SG.pick_kpi(tb.kpi_candidates(d), p["id"])
@@ -726,7 +862,8 @@ def workspace_kpi_choose(wid: str, body: KpiChoiceBody, sess: H.UserSession = De
 @app.post("/api/workspaces/{wid}/factory/strategy")
 def workspace_strategy(wid: str, body: StrategyBody, sess: H.UserSession = Depends(session)):
     """C06 : 7 livrables de l'AI Strategy & Growth Manager, calculés sur un KPI réel du Workspace (lecture seule,
-    droits de l'utilisateur, moteurs existants kpi / forecast / simulation). Rien n'est écrit."""
+    droits de l'utilisateur, moteurs existants kpi / forecast / simulation). LOT06 : les livrables calculés sont
+    enregistrés dans le registre du Workspace (à valider) ; les données sources ne sont jamais modifiées."""
     from backend.eia import kpi as K
     from backend.eia import strategy_growth as SG
     from backend.eia import team_builder as tb
@@ -768,8 +905,35 @@ def workspace_strategy(wid: str, body: StrategyBody, sess: H.UserSession = Depen
         raise HTTPException(400, str(e) + hint) from e
     except Exception as e:  # noqa: BLE001 - droits, entrepôt ou requête : erreur technique explicite
         raise HTTPException(502, f"Calcul impossible : {e}") from e
-    return ok({**pack, "resume": SG.summary(pack),
+    saved, skipped = _save_grow(sess, wid, ((arch or {}).get("workforce") or {}).get("spec"), pack)
+    return ok({**pack, "resume": SG.summary(pack), "enregistres": saved, "non_enregistres": skipped,
                "kpi_disponibles": [{"id": c["id"], "libelle": c["label"]} for c in cands]})
+
+
+def _save_grow(sess: H.UserSession, wid: str, spec: dict | None, pack: dict) -> tuple[list, list]:
+    """LOT06 : chaque livrable GROW calculé devient une version du registre (à valider), rattachée au plan du
+    Workspace ; un livrable non calculable n'est jamais enregistré ni complété."""
+    from backend.eia import deliverables as dl
+    from backend.factory import workspace_missions as WMI
+    from backend.runtime.artifacts import ArtifactStore
+    from react_poc.api import ws_scope
+    keep, skipped = WMI.grow_contracts(spec, pack)
+    if not spec or not keep:
+        return [], skipped + ([{"nom": "7 livrables", "raison": "AI Workforce non construite : aucun rattachement"}]
+                              if not spec and keep else [])
+    reg = dl.DeliverableRegistry(ArtifactStore(H.app_providers().data, H.settings().full_name))
+    saved = []
+    for c, x in keep:
+        try:
+            rec = dl.make_record(c, {"contenu": x.get("contenu"), "nature": x.get("nature"), "limites": x.get("limites")},
+                                 proof=x["preuve"], producer=c.get("producteur") or "", assumptions=x.get("hypotheses") or [],
+                                 plan_id=spec.get("plan_id") or "", valid_hours=24 * 30)
+            out = reg.publish_version(rec, sess.email, "", "prive", workspace_keys=sess.workspace_keys())
+            saved.append({"nom": x.get("nom"), "ref": out["ref"], "version": out["version"], "preuve": x["preuve"]})
+        except Exception as e:  # noqa: BLE001 - un échec d'enregistrement est signalé, jamais masqué
+            skipped.append({"nom": x.get("nom"), "raison": f"enregistrement impossible : {e}"})
+    ws_scope.forget(sess, wid)
+    return saved, skipped
 
 
 def _user_discovery(sess: H.UserSession):

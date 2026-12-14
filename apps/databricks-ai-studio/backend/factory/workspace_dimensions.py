@@ -74,7 +74,7 @@ def _m(mid: str, titre: str, route: str | None, etat: str, detail: str, reutilis
     return {"id": mid, "titre": titre, "route": route, "etat": etat, "detail": detail, "reutilise": reutilise}
 
 
-def dimensions(workspace: dict, plans: list[dict], *, n4_configure: bool = False) -> dict:
+def dimensions(workspace: dict, plans: list[dict], *, n4_configure: bool = False, autopilot_planifie: bool = False) -> dict:
     """Modules des 4 dimensions. `workspace` : {sources, org_ref, kpis, travaux} ; `plans` : link_plans + `workforce`."""
     main = next((p for p in plans if p.get("workforce")), plans[0] if plans else None)
     wf = (main or {}).get("workforce")
@@ -140,12 +140,17 @@ def dimensions(workspace: dict, plans: list[dict], *, n4_configure: bool = False
            "Action Center (N3, N4, liste blanche)"),
     ]
     manage = [
-        _m("MANAGE01", "Business Cockpit", None, "disponible" if org else "a_configurer",
-           "KPI réels calculés avec vos droits" if org else "Organisation non liée : KPI indisponibles", "cockpits.business_cockpit"),
+        # LOT05 : un Workspace construit par son EIA Factory (WorkforceSpec) a un cockpit, même sans organisation
+        # du portail historique (org_ref) ; ses KPI viennent de la Discovery du Workspace (KPI principal à choisir).
+        _m("MANAGE01", "Business Cockpit", None, "disponible" if (org or wf) else "a_configurer",
+           "KPI réels calculés avec vos droits" if org else ("KPI de la Discovery du Workspace : choisir le KPI principal "
+           "(MANAGE)" if wf else "Discovery et AI Workforce non construites : KPI indisponibles"), "cockpits.business_cockpit"),
         _m("MANAGE02", "Business Objectives", manage_route, "disponible" if wf else "a_configurer",
            f"{wf['objectifs_saisis']} objectif(s) saisi(s), {valides} validé(s)" if wf else no_wf, "objectives (MIG04)"),
         _m("MANAGE03", "HAKIM Autopilot", manage_route, "disponible" if wf and not autopilot_cond else ("partiel" if wf else "a_configurer"),
-           ("Prêt à surveiller les objectifs validés" if not autopilot_cond else "Prérequis : " + ", ".join(autopilot_cond))
+           (("Prêt à surveiller les objectifs validés : " + ("déclenchement planifié configuré" if autopilot_planifie else
+             "déclenchement manuel uniquement (aucun job planifié autorisé)"))
+            if not autopilot_cond else "Prérequis : " + ", ".join(autopilot_cond))
            if wf else no_wf, "autopilot (MIG05-06)"),
         _m("MANAGE04", "Decision Center", "/run/decisions", "disponible", "Décisions, justifications, validations", "Decision Center"),
         _m("MANAGE05", "Workforce Performance", None, "disponible" if wf else "a_configurer",
