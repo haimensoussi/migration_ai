@@ -451,7 +451,89 @@ def workspace_mission_run(wid: str, mission_id: str, body: MissionRun, sess: H.U
     """LOT03-04 : exécute une mission par l'AI Employee publié qui la porte (runtime existant, droits de l'utilisateur)
     et enregistre sa réponse comme livrable « produit, non calculé (L0) » à valider. Aucune action réelle : un appel
     d'outil soumis à validation reste en attente et est signalé."""
+    return ok(_run_mission(sess, wid, mission_id, body))
+
+
+@app.post("/api/workspaces/{wid}/missions/{mission_id}/run-stream")
+def workspace_mission_run_stream(wid: str, mission_id: str, body: MissionRun, sess: H.UserSession = Depends(session)):
+    """Chat interactif : même exécution que /run (mêmes contrôles), progression réelle relayée en SSE (étapes et
+    appels d'outils du runtime), puis résultat (événement done). Erreur : événement error, aucun livrable."""
+    import queue
+    import threading
+    q: queue.Queue = queue.Queue()
+
+    def step(code: str, statut: str, libelle: str):
+        q.put(("tool", {"etape": code, "outil": code, "statut": statut, "libelle": libelle}))
+
+    def target():
+        try:
+            res = _run_mission(sess, wid, mission_id, body, step=step,
+                               on_tool_event=lambda ev: q.put(("tool", {"outil": ev.tool_id, "statut": ev.status,
+                                                                        "erreur": ev.error})))
+            q.put(("done", res))
+        except HTTPException as e:
+            q.put(("error", {"message": str(e.detail)}))
+        except Exception as e:  # noqa: BLE001 - erreur technique affichée dans la conversation
+            q.put(("error", {"message": f"{type(e).__name__} : {e}"}))
+        finally:
+            q.put(("end", None))
+
+    def gen():
+        threading.Thread(target=target, daemon=True).start()
+        while True:
+            try:
+                kind, data = q.get(timeout=HS.KEEPALIVE_S)
+            except queue.Empty:
+                yield ": keepalive\n\n"
+                continue
+            if kind == "end":
+                break
+            yield HS._sse(kind, data)
+    return _sse(gen())
+
+
+@app.get("/api/chat/missions")
+def chat_missions(agent_id: str = "", workspace_id: str = "", sess: H.UserSession = Depends(session)):
+    """Chat interactif : missions de l'agent de la conversation, lues dans le catalogue du Workspace (même source que
+    WORK et Mission Center). Workspace : celui indiqué, sinon le premier Workspace accessible où l'agent est déployé."""
+    from backend.orchestrator import sub_agent_ids
+    from react_poc.api import chat_missions as CM
+    from react_poc.api import ws_scope
+    wids = [workspace_id] if workspace_id else [w["workspace_id"] for w in H.factory_service().workspaces()]
+    subs: list[str] = []
+    if agent_id:
+        cfg = H.repository().get_config(agent_id)
+        subs = sub_agent_ids(cfg.tool_ids) if cfg else []
+    if agent_id and not workspace_id:
+        def find() -> str:                       # premier Workspace accessible où l'agent est déployé (cache de session)
+            for w in wids:
+                try:
+                    if agent_id in ws_scope.scope_for(sess, w)["agent_ids"]:
+                        return w
+                except HTTPException:
+                    continue
+            return ""
+        found = sess.cached(f"chat_ws:{agent_id}", find)
+        wids = [found] if found else []
+    for wid in wids:
+        m, _plan, _arch, spec, cat, _reg = _missions_ctx(sess, wid)
+        view = CM.scope(cat, agent_id or None, subs) if cat else None
+        if view is None:
+            if workspace_id:
+                return ok({"workspace_id": m.workspace_id, "workspace": m.name, "vue": None,
+                           "message": "Cet agent ne porte aucune mission dans ce Workspace." if cat else
+                           "AI Workforce non construite : onglet BUILD."})
+            continue
+        return ok({"workspace_id": m.workspace_id, "workspace": m.name, "vue": view, "message": ""})
+    return ok({"workspace_id": "", "workspace": "", "vue": None,
+               "message": "Aucune mission : cet agent n'est déployé dans aucun Workspace accessible."})
+
+
+def _run_mission(sess: H.UserSession, wid: str, mission_id: str, body: MissionRun, step=None, on_tool_event=None) -> dict:
+    """Exécution d'une mission (contrôles, runtime existant, livrable L0) ; `step` reçoit les étapes réelles."""
     from backend.eia import deliverables as dl
+    step = step or (lambda *_a: None)
+    step("preparation", "en_cours", "Contrôle des droits et des prérequis")
     from backend.factory import workspace_missions as WMI
     from react_poc.api import ws_scope
     m, _plan, _arch, spec, cat, reg = _missions_ctx(sess, wid)
@@ -466,12 +548,17 @@ def workspace_mission_run(wid: str, mission_id: str, body: MissionRun, sess: H.U
     if cfg is None:
         raise HTTPException(400, "Configuration de l'AI Employee illisible.")
     from dataclasses import replace as _replace
-    rt, run_cfg, _w = sess.build_runtime_for(cfg, conversation_id=f"mission-{mission_id}")
+    step("preparation", "succes", "Contrôle des droits et des prérequis")
+    step("execution", "en_cours", f"Exécution par {emp['nom']}")
+    rt, run_cfg, _w = sess.build_runtime_for(cfg, on_tool_event=on_tool_event, conversation_id=f"mission-{mission_id}")
     # Une mission complète demande plus d'échanges qu'une question de chat (borné : 12 appels au modèle).
     run_cfg = _replace(run_cfg, max_iterations=max(int(getattr(run_cfg, "max_iterations", 6) or 6), WMI.MAX_ITERATIONS))
-    res = rt.run(run_cfg, [{"role": "user", "content": WMI.prompt(body.demande, mission, emp)}])
+    prompt = WMI.prompt(body.demande, mission, emp)
+    res = rt.run(run_cfg, [{"role": "user", "content": prompt}])
     if WMI.interrupted(res.final_text):          # erreur technique : jamais enregistrée comme livrable
         raise HTTPException(502, f"Exécution interrompue, aucun livrable enregistré : {res.final_text}")
+    step("execution", "succes", f"Exécution par {emp['nom']}")
+    step("livrable", "en_cours", "Enregistrement du livrable")
     contract = next(d for d in spec["livrables"] if d["id"] == mission["livrable"]["id"])
     try:
         rec = dl.make_text_record({**contract, "mission": mission_id}, res.final_text or "", producer=emp["id"],
@@ -480,12 +567,24 @@ def workspace_mission_run(wid: str, mission_id: str, body: MissionRun, sess: H.U
     except dl.DeliverableError as e:
         raise HTTPException(400, f"Aucun livrable enregistré : {e}") from e
     ws_scope.forget(sess, m.workspace_id)          # vues WORK, cockpit et contexte HAKIM recalculés au prochain affichage
-    return ok({"mission": mission_id, "employe": emp["nom"], "statut": "en_attente_validation_outil" if res.pending else "produit",
+    step("livrable", "succes", "Enregistrement du livrable")
+    from react_poc.api import chat_missions as CM
+    from react_poc.api.migration_routes import _chat_outputs
+    try:
+        sorties = _chat_outputs(sess, res)       # KPI, graphiques, tableaux, rapports produits par les outils
+    except Exception:  # noqa: BLE001 - sorties illisibles : le livrable reste enregistré
+        sorties = []
+    if not res.pending:
+        CM.seed_followup(sess, emp["agent"], prompt, res.final_text or "")
+    suivantes = CM.suivantes((CM.scope(cat, None) or {}).get("missions") or [], mission_id)
+    return {"mission": mission_id, "employe": emp["nom"], "agent_id": emp["agent"], "workspace_id": m.workspace_id,
+               "statut": "en_attente_validation_outil" if res.pending else "produit",
                "outil_en_attente": (res.pending or {}).get("tool_id") if res.pending else None,
                "livrable": {"ref": saved["ref"], "version": saved["version"], "nom": saved.get("nom"), "preuve": "L0",
                             "validation": "a_valider", "produit_le": saved.get("produit_le")},
-               "texte": (res.final_text or "")[:20000],
-               "regle": "Réponse de l'AI Employee (L0, non calculée) : à valider par un humain avant usage."})
+               "texte": (res.final_text or "")[:20000], "sorties": sorties, "suivantes": suivantes,
+               "outils": [{"outil": e.tool_id, "statut": e.status} for e in res.events],
+               "regle": "Réponse de l'AI Employee (L0, non calculée) : à valider par un humain avant usage."}
 
 
 @app.get("/api/workspaces/{wid}/deliverables/{ref:path}")

@@ -114,6 +114,14 @@ BUILTIN_TOOLS: list[ToolSpec] = [
             "required": ["type", "titre", "elements"]},
         output_schema={"type": "object"}, executor="tools.smartart_tools:render_smartart"),
     ToolSpec(
+        tool_id="show_missions", name="Afficher les missions et livrables", category="Visualisation",
+        description=("Affiche sous la réponse les missions que l'utilisateur peut lancer avec toi ou ton équipe, leurs "
+                     "livrables et leurs statuts, lus dans le registre du Workspace, avec les boutons Préparer et "
+                     "Lancer. À utiliser quand l'utilisateur demande tes missions, tes livrables, ce que tu sais faire "
+                     "ou veut lancer une mission. Ne liste jamais toi-même missions, statuts ou boutons."),
+        input_schema={"type": "object", "properties": {}},
+        output_schema={"type": "object"}, executor="tools.mission_ui_tools:show_missions"),
+    ToolSpec(
         tool_id="generate_report", name="Générer un rapport", category="Visualisation",
         description=("Assemble un rapport téléchargeable (HTML et Markdown) : titre, introduction, sections, conclusion. "
                      "Chaque section a un titre, un texte et, au besoin, une requête SQL en lecture seule affichée en "

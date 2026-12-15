@@ -286,6 +286,9 @@ def _chat_reply(s: dict, res, warns=None, sess: H.UserSession | None = None) -> 
             "reponse": text or ("" if p else "L'agent n'a renvoy\u00e9 aucun texte."),
             "outils": [{"outil": e.tool_id, "statut": e.status, "erreur": e.error} for e in res.events],
             "sorties": sorties,
+            # Chat interactif : blocs choisis par le modèle (outil de présentation), contenu lu par l'application
+            "blocs": [e.result["_ui_bloc"] for e in res.events if e.status == "succes" and isinstance(e.result, dict)
+                      and isinstance(e.result.get("_ui_bloc"), dict)][:1],
             "avertissements": [str(w) for w in (warns or [])],
             "en_attente": {"outil": p.get("tool"), "arguments": p.get("arguments")} if p else None}
 

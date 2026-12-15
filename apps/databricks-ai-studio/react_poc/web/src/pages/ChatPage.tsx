@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { Json, Note, PageHeader, Section, Status, scrollToEnd } from "@/components/common/kit";
 import { loadMentionAgents, MentionTextarea, type MentionAgent } from "@/components/common/MentionTextarea";
 import { ToolOutputs } from "@/components/hakim/HakimOutputs";
+import { Md, MissionsBlock } from "@/components/chat/MissionFlow";
 import { Button } from "@/components/ui/button";
 import { api, type HakimMeshStep } from "@/lib/api";
 import { usePageContext } from "@/lib/store";
@@ -16,11 +17,13 @@ type ChatReply = {
   reponse: string;
   outils: { outil: string; statut: string; erreur?: string }[];
   sorties?: HakimMeshStep[];
+  /** Chat interactif : blocs choisis par le modèle (outil de présentation), contenu lu dans les registres. */
+  blocs?: { type: string }[];
   avertissements: string[];
   en_attente: { outil: string; arguments: unknown } | null;
 };
 type Parsed = { agents: { agent_id: string; name: string }[]; text: string; unknown: [string, string[]][]; truncated: boolean };
-type Bubble = { role: "user" | "assistant" | "event" | "warn" | "outputs"; text: string; agent?: string; sorties?: HakimMeshStep[] };
+type Bubble = { role: "user" | "assistant" | "event" | "warn" | "outputs" | "missions"; text: string; agent?: string; agentId?: string; sorties?: HakimMeshStep[] };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -62,6 +65,7 @@ export default function ChatPage() {
     // Sorties des outils (graphiques, tableaux, SmartArt, organigrammes, cartes, KPI, Excel, rapports)
     if (r.sorties?.length) out.push({ role: "outputs", agent, text: "", sorties: r.sorties });
     if (r.reponse) out.push({ role: "assistant", agent, text: r.reponse });
+    if (r.blocs?.some((b) => b.type === "missions")) out.push({ role: "missions", agent, agentId, text: "" });
     r.avertissements.forEach((w) => out.push({ role: "warn", agent, text: w }));
     add(out);
     started.current.add(agentId);
@@ -127,6 +131,13 @@ export default function ChatPage() {
       setBusy(false);
     }
   };
+  // Poursuite de la discussion : la conversation avec l'AI Employee repart de la mission exécutée (contexte serveur).
+  const continueWith = (agentId: string, nom: string) => {
+    select(agentId);
+    started.current.add(agentId);
+    add([{ role: "event", text: `Discussion poursuivie avec ${nom} : la mission exécutée et sa réponse sont dans le contexte.` }]);
+  };
+  const showMissions = () => current && add([{ role: "missions", agent: nameOf(current), agentId: current, text: "" }]);
   const reset = () => {
     setMsgs([]);
     setPending(null);
@@ -140,9 +151,12 @@ export default function ChatPage() {
         title="Chat"
         subtitle="Conversez avec un agent publié ou l'un des vôtres. Tapez @ pour choisir un agent dans la liste."
         actions={
-          <Button size="sm" variant="ghost" onClick={reset}>
-            <RotateCcw /> Nouvelle conversation
-          </Button>
+          <>
+            <Button size="sm" variant="outline" disabled={!current} onClick={showMissions}>Missions et livrables</Button>
+            <Button size="sm" variant="ghost" onClick={reset}>
+              <RotateCcw /> Nouvelle conversation
+            </Button>
+          </>
         }
       />
       <Status loading={loading} error={loadErr} empty={!loading && !loadErr && agents.length === 0} emptyText="Aucun agent publié ni brouillon à vous." />
@@ -166,7 +180,12 @@ export default function ChatPage() {
           </Note>
           <div className="mb-2 max-h-[55vh] min-h-[200px] space-y-2 overflow-auto">
             {msgs.length === 0 && <p className="text-xs text-muted">Posez une question à l'agent, ou tapez @ pour en choisir un autre.</p>}
-            {msgs.map((m, i) => m.role === "outputs" ? (
+            {msgs.map((m, i) => m.role === "missions" ? (
+              <div key={i} className="max-w-[98%]">
+                {m.agent && <p className="text-xxs text-muted">{m.agent} : missions lues dans le registre du Workspace</p>}
+                <MissionsBlock agentId={m.agentId} onContinue={continueWith} />
+              </div>
+            ) : m.role === "outputs" ? (
               <div key={i} className="max-w-[95%] rounded-md border border-hair p-2 text-xs">
                 {m.agent && <p className="text-xxs text-muted">Produit par {m.agent}</p>}
                 <ToolOutputs etapes={m.sorties ?? []} />
@@ -181,11 +200,11 @@ export default function ChatPage() {
                       ? "text-[11px] text-muted"
                       : m.role === "warn"
                         ? "border-l-2 border-brand-orange pl-2 text-xs"
-                        : "max-w-[85%] whitespace-pre-wrap rounded-md border border-hair p-2 text-xs"
+                        : "max-w-[85%] rounded-md border border-hair p-2 text-xs"
                 }
               >
                 {m.agent && m.role !== "user" && <span className="mr-1 font-semibold">{m.agent} :</span>}
-                {m.text}
+                {m.role === "assistant" ? <Md text={m.text} /> : m.text}
               </div>
             ))}
             {busy && (

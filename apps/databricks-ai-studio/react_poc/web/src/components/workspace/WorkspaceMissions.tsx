@@ -12,7 +12,20 @@ type R = Record<string, any>;
 const enc = encodeURIComponent;
 const VALID: Record<string, string> = { a_valider: "à valider", valide: "validé", rejete: "rejeté" };
 
-function Deliverable({ wid, ref_, onChanged }: { wid: string; ref_: string; onChanged: () => void }) {
+/** Téléchargement du contenu d'un livrable texte (Markdown) : seule capacité disponible pour un livrable L0. */
+function download(l: R) {
+  const text = String(l.resultat?.texte ?? JSON.stringify(l.resultat ?? {}, null, 2));
+  const head = `# ${l.nom} · v${l.version}\n\nPreuve ${l.preuve} · ${VALID[l.validation] ?? l.validation} · produit le ${l.produit_le}\n\n`;
+  const url = URL.createObjectURL(new Blob([head + text], { type: "text/markdown;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${String(l.nom || "livrable").replace(/[^\p{L}\p{N}_-]+/gu, "_")}_v${l.version}.md`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Livrable du Workspace (contenu, versions, validation) : même composant dans WORK, Mission Center et le Chat. */
+export function Deliverable({ wid, ref_, onChanged }: { wid: string; ref_: string; onChanged: () => void }) {
   const d = useApi(() => api.get<R>(`workspaces/${enc(wid)}/deliverables/${enc(ref_)}`), [ref_]);
   const [motif, setMotif] = useState("");
   const [msg, setMsg] = useState("");
@@ -31,6 +44,7 @@ function Deliverable({ wid, ref_, onChanged }: { wid: string; ref_: string; onCh
           <p className="text-xs font-semibold">{l.nom} · v{l.version} · preuve {l.preuve}{l.preuve === "L0" ? " (réponse de l'AI Employee, non calculée)" : ""} · {VALID[l.validation] ?? l.validation}</p>
           <p className="text-xxs text-muted">Produit le {l.produit_le} · mission {l.mission} · sources : {(l.sources ?? []).map((s: string) => s.split(".").pop()).join(", ") || "—"}</p>
           <pre className="mt-1 max-h-96 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 text-xs">{l.resultat?.texte ?? JSON.stringify(l.resultat, null, 2)}</pre>
+          <Button size="sm" variant="outline" className="mt-1" onClick={() => download(l)}>Télécharger (Markdown)</Button>
           {(d.data?.versions ?? []).length > 1 && (
             <p className="text-xxs text-muted">Versions : {(d.data?.versions as R[]).map((v) => `v${v.version} (${VALID[v.validation] ?? v.validation})`).join(" · ")}</p>
           )}

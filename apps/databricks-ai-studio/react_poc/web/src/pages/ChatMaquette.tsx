@@ -21,6 +21,17 @@ const MISSIONS: Mission[] = [
   { id: "m-ag04-ventes-ventes-executer", employe: "Exécution Ventes", etape: "EXÉCUTER", autonomie: "N3", livrable: "Plan d'action — Ventes", executions: 0 },
   { id: "m-ag05-ventes-ventes-apprendre", employe: "Amélioration Ventes", etape: "APPRENDRE", autonomie: "N1", livrable: "Bilan prévu / réalisé — Ventes", executions: 0 },
 ];
+// Missions complémentaires (affichées avec « Voir les 14 missions ») : mêmes noms que la WorkforceSpec Sales.
+const AUTRES: Mission[] = [
+  { id: "m-chef-equipe-ventes-plan", employe: "Chef Équipe Ventes", etape: "COORDONNER", autonomie: "N1", livrable: "Plan de mission de l'équipe — Ventes", executions: 0 },
+  { id: "m-ag01-ventes-ventes-comprendre", employe: "Analyse Ventes", etape: "COMPRENDRE", autonomie: "N0", livrable: "Diagnostic du périmètre — Ventes (analyse)", executions: 0 },
+  { id: "m-ag03-ventes-sg-business_assessment", employe: "AI Strategy & Growth Manager Ventes", etape: "COMPRENDRE", autonomie: "N0", livrable: "Business Assessment", executions: 0 },
+  { id: "m-ag03-ventes-sg-growth_opportunities", employe: "AI Strategy & Growth Manager Ventes", etape: "COMPRENDRE", autonomie: "N0", livrable: "Growth Opportunities", executions: 0 },
+  { id: "m-ag03-ventes-sg-business_forecast", employe: "AI Strategy & Growth Manager Ventes", etape: "PRÉDIRE", autonomie: "N1", livrable: "Business Forecast", executions: 0 },
+  { id: "m-ag03-ventes-sg-growth_strategy", employe: "AI Strategy & Growth Manager Ventes", etape: "ARBITRER", autonomie: "N1", livrable: "Growth Strategy", executions: 0 },
+  { id: "m-ag03-ventes-sg-business_development_plan", employe: "AI Strategy & Growth Manager Ventes", etape: "ARBITRER", autonomie: "N1", livrable: "Business Development Plan", executions: 0 },
+  { id: "m-ag03-ventes-sg-business_impact_assessment", employe: "AI Strategy & Growth Manager Ventes", etape: "APPRENDRE", autonomie: "N1", livrable: "Business Impact Assessment", executions: 0 },
+];
 const EQUIPE = ["Analyse Ventes", "Prévision Ventes", "AI Strategy & Growth Manager Ventes", "Exécution Ventes", "Amélioration Ventes", "Gouvernance Ventes"];
 const MOIS = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06"];
 const REEL = [4.1, 4.3, 4.0, 4.6, 4.8, 5.1];
@@ -57,23 +68,43 @@ function Block({ title, kind, children }: { title: string; kind: string; childre
 }
 
 function MissionCards({ onPick }: { onPick: (m: Mission) => void }) {
+  const [all, setAll] = useState(false);
+  const full = [...MISSIONS, ...AUTRES];
   return (
-    <Block title="Missions disponibles" kind="Mission Cards">
-      <p className="text-xxs text-muted">Source : missions du Workspace Sales (WorkforceSpec active) · 14 définies · 14 exécutables · 1 exécutée</p>
-      <div className="mt-1 grid grid-cols-1 gap-2 md:grid-cols-3">
-        {MISSIONS.map((m) => (
-          <div key={m.id} className="rounded-md border border-hair p-2 text-xs">
-            <div className="flex items-center justify-between"><b>{m.etape}</b><Badge dot={m.autonomie >= "N2" ? "orange" : "green"}>{m.autonomie}</Badge></div>
-            <p className="mt-1">{m.livrable}</p>
-            <p className="text-xxs text-muted">{m.employe} · {m.executions ? `${m.executions} exécution(s), dernier livrable à valider` : "jamais exécutée"}</p>
-            {m.autonomie >= "N2" && <p className="text-xxs text-brand-orange">Confirmation humaine requise</p>}
-            <div className="mt-1 flex gap-1">
-              <Button size="sm" onClick={() => onPick(m)}>Préparer</Button>
-              {m.executions > 0 && <Button size="sm" variant="outline">Voir le livrable</Button>}
+    <Block title="Missions et livrables" kind="Mission Cards">
+      <p className="text-xxs text-muted">Source : catalogue du Workspace (WorkforceSpec active) · 14 missions · 14 exécutables · 1 exécutée</p>
+      {!all ? (
+        <div className="mt-1 grid grid-cols-1 gap-2 md:grid-cols-3">
+          {MISSIONS.map((m) => (
+            <div key={m.id} className="rounded-md border border-hair p-2 text-xs">
+              <p className="font-semibold">{m.livrable}</p>
+              <p className="text-xxs text-muted">{m.employe}</p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                <Badge dot={m.executions ? "purple" : "green"}>{m.executions ? "livrable à valider" : "à lancer"}</Badge>
+                {m.autonomie >= "N2" && <Badge dot="orange">confirmation requise</Badge>}
+              </div>
+              <details className="mt-1 text-xxs text-muted"><summary className="cursor-pointer">Détails</summary>Étape {m.etape} · autonomie {m.autonomie} · {m.id}</details>
+              <Button size="sm" className="mt-1" onClick={() => onPick(m)}>Préparer</Button>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-1">
+          {[...new Set(full.map((m) => m.employe))].map((g) => (
+            <div key={g}>
+              <p className="text-xxs font-semibold text-muted">{g}</p>
+              {full.filter((m) => m.employe === g).map((m) => (
+                <div key={m.id} className="flex items-center gap-2 border-b border-hair py-0.5 text-xs">
+                  <span className="flex-1">{m.livrable}</span>
+                  <span className="text-xxs text-muted">{m.etape} · {m.autonomie}</span>
+                  <Button size="sm" variant="outline" onClick={() => onPick(m)}>Préparer</Button>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      <button type="button" className="mt-1 text-xxs underline" onClick={() => setAll(!all)}>{all ? "Affichage compact" : "Voir les 14 missions"}</button>
     </Block>
   );
 }
@@ -253,14 +284,7 @@ function DecisionCard() {
   );
 }
 
-const MD_REPLY = `## Missions de l'équipe Ventes
-Je coordonne **6 AI Employees**. Voici les missions que vous pouvez lancer maintenant :
-
-| Étape | Livrable | Autonomie |
-|---|---|---|
-| CAPTER | Diagnostic du périmètre | N0 |
-| PRÉDIRE | Prévisions des KPI | N1 |
-| EXÉCUTER | Plan d'action | N3 (validation) |`;
+const MD_REPLY = "Je coordonne **6 AI Employees**. Choisissez une mission ci-dessous : je prépare sa configuration ici même.";
 
 export default function ChatMaquette() {
   const [stage, setStage] = useState(0);         // 0 missions, 1 form, 2 en cours, 3 résultat

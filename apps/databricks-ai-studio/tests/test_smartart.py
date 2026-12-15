@@ -18,9 +18,10 @@ STEPS = [{"texte": "Comprendre"}, {"texte": "Existant"}, {"texte": "Cible", "det
 
 def test_spec_is_read_only_universal_and_not_a_default():
     assert SPEC.read_only and not SPEC.requires_confirmation and SPEC.status == "publie"
-    assert UNIVERSAL_TOOLS == ("render_smartart",) and "render_smartart" not in DEFAULT_TOOLS
-    assert with_universal_tools(["execute_sql"]) == ["execute_sql", "render_smartart"]
-    assert with_universal_tools(["render_smartart", "x"]) == ["render_smartart", "x"]   # pas de doublon
+    # show_missions (Chat interactif) : autre outil de présentation universel, sans lecture ni écriture de données
+    assert UNIVERSAL_TOOLS == ("render_smartart", "show_missions") and "render_smartart" not in DEFAULT_TOOLS
+    assert with_universal_tools(["execute_sql"]) == ["execute_sql", "render_smartart", "show_missions"]
+    assert with_universal_tools(["render_smartart", "x"]) == ["render_smartart", "x", "show_missions"]   # pas de doublon
 
 
 def test_process_chain():

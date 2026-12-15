@@ -27,7 +27,7 @@ if TYPE_CHECKING:   # R4 : annotation seule, aucun import du SDK à l'exécution
 DEFAULT_TOOLS = ("render_chart", "render_kpi", "generate_report")
 # Outils de présentation ajoutés à l'exécution de TOUS les agents, existants compris, sans nouvelle version :
 # aucune lecture de données ni écriture (schémas dessinés par l'application).
-UNIVERSAL_TOOLS = ("render_smartart",)
+UNIVERSAL_TOOLS = ("render_smartart", "show_missions")   # show_missions : bloc du Chat interactif (registre)
 
 
 def with_default_tools(tool_ids: list | None) -> list:
