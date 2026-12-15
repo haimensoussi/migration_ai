@@ -76,6 +76,15 @@ def _now():
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0, tzinfo=None)
 
 
+ROWS_TTL_S = 30.0
+_ROWS_CACHE: dict = {}
+
+
+def invalidate_cache() -> None:
+    """À appeler après toute écriture sur organizations, domains, project_workspaces ou role_assignments."""
+    _ROWS_CACHE.clear()
+
+
 class WorkspaceService:
     """Lecture du modèle et contrôle d'accès ; écritures par l'identité de l'App (tables de configuration)."""
 
@@ -84,10 +93,22 @@ class WorkspaceService:
 
     # -- lecture ----------------------------------------------------------------------------------------------
     def _rows(self, sql: str, params: Mapping | None = None) -> list[dict]:
+        """Temps de réponse : les tables de configuration (organisation, domaines, projets, rôles) sont lues à
+        chaque message d'agent. Cache court partagé (même requête = même résultat pour tous : ce sont des
+        tables de configuration, l'accès est calculé ensuite par utilisateur), vidé à chaque écriture."""
+        import copy
+        import time
+        key = (id(self.data), sql, tuple(sorted((params or {}).items())))   # par source de données
+        now = time.monotonic()
+        hit = _ROWS_CACHE.get(key)
+        if hit is not None and now - hit[0] < ROWS_TTL_S:
+            return copy.deepcopy(hit[1])
         try:
-            return self.data.query(sql, params).get("rows") or []
+            rows = self.data.query(sql, params).get("rows") or []
         except DataNotFound:
-            return []
+            rows = []
+        _ROWS_CACHE[key] = (now, rows)
+        return copy.deepcopy(rows)
 
     def tree(self) -> WorkspaceTree:
         org = self._rows(f"SELECT org_id, name, status FROM {self.t('organizations')} ORDER BY created_at")
@@ -181,10 +202,12 @@ class WorkspaceService:
             raise ProviderConfigError(f"Un Project « {name} » existe déjà dans ce domaine.")
         pid = "prj_" + uuid.uuid4().hex[:10]
         now = _now()
+        invalidate_cache()
         self.data.upsert(self.t("project_workspaces"), [{
             "project_id": pid, "domain_id": domain_id, "name": name, "description": (description or "")[:1000],
             "owner": email, "status": "actif", "created_by": email, "created_at": now, "updated_at": now}],
             keys=["project_id"])
+        invalidate_cache()
         return Workspace(pid, PROJECT, name, domain_id, email, "actif", description)
 
     # -- ressources rattachées et contexte HAKIM (FB25 filtrage, FB27 / W1-W5) -------------------------------

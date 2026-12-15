@@ -368,10 +368,14 @@ class UserSession:
         return AgentRuntime(self.llm(), registry(), ctx, on_tool_event=on_tool_event)
 
     def build_runtime_for(self, cfg, on_tool_event=None, conversation_id: str = "", on_sub_event=None):
-        from backend.orchestrator import Orchestrator, is_supervisor
+        from backend.orchestrator import Orchestrator, is_supervisor, sub_agent_ids
         if not is_supervisor(cfg):
             return self.build_runtime(on_tool_event, conversation_id), cfg, []
         repo = repository()
+        try:                       # 1er message : configurations des membres en une requête (au lieu d'une par membre)
+            repo.prefetch_configs(sub_agent_ids(cfg.tool_ids))
+        except Exception:  # noqa: BLE001 - repli : chargement unitaire inchangé
+            pass
 
         def ctx_factory():
             return self.tool_context(max_rows=settings().max_rows, conversation_id=conversation_id,

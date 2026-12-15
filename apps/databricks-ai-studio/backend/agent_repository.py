@@ -178,7 +178,29 @@ class AgentRepository:
             {"agent_id": agent_id, "version": version})
         if not r["rows"]:
             return None
-        v = r["rows"][0]
+        return self._to_config(agent_id, r["rows"][0])
+
+    def prefetch_configs(self, agent_ids) -> int:
+        """Temps de réponse (1er message d'un chef d'équipe) : configurations courantes de plusieurs agents en UNE
+        requête, placées dans le cache de get_config. Renvoie le nombre chargé ; aucun contrôle d'accès ici."""
+        now = time.monotonic()
+        with self._cache_lock:
+            todo = sorted({str(a) for a in agent_ids or [] if a} - {k[1] for k, v in self._cache.items()
+                          if k[0] == "config" and k[2] is None and now - v[0] < self.CACHE_TTL_S})
+        if not todo:
+            return 0
+        params = {f"a{i}": a for i, a in enumerate(todo)}
+        r = self.sql.query(f"""
+            SELECT a.name, v.* FROM {self.s.table('agents')} a
+            JOIN {self.s.table('agent_versions')} v ON a.agent_id = v.agent_id AND v.version = a.current_version
+            WHERE a.agent_id IN ({", ".join(":" + k for k in params)})""", params)
+        rows = {str(x["agent_id"]): x for x in r.get("rows") or []}
+        with self._cache_lock:
+            for a in todo:                      # agent absent : None mis en cache (pas de relecture inutile)
+                self._cache[("config", a, None)] = (now, self._to_config(a, rows[a]) if a in rows else None)
+        return len(rows)
+
+    def _to_config(self, agent_id: str, v: dict) -> AgentConfig:
         return AgentConfig(agent_id=agent_id, version=int(v["version"]), name=v["name"],
                            model_endpoint=v["model_endpoint"], instructions=v["instructions"],
                            tool_ids=with_universal_tools(_loads(v["tool_ids"], [])),
