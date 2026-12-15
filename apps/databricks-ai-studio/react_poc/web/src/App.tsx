@@ -5,6 +5,7 @@ import FactoryPortal from "@/pages/FactoryPortal";
 import Governance from "@/pages/Governance";
 import HakimPage from "@/pages/HakimPage";
 import ChatPage from "@/pages/ChatPage";
+import ChatMaquette from "@/pages/ChatMaquette";
 import Resources from "@/pages/Resources";
 import WorkspaceHome from "@/pages/WorkspaceHome";
 import WorkspaceCreate from "@/pages/WorkspaceCreate";
@@ -44,6 +45,7 @@ export default function App() {
         <Route path="/" element={<EnterpriseHome />} />
         <Route path="/hakim" element={<HakimPage />} />
         <Route path="/chat" element={<ChatPage />} />
+        <Route path="/chat/maquette" element={<ChatMaquette />} />
         <Route path="/ai-factory" element={<AiFactory />} />
         <Route path="/workspaces/new" element={<WorkspaceCreate />} />
         <Route path="/workspaces/:id" element={<WorkspaceHome />} />
