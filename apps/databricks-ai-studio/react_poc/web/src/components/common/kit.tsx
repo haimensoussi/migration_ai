@@ -172,6 +172,24 @@ export function autoColumns<R extends Record<string, unknown>>(rows: R[], max = 
     .map((k) => ({ key: k, label: k.replace(/_/g, " ") }));
 }
 
+/** Défilement limité au conteneur défilant le plus proche. `scrollIntoView` fait défiler TOUS les ancêtres, y compris
+ *  le shell à défilement masqué (#root, panneaux) : la mise en page remonte et l'écran paraît blanc. */
+function scrollParent(el: HTMLElement | null): HTMLElement | null {
+  let p = el?.parentElement ?? null;
+  while (p && !/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement;
+  return p;
+}
+export function scrollToEnd(el: HTMLElement | null) {
+  const p = scrollParent(el);
+  if (p) p.scrollTop = p.scrollHeight;
+}
+export function scrollToElement(el: HTMLElement | null, smooth = true) {
+  const p = scrollParent(el);
+  if (!el || !p) return;
+  const top = p.scrollTop + el.getBoundingClientRect().top - p.getBoundingClientRect().top - 8;
+  p.scrollTo({ top, behavior: smooth ? "smooth" : "auto" });
+}
+
 export function Section({ title, accent = "none", children, right }: { title: string; accent?: "green" | "purple" | "orange" | "ink" | "none"; children: ReactNode; right?: ReactNode }) {
   return (
     <Card accent={accent} className="mb-3">

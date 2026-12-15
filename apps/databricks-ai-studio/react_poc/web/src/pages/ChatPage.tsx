@@ -1,7 +1,7 @@
 import { Check, Loader2, RotateCcw, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Json, Note, PageHeader, Section, Status } from "@/components/common/kit";
+import { Json, Note, PageHeader, Section, Status, scrollToEnd } from "@/components/common/kit";
 import { loadMentionAgents, MentionTextarea, type MentionAgent } from "@/components/common/MentionTextarea";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -46,7 +46,7 @@ export default function ChatPage() {
       .catch((e: unknown) => setLoadErr(errText(e)))
       .finally(() => setLoading(false));
   }, []);
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [msgs, pending]);
+  useEffect(() => scrollToEnd(end.current), [msgs, pending]);
 
   const nameOf = (id: string) => agents.find((a) => a.agent_id === id)?.nom ?? id;
   const select = (id: string) => {

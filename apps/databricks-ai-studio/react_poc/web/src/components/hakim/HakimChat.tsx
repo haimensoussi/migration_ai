@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
+import { scrollToEnd } from "@/components/common/kit";
 import { MentionTextarea } from "@/components/common/MentionTextarea";
 import { ExcelFile, MeshResult, ReportBlock } from "@/components/hakim/HakimOutputs";
 import { HakimVisual } from "@/components/hakim/HakimVisual";
@@ -103,7 +104,7 @@ export function HakimChat({ variant }: { variant: "panel" | "page" }) {
   const scope = page.workspace_nom ? `${page.workspace_nom}${page.ressource ? ` · ${page.ressource}` : ""}` : "global";
 
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
+    scrollToEnd(end.current);
   }, [msgs.length, live?.text, live?.tools.length]);
 
   const send = (text: string) => {

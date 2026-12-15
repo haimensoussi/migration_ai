@@ -5,7 +5,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { DataTable, Note, Section, Status, useApi } from "@/components/common/kit";
+import { DataTable, Note, Section, Status, scrollToElement, useApi } from "@/components/common/kit";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { AiWorkforceView } from "@/pages/AiWorkforce";
@@ -456,11 +456,11 @@ export function WorkspaceFactory({ wid, tab }: { wid: string; tab: FactoryTab })
   if (tab === "BUILD") return (
     <>
       <WsNextAction a={d.prochaine_action} wid={wid} tab={tab} />
-      <BuildPaths d={d} onOpen={(t, anchor) => { setBuildTab(t); window.setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" }), 50); }} />
+      <BuildPaths d={d} onOpen={(t, anchor) => { setBuildTab(t); window.setTimeout(() => scrollToElement(document.getElementById(anchor)), 50); }} />
       <div id="ws-steps"><Steps d={d} reload={reload} /></div>
       <div id="ws-golive" />
       <GoLive m={d.mise_en_service ?? null} wid={wid} name={String(d.nom ?? "")}
-        onActivate={() => { setBuildTab(3); window.setTimeout(() => document.getElementById("ws-aiwf")?.scrollIntoView({ behavior: "smooth" }), 50); }} />
+        onActivate={() => { setBuildTab(3); window.setTimeout(() => scrollToElement(document.getElementById("ws-aiwf")), 50); }} />
       {d.etapes?.[1]?.statut === "fait" && <div id="ws-aiwf">{view(buildTab)}</div>}
       <WorkspaceMembers wid={wid} />
     </>
@@ -474,7 +474,7 @@ export function WorkspaceFactory({ wid, tab }: { wid: string; tab: FactoryTab })
         <WsNextAction a={d.prochaine_action} wid={wid} tab={tab} />
         <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
           <Button size="sm" disabled={!live?.operationnelle} title={why}
-            onClick={() => document.getElementById("ws-missions")?.scrollIntoView({ behavior: "smooth" })}>Confier une mission</Button>
+            onClick={() => scrollToElement(document.getElementById("ws-missions"))}>Confier une mission</Button>
           {why && <span className="text-muted">{why}</span>}
         </div>
         <WorkspaceMissions wid={wid} />
