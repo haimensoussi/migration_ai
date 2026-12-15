@@ -121,6 +121,13 @@ function Step({ st }: { st: HakimMeshStep }) {
   );
 }
 
+/** Sorties des outils d'un agent (Chat, test d'un AI Employee) : memes blocs que HAKIM (graphiques, tableaux,
+ *  SmartArt et organigrammes, cartes, KPI, Excel, rapports, delegations). */
+export function ToolOutputs({ etapes }: { etapes: HakimMeshStep[] }) {
+  if (!etapes.length) return null;
+  return <div className="mt-1 space-y-1.5">{etapes.map((st, i) => <Step key={i} st={st} />)}</div>;
+}
+
 /** Agent Mesh : acheminement de la question, puis ce que l'equipe a produit (views/hakim, champ mesh). */
 export function MeshResult({ m }: { m: HakimMesh }) {
   return (

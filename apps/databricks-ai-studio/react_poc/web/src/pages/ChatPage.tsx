@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Json, Note, PageHeader, Section, Status, scrollToEnd } from "@/components/common/kit";
 import { loadMentionAgents, MentionTextarea, type MentionAgent } from "@/components/common/MentionTextarea";
+import { ToolOutputs } from "@/components/hakim/HakimOutputs";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
+import { api, type HakimMeshStep } from "@/lib/api";
 import { usePageContext } from "@/lib/store";
 
 /** Chat & Test (ancienne page views/chat.py) : converser avec un agent publie ou l'un des siens, avec les droits de
@@ -14,11 +15,12 @@ type ChatReply = {
   conversation: string;
   reponse: string;
   outils: { outil: string; statut: string; erreur?: string }[];
+  sorties?: HakimMeshStep[];
   avertissements: string[];
   en_attente: { outil: string; arguments: unknown } | null;
 };
 type Parsed = { agents: { agent_id: string; name: string }[]; text: string; unknown: [string, string[]][]; truncated: boolean };
-type Bubble = { role: "user" | "assistant" | "event" | "warn"; text: string; agent?: string };
+type Bubble = { role: "user" | "assistant" | "event" | "warn" | "outputs"; text: string; agent?: string; sorties?: HakimMeshStep[] };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -57,6 +59,8 @@ export default function ChatPage() {
   const apply = (agentId: string, r: ChatReply) => {
     const agent = nameOf(agentId);
     const out: Bubble[] = r.outils.map((o) => ({ role: "event", agent, text: `Outil ${o.outil} : ${o.statut}${o.erreur ? ` (${o.erreur})` : ""}` }));
+    // Sorties des outils (graphiques, tableaux, SmartArt, organigrammes, cartes, KPI, Excel, rapports)
+    if (r.sorties?.length) out.push({ role: "outputs", agent, text: "", sorties: r.sorties });
     if (r.reponse) out.push({ role: "assistant", agent, text: r.reponse });
     r.avertissements.forEach((w) => out.push({ role: "warn", agent, text: w }));
     add(out);
@@ -162,7 +166,12 @@ export default function ChatPage() {
           </Note>
           <div className="mb-2 max-h-[55vh] min-h-[200px] space-y-2 overflow-auto">
             {msgs.length === 0 && <p className="text-xs text-muted">Posez une question à l'agent, ou tapez @ pour en choisir un autre.</p>}
-            {msgs.map((m, i) => (
+            {msgs.map((m, i) => m.role === "outputs" ? (
+              <div key={i} className="max-w-[95%] rounded-md border border-hair p-2 text-xs">
+                {m.agent && <p className="text-xxs text-muted">Produit par {m.agent}</p>}
+                <ToolOutputs etapes={m.sorties ?? []} />
+              </div>
+            ) : (
               <div
                 key={i}
                 className={

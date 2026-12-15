@@ -4,9 +4,10 @@ import { Check, Plus, RotateCcw, Send, Sparkles, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { autoColumns, DataTable, Json, Note, PageHeader, Section, StatutBadge, Status, useAction, useApi } from "@/components/common/kit";
+import { ToolOutputs } from "@/components/hakim/HakimOutputs";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
-import { api } from "@/lib/api";
+import { api, type HakimMeshStep } from "@/lib/api";
 import { usePageContext } from "@/lib/store";
 import { AgentCompletion, FluxCompletion, MentionPanel, ToolRestorePanel } from "@/pages/CompletionPanels";
 import { FluxHistoryPanel, MyTeamsPanel } from "@/pages/PartialPanels";
@@ -181,8 +182,8 @@ export function AgentEditor() {
 }
 
 // --- Chat & Test --------------------------------------------------------------------------------------------------
-type ChatReply = { conversation: string; reponse: string; outils: { outil: string; statut: string; erreur?: string }[]; avertissements: string[]; en_attente: { outil: string; arguments: unknown } | null };
-type Bubble = { role: "user" | "assistant" | "event"; text: string };
+type ChatReply = { conversation: string; reponse: string; outils: { outil: string; statut: string; erreur?: string }[]; sorties?: HakimMeshStep[]; avertissements: string[]; en_attente: { outil: string; arguments: unknown } | null };
+type Bubble = { role: "user" | "assistant" | "event" | "outputs"; text: string; sorties?: HakimMeshStep[] };
 
 export function AgentChat({ agentId, name }: { agentId: string; name: string }) {
   const [msgs, setMsgs] = useState<Bubble[]>([]);
@@ -192,6 +193,7 @@ export function AgentChat({ agentId, name }: { agentId: string; name: string }) 
   const act = useAction();
   const apply = (r: ChatReply) => {
     const add: Bubble[] = r.outils.map((o) => ({ role: "event", text: `Outil ${o.outil} : ${o.statut}${o.erreur ? ` (${o.erreur})` : ""}` }));
+    if (r.sorties?.length) add.push({ role: "outputs", text: "", sorties: r.sorties });   // graphiques, Excel, rapports…
     if (r.reponse) add.push({ role: "assistant", text: r.reponse });
     setMsgs((m) => [...m, ...add]);
     setPending(r.en_attente);
@@ -211,7 +213,9 @@ export function AgentChat({ agentId, name }: { agentId: string; name: string }) 
       <Note>Même runtime que la page Chat, avec vos droits. Les conversations et appels d'outils sont journalisés. Pour solliciter plusieurs agents avec @, utilisez la page <Link className="underline" to={`/chat?agent=${encodeURIComponent(agentId)}`}>Chat</Link> ou HAKIM.</Note>
       <div className="mb-2 max-h-[420px] space-y-2 overflow-auto">
         {msgs.length === 0 && <p className="text-xs text-muted">Posez une question à l'agent.</p>}
-        {msgs.map((m, i) => (
+        {msgs.map((m, i) => m.role === "outputs" ? (
+          <div key={i} className="max-w-[95%] rounded-md border border-hair p-2 text-xs"><ToolOutputs etapes={m.sorties ?? []} /></div>
+        ) : (
           <div key={i} className={m.role === "user" ? "ml-auto max-w-[80%] rounded-md border border-brand-green p-2 text-xs" : m.role === "event" ? "text-[11px] text-muted" : "max-w-[85%] whitespace-pre-wrap rounded-md border border-hair p-2 text-xs"}>
             {m.text}
           </div>

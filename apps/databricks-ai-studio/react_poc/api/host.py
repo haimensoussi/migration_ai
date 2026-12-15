@@ -257,10 +257,14 @@ class UserSession:
         a = self.active_workspace()
         if a is None:
             return {}
-        try:
-            return self.workspace_service().context(self.email, a.workspace.key, self.teams())
-        except Exception:  # noqa: BLE001
-            return {}
+
+        def load():
+            try:
+                return self.workspace_service().context(self.email, a.workspace.key, self.teams())
+            except Exception:  # noqa: BLE001
+                return {}
+        # Temps de réponse : relu à chaque message d'agent (4 requêtes SQL) ; même durée de vie que les accès.
+        return self.cached(f"ws_context:{a.workspace.key}", load, ttl=TTL_S)
 
     # Gouvernance (V1 L4)
     def decision_center(self):

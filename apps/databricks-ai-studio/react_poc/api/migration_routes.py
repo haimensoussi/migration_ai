@@ -234,7 +234,7 @@ def agent_chat(agent_id: str, body: ChatBody, sess: H.UserSession = Depends(sess
         user_msg = {"role": "user", "content": body.message}
         res = _call("Agent", lambda: rt.run(exec_cfg, s["history"] + [user_msg]))
         _chat_record(sess, s, cfg, res, [user_msg])
-    return ok(_chat_reply(s, res, warns))
+    return ok(_chat_reply(s, res, warns, sess))
 
 
 def _chat_record(sess: H.UserSession, s: dict, cfg, res, prefix: list[dict]) -> None:
@@ -251,12 +251,41 @@ def _chat_record(sess: H.UserSession, s: dict, cfg, res, prefix: list[dict]) -> 
         pass
 
 
-def _chat_reply(s: dict, res, warns=None) -> dict:
+def _chat_outputs(sess: H.UserSession | None, res) -> list[dict]:
+    """Sorties affichables des outils du tour (graphiques, tableaux, SmartArt et organigrammes, cartes, KPI, Excel,
+    rapports), y compris celles d'un agent sollicité par délégation ou d'une équipe : même mise en forme que HAKIM
+    (hakim_outputs.mesh_view). Les contenus lourds restent côté serveur et sont servis par /api/hakim/visuals,
+    /api/hakim/files et /api/hakim/reports (conversation de l'utilisateur)."""
+    if sess is None or not getattr(res, "events", None):
+        return []
+    from react_poc.api import hakim_outputs as HO
+    from react_poc.api import hakim_service as HS
+    st = HS.state(sess)
+    evs = [{"tool_id": e.tool_id, "arguments": e.arguments or {}, "status": e.status, "result": e.result,
+            "error": e.error, "duration_ms": getattr(e, "duration_ms", 0)} for e in res.events]
+    out = []
+    for step in (HO.mesh_view(st, {"events": evs}) or {}).get("etapes") or []:
+        if step["visuels"] or step["excels"] or step["kpis"] or step["rapports"]:
+            out.append(step)
+    for ev in evs:                       # demander_a_equipe : sorties de l'équipe (résultat _ui_mesh)
+        mesh = ev["result"].get("_ui_mesh") if ev["status"] == "succes" and isinstance(ev["result"], dict) else None
+        for step in (HO.mesh_view(st, mesh) or {}).get("etapes") or []:
+            if step["visuels"] or step["excels"] or step["kpis"] or step["rapports"]:
+                out.append(step)
+    return out
+
+
+def _chat_reply(s: dict, res, warns=None, sess: H.UserSession | None = None) -> dict:
     text = "\n\n".join(m["content"] for m in res.new_messages if m.get("role") == "assistant" and m.get("content"))
     p = (s.get("pending") or {}).get("pending")
+    try:
+        sorties = _chat_outputs(sess, res)
+    except Exception as e:  # noqa: BLE001 - sortie illisible : signalée, la réponse reste affichée
+        sorties, warns = [], list(warns or []) + [f"Sorties des outils non affichables : {e}"]
     return {"conversation": s["conv"],
             "reponse": text or ("" if p else "L'agent n'a renvoy\u00e9 aucun texte."),
             "outils": [{"outil": e.tool_id, "statut": e.status, "erreur": e.error} for e in res.events],
+            "sorties": sorties,
             "avertissements": [str(w) for w in (warns or [])],
             "en_attente": {"outil": p.get("tool"), "arguments": p.get("arguments")} if p else None}
 
@@ -288,7 +317,7 @@ def agent_chat_decision(agent_id: str, body: ChatDecision, sess: H.UserSession =
         pend = s["pending"]
         res = _call("Agent", lambda: rt.resume(exec_cfg, pend["messages"], {pend["pending"]["call"]["id"]: body.approuver}))
         _chat_record(sess, s, cfg, res, [])
-    return ok(_chat_reply(s, res, warns))
+    return ok(_chat_reply(s, res, warns, sess))
 
 
 # =================================================== Tool Builder et Flux =======================================
