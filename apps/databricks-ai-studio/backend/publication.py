@@ -101,8 +101,12 @@ class PublicationService:
 
     # -- Écriture -------------------------------------------------------------
     def _set_agent_status(self, agent_id: str, status: str) -> None:
-        self.sql.execute(f"UPDATE {self.t('agents')} SET status = :s, updated_at = current_timestamp() "
-                         "WHERE agent_id = :a", {"a": agent_id, "s": status})
+        from backend.agent_repository import invalidate_all
+        try:
+            self.sql.execute(f"UPDATE {self.t('agents')} SET status = :s, updated_at = current_timestamp() "
+                             "WHERE agent_id = :a", {"a": agent_id, "s": status})
+        finally:
+            invalidate_all()          # cache du registre d'agents : le nouveau statut est lu immédiatement
 
     def _close_pending(self, agent_id: str, status: str, user: str, note: str) -> None:
         self.sql.execute(f"""

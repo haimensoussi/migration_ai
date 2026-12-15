@@ -4,9 +4,13 @@
 """
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import json
+import threading
+import time
 import uuid
+import weakref
 from typing import TYPE_CHECKING, Any
 
 from backend.agent_runtime import AgentConfig, ToolEvent
@@ -35,6 +39,29 @@ def with_default_tools(tool_ids: list | None) -> list:
 def with_universal_tools(tool_ids: list | None) -> list:
     ids = list(tool_ids or [])
     return ids + [t for t in UNIVERSAL_TOOLS if t not in ids]
+
+
+_INSTANCES: weakref.WeakSet = weakref.WeakSet()
+
+
+def invalidate_all() -> None:
+    """À appeler par tout autre écrivain de la table agents (ex. backend.publication : statut publié)."""
+    for r in list(_INSTANCES):
+        r.invalidate()
+
+
+def _writes(fn):
+    """Écriture sur agents / agent_versions : cache vidé avant et après (jamais de configuration périmée servie)."""
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(self, *a, **kw):
+        self.invalidate()
+        try:
+            return fn(self, *a, **kw)
+        finally:
+            self.invalidate()
+    return wrapper
 
 
 CREATED_EXECUTORS = ("tools.custom_tools:", "tools.flow_tools:call_flow")
@@ -75,11 +102,38 @@ def _loads(v: Any, default):
 
 
 class AgentRepository:
+    # Temps de réponse : un tour de chat d'un chef d'équipe relisait le registre complet puis la configuration de
+    # chaque membre (2 requêtes SQL par agent). Cache court en mémoire, vidé à chaque écriture de ce dépôt (seul
+    # écrivain des tables agents / agent_versions). Les contrôles d'accès restent faits par l'appelant à chaque appel.
+    CACHE_TTL_S = 30.0
+
     def __init__(self, sql: SqlClient, settings: Settings):
         self.sql, self.s = sql, settings
+        self._cache: dict = {}
+        self._cache_lock = threading.Lock()
+        _INSTANCES.add(self)
+
+    def _cached(self, key, load):
+        now = time.monotonic()
+        with self._cache_lock:
+            hit = self._cache.get(key)
+        if hit is not None and now - hit[0] < self.CACHE_TTL_S:
+            return copy.deepcopy(hit[1])
+        value = load()
+        with self._cache_lock:
+            self._cache[key] = (now, value)
+        return copy.deepcopy(value)
+
+    def invalidate(self) -> None:
+        """Vide le cache (toute écriture sur un agent ou une version)."""
+        with self._cache_lock:
+            self._cache.clear()
 
     # -- Agents ---------------------------------------------------------------
     def list_agents(self) -> list[dict]:
+        return self._cached(("list",), self._list_agents)
+
+    def _list_agents(self) -> list[dict]:
         r = self.sql.query(f"""
             SELECT a.agent_id, a.name, a.description, a.icon, a.category, a.status, a.current_version,
                    a.owner, a.updated_at, a.handle, a.persona, a.tagline, a.call_examples, a.aliases,
@@ -97,6 +151,7 @@ class AgentRepository:
             a["aliases"] = _loads(a.get("aliases"), [])
         return r["rows"]
 
+    @_writes
     def set_persona(self, agent_id: str, persona: dict) -> None:
         """Identité de l'agent (prénom = colonne name ; nom d'appel, rôle, accroche, exemples, anciens noms)."""
         from backend import personas
@@ -113,6 +168,9 @@ class AgentRepository:
         return next((a for a in self.list_agents() if a["agent_id"] == agent_id), None)
 
     def get_config(self, agent_id: str, version: int | None = None) -> AgentConfig | None:
+        return self._cached(("config", agent_id, version), lambda: self._get_config(agent_id, version))
+
+    def _get_config(self, agent_id: str, version: int | None = None) -> AgentConfig | None:
         r = self.sql.query(f"""
             SELECT a.name, v.* FROM {self.s.table('agents')} a
             JOIN {self.s.table('agent_versions')} v ON a.agent_id = v.agent_id
@@ -128,6 +186,7 @@ class AgentRepository:
                            temperature=float(v["temperature"]) if v["temperature"] is not None else None,
                            max_iterations=int(v["max_iterations"] or self.s.max_iterations))
 
+    @_writes
     def _insert_version(self, agent_id: str, version: int, cfg: dict, user: str) -> None:
         self.sql.execute(f"""
             INSERT INTO {self.s.table('agent_versions')}
@@ -141,6 +200,7 @@ class AgentRepository:
              "temperature": float(cfg.get("temperature", 0.1)),
              "max_it": int(cfg.get("max_iterations", self.s.max_iterations)), "user": user})
 
+    @_writes
     def create_agent(self, meta: dict, cfg: dict, user: str, status: str = "brouillon") -> str:
         """La version est écrite avant l'en-tête : un échec intermédiaire ne laisse qu'une version orpheline."""
         _no_direct_publish(status)
@@ -177,6 +237,7 @@ class AgentRepository:
             if errs:
                 raise ValueError(" ".join(errs))
 
+    @_writes
     def save_version(self, agent_id: str, meta: dict, cfg: dict, user: str, status: str | None = None) -> int:
         _no_direct_publish(status)
         r = self.sql.query(f"SELECT coalesce(max(version), 0) + 1 AS v FROM {self.s.table('agent_versions')} "
@@ -196,6 +257,7 @@ class AgentRepository:
             self.set_persona(agent_id, meta)
         return version
 
+    @_writes
     def set_status(self, agent_id: str, status: str) -> None:
         _no_direct_publish(status)
         if status not in ("brouillon", "archive"):
