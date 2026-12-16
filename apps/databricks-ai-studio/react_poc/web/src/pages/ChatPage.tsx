@@ -34,11 +34,13 @@ export default function ChatPage() {
   const [loadErr, setLoadErr] = useState("");
   const [loading, setLoading] = useState(true);
   const [current, setCurrent] = useState(params.get("agent") ?? "");
-  const [msgs, setMsgs] = useState<Bubble[]>([]);
+  // ?suite=1 (depuis HAKIM ou une autre page) : la conversation reprend la mission exécutée au lieu de repartir à zéro.
+  const suite = params.get("suite") === "1" && !!params.get("agent");
+  const [msgs, setMsgs] = useState<Bubble[]>(suite ? [{ role: "event", text: "Discussion poursuivie : la mission exécutée et sa réponse sont dans le contexte de l'AI Employee." }] : []);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ agentId: string; agent: string; outil: string; arguments: unknown } | null>(null);
-  const started = useRef(new Set<string>());
+  const started = useRef(new Set<string>(suite ? [params.get("agent") ?? ""] : []));
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

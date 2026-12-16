@@ -142,6 +142,36 @@ BUILTIN_TOOLS: list[ToolSpec] = [
             "required": ["titre", "sections"]},
         output_schema={"type": "object"}, executor="tools.report_tools:generate_report"),
     ToolSpec(
+        tool_id="generate_document", name="Générer un livrable (Word, PowerPoint, PDF…)", category="Visualisation",
+        description=("Produit un livrable téléchargeable dans les formats demandés : docx (Word), pptx (PowerPoint), "
+                     "pdf, xlsx (Excel), csv, json, md (Markdown), html, svg (graphiques, SmartArt, organigrammes). "
+                     "À utiliser quand l'utilisateur demande un rapport Word, une présentation, un PDF, un export. "
+                     "Chaque section a un titre, un texte et au besoin une requête SQL en lecture seule (tableau ou "
+                     "graphique : type, x, y comme render_chart), un tableau rédigé (colonnes, lignes, marqué « non "
+                     "issu des données ») ou un schéma (smartart : forme, elements {texte, detail, parent}). Modèles : "
+                     "rapport_analytique, rapport_prevision, presentation_executive, rapport_strategique, plan_action, "
+                     "bilan_performance. Les autres formats restent disponibles ensuite sans nouveau calcul : ne pas "
+                     "rappeler l'outil pour changer de format. Ne reprendre dans les textes que des chiffres calculés."),
+        input_schema={"type": "object", "properties": {
+            "titre": {"type": "string"},
+            "formats": {"type": "array", "items": {"type": "string", "enum": ["docx", "pptx", "pdf", "xlsx", "csv",
+                                                                         "json", "md", "html", "svg"]}},
+            "modele": {"type": "string", "enum": ["rapport_analytique", "rapport_prevision", "presentation_executive",
+                                                  "rapport_strategique", "plan_action", "bilan_performance"]},
+            "sous_titre": {"type": "string"}, "introduction": {"type": "string"}, "conclusion": {"type": "string"},
+            "sources": {"type": "array", "items": {"type": "string"}},
+            "sections": {"type": "array", "maxItems": 12, "items": {"type": "object", "properties": {
+                "titre": {"type": "string"}, "texte": {"type": "string"},
+                "requete": {"type": "string", "description": "Requête SQL en lecture seule (facultative)"},
+                "type": {"type": "string", "enum": ["tableau", "barres", "barres_horizontales", "courbe", "aire",
+                                                    "camembert", "nuage"]},
+                "x": {"type": "string"}, "y": {"type": "string"}, "couleur": {"type": "string"},
+                "tableau": {"type": "object", "description": "Tableau rédigé : {colonnes: [...], lignes: [{...}]}"},
+                "smartart": {"type": "object", "description": "Schéma : {forme, titre, elements: [{texte, detail, parent}]}"}},
+                "required": ["titre"]}}},
+            "required": ["titre", "sections"]},
+        output_schema={"type": "object"}, executor="tools.document_tools:generate_document"),
+    ToolSpec(
         tool_id="export_excel", name="Exporter en Excel", category="Visualisation",
         description=("Produit un fichier Excel (.xlsx) téléchargeable : une feuille par requête SQL en lecture seule "
                      "(10 feuilles au plus), en-têtes figés et filtrables, nombres et dates typés, plus une feuille "

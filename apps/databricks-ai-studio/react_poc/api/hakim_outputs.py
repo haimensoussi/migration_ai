@@ -72,6 +72,27 @@ def report_file_name(title: str) -> str:
     return "".join(ch if ch.isalnum() else "_" for ch in title or "")[:60] or "rapport"
 
 
+def register_document(s: dict, x: dict | None, producer: str = "") -> dict | None:
+    """Livrable multi-formats (generate_document) : le document structuré reste côté serveur ; chaque format est
+    généré à la demande (/api/hakim/documents/{id}/download), sans nouveau calcul."""
+    if not isinstance(x, dict) or not isinstance(x.get("document"), dict):
+        return None
+    from tools import document_formats as DF
+    try:
+        d = DF.normalize({**x["document"], "producteur": producer or x.get("producteur") or x["document"].get("producteur")})
+    except DF.DocumentError:
+        return None
+    docs = s.setdefault("documents", {})
+    did = f"D{len(docs) + 1}"
+    docs[did] = {"document": d, "formats": list(x.get("formats") or []), "ref": ""}
+    return {"id": did, "titre": d["titre"], "modele": d["modele_libelle"], "producteur": d["producteur"],
+            "formats": docs[did]["formats"], "disponibles": DF.available(d)}
+
+
+def document(s: dict, did: str) -> dict | None:
+    return (s.get("documents") or {}).get(did)
+
+
 def _outputs(s: dict, step: dict, res: dict, who: str) -> None:
     """Sorties attachees a un resultat de delegation (cles _ui_* posees par backend.orchestrator)."""
     for c in res.get("_ui_charts") or []:
@@ -86,6 +107,8 @@ def _outputs(s: dict, step: dict, res: dict, who: str) -> None:
         step["kpis"].append(_kpi(k))
     for r in res.get("_ui_reports") or []:
         step["rapports"].append(_report(s, r))
+    for x in res.get("_ui_documents") or []:
+        step["documents"].append(register_document(s, x, who))
 
 
 def mesh_view(s: dict, mesh: dict | None) -> dict | None:
@@ -98,7 +121,7 @@ def mesh_view(s: dict, mesh: dict | None) -> dict | None:
         args = ev.get("arguments") or {}
         res = ev.get("result") if isinstance(ev.get("result"), dict) else {}
         step: dict[str, Any] = {"outil": tool, "statut": status, "erreur": ev.get("error"), "duree_ms": ev.get("duration_ms"),
-                                "visuels": [], "excels": [], "kpis": [], "rapports": []}
+                                "visuels": [], "excels": [], "kpis": [], "rapports": [], "documents": []}
         ok = status == "succes"
         if tool == "ask_agent":
             who = res.get("agent_affiche") or str(args.get("agent", "") or "?")
@@ -119,7 +142,9 @@ def mesh_view(s: dict, mesh: dict | None) -> dict | None:
             step["excels"].append(register_excel(s, res.get("_ui_excel")))
         elif ok and tool == "generate_report":
             step["rapports"].append(_report(s, res.get("_ui_report")))
-        for k in ("visuels", "excels", "kpis", "rapports"):
+        elif ok and tool == "generate_document":
+            step["documents"].append(register_document(s, res.get("_ui_document"), str(mesh.get("producteur") or "")))
+        for k in ("visuels", "excels", "kpis", "rapports", "documents"):
             step[k] = [x for x in step[k] if x]
         steps.append(step)
     return {"acheminement": mesh.get("acheminement", ""), "etapes": steps}

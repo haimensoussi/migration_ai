@@ -192,7 +192,18 @@ export type HakimMeshStep = {
   agent?: string; question?: string; reponse?: string; echange?: unknown; validation_requise?: boolean;
   outils?: { outil: string; statut: string }[];
   visuels: string[]; excels: HakimExcel[]; kpis: HakimKpi[]; rapports: { id: string; titre: string }[];
+  documents?: HakimDocument[];
 };
+/** Livrable multi-formats (generate_document) : tout format est genere a la demande, sans nouveau calcul. */
+export type HakimDocument = {
+  id: string; titre: string; modele: string; producteur: string; formats: string[]; disponibles: string[];
+  ref?: string; version?: number; extrait?: boolean; erreur?: string;
+};
+export type DocumentPreview = { titre: string; modele: string; producteur: string; date: string; sources: string[];
+  disponibles: string[]; html: string; svg: string; ref?: string; version?: number };
+export type DocumentRecord = { ref: string; id: string; titre: string; producteur: string; mission: string; workspace: string;
+  version: number; statut: string; preuve: string; produit_le: string; sources: string[]; formats: string[]; modele: string;
+  extrait: boolean; reutilisations: number };
 /** Resultat d'une delegation a une equipe (demander_a_equipe) : acheminement puis etapes de l'equipe. */
 export type HakimMesh = { acheminement: string; etapes: HakimMeshStep[] };
 
@@ -279,6 +290,8 @@ export const api = {
   hakimReset: () => request<HakimState>("/api/hakim/reset", { method: "POST" }),
   hakimReportUrl: (id: string, format: "html" | "md") => `/api/hakim/reports/${encodeURIComponent(id)}/download?format=${format}`,
   hakimFileUrl: (id: string) => `/api/hakim/files/${encodeURIComponent(id)}`,
+  hakimDocumentUrl: (id: string, format: string) => `/api/hakim/documents/${encodeURIComponent(id)}/download?format=${encodeURIComponent(format)}`,
+  documentUrl: (ref: string, format: string) => `/api/documents/download?ref=${encodeURIComponent(ref)}&format=${encodeURIComponent(format)}`,
   hakimVisual: (id: string) => request<HakimVisualData>(`/api/hakim/visuals/${encodeURIComponent(id)}`),
   hakimReport: (id: string) => request<{ titre: string; markdown: string; html: string }>(`/api/hakim/reports/${encodeURIComponent(id)}`),
   // RUN - TRANSFORM - GROW - Gouvernance (platform_routes.py)

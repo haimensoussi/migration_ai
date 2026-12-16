@@ -190,6 +190,12 @@ class Orchestrator:
                 out["fichiers_excel"] = [{"titre": x.result.get("titre"), "feuilles": x.result.get("feuilles")}
                                          for x in xls]
                 out["_ui_excels"] = [x.result["_ui_excel"] for x in xls]
+            docs = [e for e in res.events if e.tool_id == "generate_document" and e.status == "succes"
+                    and isinstance(e.result, dict) and e.result.get("_ui_document")]
+            if docs:   # livrables multi-formats du partenaire : résumé pour le modèle, document pour l'export
+                out["livrables"] = [{"titre": x.result.get("titre"), "formats": x.result.get("formats")} for x in docs]
+                out["_ui_documents"] = [{**x.result["_ui_document"], "producteur": sub.label or sub.cfg.name}
+                                        for x in docs]
             return out
 
         ctx = self.ctx_factory()

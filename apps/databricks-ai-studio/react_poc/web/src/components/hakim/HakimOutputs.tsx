@@ -6,7 +6,54 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { HakimVisual } from "@/components/hakim/HakimVisual";
 import { Badge, statusDot } from "@/components/ui/badge";
-import { api, type HakimExcel, type HakimKpi, type HakimMesh, type HakimMeshStep } from "@/lib/api";
+import { api, type DocumentPreview, type HakimDocument, type HakimExcel, type HakimKpi, type HakimMesh, type HakimMeshStep } from "@/lib/api";
+
+const FORMAT_LABELS: Record<string, string> = { docx: "Word", pptx: "PowerPoint", pdf: "PDF", xlsx: "Excel", csv: "CSV",
+  json: "JSON", md: "Markdown", html: "HTML", svg: "SVG" };
+
+/** Livrable multi-formats : téléchargement dans chaque format (sans nouveau calcul), aperçu, version du registre. */
+export function DocumentBlock({ d, caption }: { d: HakimDocument; caption?: string }) {
+  const [preview, setPreview] = useState<DocumentPreview | null>(null);
+  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState("");
+  const toggle = () => {
+    setOpen(!open);
+    if (!preview && !open)
+      api.get<DocumentPreview>(`hakim/documents/${encodeURIComponent(d.id)}`).then(setPreview, (e: unknown) => setErr(e instanceof Error ? e.message : String(e)));
+  };
+  const order = [...d.formats, ...d.disponibles.filter((f) => !d.formats.includes(f))];
+  return (
+    <div className="mt-1.5 rounded-md border border-hair p-2" style={{ borderLeft: "3px solid #76B900" }}>
+      {caption && <p className="text-xxs text-muted">Produit par {caption}</p>}
+      <p className="text-xs font-semibold">{d.titre}</p>
+      <p className="text-xxs text-muted">
+        {d.modele} · {d.producteur}
+        {d.ref ? ` · enregistré dans Business Deliverables (version ${d.version ?? 1}, à valider)` : ""}
+      </p>
+      {d.erreur && <p className="mt-1 border-l-2 border-brand-orange pl-2 text-xxs">{d.erreur}</p>}
+      <div className="mt-1 flex flex-wrap gap-1">
+        {order.map((f) => (
+          <a key={f} href={api.hakimDocumentUrl(d.id, f)} download
+             className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xxs ${d.formats.includes(f) ? "border-brand-green font-semibold" : "border-hair"}`}>
+            <Download className="h-3 w-3" /> {FORMAT_LABELS[f] ?? f}
+          </a>
+        ))}
+        <button type="button" onClick={toggle} className="rounded-md border border-hair px-2 py-0.5 text-xxs">
+          {open ? "Masquer l'aperçu" : "Aperçu"}
+        </button>
+      </div>
+      {open && err && <p className="mt-1 text-xxs text-brand-orange">{err}</p>}
+      {open && preview && (
+        <div className="mt-2 space-y-2">
+          {preview.svg && <img alt={`Schémas de ${preview.titre}`} className="max-w-full rounded border border-hair"
+                               src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg)}`} />}
+          <iframe title={`Aperçu de ${preview.titre}`} sandbox="allow-scripts" srcDoc={preview.html}
+                  className="h-[420px] w-full rounded border border-hair bg-white" />
+        </div>
+      )}
+    </div>
+  );
+}
 
 const STATUS: Record<string, string> = { succes: "réussi", erreur: "en erreur", refuse: "refusé", validation_requise: "validation requise" };
 
@@ -85,6 +132,7 @@ function StepOutputs({ st, who }: { st: HakimMeshStep; who: string }) {
       {st.excels.map((x) => <ExcelFile key={x.id} x={x} caption={who} />)}
       {st.kpis.map((k, i) => <Kpis key={`k${i}`} k={k} caption={who} />)}
       {st.rapports.map((r) => <ReportBlock key={r.id} id={r.id} title={r.titre} caption={who} />)}
+      {(st.documents ?? []).map((d) => <DocumentBlock key={d.id} d={d} caption={who} />)}
     </>
   );
 }
@@ -112,7 +160,7 @@ function Step({ st }: { st: HakimMeshStep }) {
       </div>
     );
   }
-  const shown = st.visuels.length + st.excels.length + st.kpis.length + st.rapports.length > 0;
+  const shown = st.visuels.length + st.excels.length + st.kpis.length + st.rapports.length + (st.documents?.length ?? 0) > 0;
   if (shown) return <StepOutputs st={st} who="" />;
   return (
     <Badge dot={statusDot(st.statut)} title={st.erreur ?? ""}>

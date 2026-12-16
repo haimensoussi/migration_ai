@@ -1,7 +1,8 @@
-import { Check, Loader2, Maximize2, PanelRightClose, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { Check, ListChecks, Loader2, Maximize2, PanelRightClose, RotateCcw, Send, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { MissionsBlock } from "@/components/chat/MissionFlow";
 import remarkGfm from "remark-gfm";
 import { scrollToEnd } from "@/components/common/kit";
 import { MentionTextarea } from "@/components/common/MentionTextarea";
@@ -93,6 +94,11 @@ function Message({ m, state }: { m: HakimMessage; state: HakimState }) {
 export function HakimChat({ variant }: { variant: "panel" | "page" }) {
   const { hakim, live, busy, hakimError, ask, decide, resetHakim, page, suggestions, setHakimOpen } = useStore();
   const [q, setQ] = useState("");
+  // Chat interactif : missions du Workspace courant (registre), mêmes composants que la page Chat.
+  const [missions, setMissions] = useState(false);
+  const navigate = useNavigate();
+  const wid = String(page.workspace ?? "");
+  useEffect(() => setMissions(false), [wid]);
   useEffect(() => {
     // Demande pre-remplie par une autre page (ex. Decision Center) : jamais envoyee automatiquement.
     const onPrefill = (e: Event) => setQ(String((e as CustomEvent<string>).detail ?? ""));
@@ -122,6 +128,9 @@ export function HakimChat({ variant }: { variant: "panel" | "page" }) {
           <p className="text-sm font-semibold">HAKIM</p>
           <p className="truncate text-xxs text-muted">Périmètre : {scope}</p>
         </div>
+        <Button variant={missions ? "outline" : "ghost"} size="icon" title="Missions et livrables du Workspace" onClick={() => setMissions(!missions)}>
+          <ListChecks />
+        </Button>
         <Button variant="ghost" size="icon" title="Nouvelle conversation" onClick={() => void resetHakim()} disabled={busy}>
           <RotateCcw />
         </Button>
@@ -192,6 +201,12 @@ export function HakimChat({ variant }: { variant: "panel" | "page" }) {
           </div>
         )}
         {hakimError && <p className="border-l-2 border-brand-orange pl-2 text-xs">{hakimError}</p>}
+        {missions && (wid ? (
+          <MissionsBlock workspaceId={wid} narrow={variant === "panel"}
+            onContinue={(agentId) => navigate(`/chat?agent=${encodeURIComponent(agentId)}&suite=1`)} />
+        ) : (
+          <p className="rounded-md border border-hair p-2 text-xs">Ouvrez un Workspace pour consulter et lancer ses missions depuis HAKIM.</p>
+        ))}
         <div ref={end} />
       </div>
 

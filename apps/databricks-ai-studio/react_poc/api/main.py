@@ -1189,6 +1189,69 @@ def hakim_report(report_id: str, sess: H.UserSession = Depends(session)):
     return ok(r)
 
 
+# --- Livrables multi-formats (generate_document) : un document structuré, tous les formats sans nouveau calcul ---
+def _document_file(doc: dict | None, fmt: str):
+    from urllib.parse import quote
+    from fastapi.responses import Response
+    from tools import document_formats as DF
+    if doc is None:
+        raise HTTPException(404, "Livrable introuvable ou non partagé avec vous.")
+    try:
+        name, mime, data = DF.render(doc, fmt)
+    except DF.DocumentError as e:
+        raise HTTPException(400, str(e)) from e
+    return Response(data, media_type=mime, headers={
+        "Content-Disposition": f"attachment; filename=\"livrable.{DF.FORMATS[fmt][0]}\"; filename*=UTF-8''{quote(name)}",
+        "Cache-Control": "no-store"})
+
+
+def _document_preview(doc: dict | None) -> dict:
+    from tools import document_formats as DF
+    if doc is None:
+        raise HTTPException(404, "Livrable introuvable ou non partagé avec vous.")
+    d = DF.normalize(doc)
+    return {"titre": d["titre"], "modele": d["modele_libelle"], "producteur": d["producteur"], "date": d["date"],
+            "sources": d["sources"], "disponibles": DF.available(d), "html": DF.to_html(d).decode("utf-8"),
+            "svg": DF.to_svg(d).decode("utf-8") if "svg" in DF.available(d) else ""}
+
+
+@app.get("/api/hakim/documents/{doc_id}/download")
+def hakim_document_download(doc_id: str, format: str = "docx", sess: H.UserSession = Depends(session)):
+    from react_poc.api import hakim_outputs as HO
+    e = HO.document(HS.state(sess), doc_id)
+    return _document_file(e["document"] if e else None, format)
+
+
+@app.get("/api/hakim/documents/{doc_id}")
+def hakim_document(doc_id: str, sess: H.UserSession = Depends(session)):
+    from react_poc.api import hakim_outputs as HO
+    e = HO.document(HS.state(sess), doc_id)
+    return ok({**_document_preview(e["document"] if e else None), "ref": (e or {}).get("ref", ""),
+               "version": (e or {}).get("version")})
+
+
+@app.get("/api/documents")
+def documents_history(workspace: str = "", sess: H.UserSession = Depends(session)):
+    """Historique des livrables multi-formats du registre visibles par l'utilisateur (Chat, HAKIM, WORK)."""
+    from react_poc.api import document_registry as DR
+    try:
+        return ok({"livrables": DR.history(sess, workspace)})
+    except Exception as e:  # noqa: BLE001 - registre indisponible : message explicite
+        raise HTTPException(503, f"Registre des livrables indisponible : {e}") from e
+
+
+@app.get("/api/documents/download")
+def documents_download(ref: str, format: str = "docx", sess: H.UserSession = Depends(session)):
+    from react_poc.api import document_registry as DR
+    return _document_file(DR.stored_document(sess, ref), format)
+
+
+@app.get("/api/documents/preview")
+def documents_preview(ref: str, sess: H.UserSession = Depends(session)):
+    from react_poc.api import document_registry as DR
+    return ok(_document_preview(DR.stored_document(sess, ref)))
+
+
 # --- RUN, TRANSFORM, GROW, Marketplace, Gouvernance (avant la route SPA : priorite des routes /api) ---------------
 from react_poc.api.platform_routes import router as platform_router  # noqa: E402
 

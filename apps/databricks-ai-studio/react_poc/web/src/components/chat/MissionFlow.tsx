@@ -162,8 +162,10 @@ function MissionRun({ wid, m, all, onPrepare, onContinue, onClose }: {
 }
 
 /** Bloc « missions » du Chat : affichage compact (une mission par AI Employee), liste complète à la demande. */
-export function MissionsBlock({ agentId, workspaceId, onContinue }: {
+export function MissionsBlock({ agentId, workspaceId, onContinue, narrow = false }: {
   agentId?: string; workspaceId?: string; onContinue?: (agentId: string, nom: string) => void;
+  /** Panneau étroit (HAKIM) : cartes sur une colonne. */
+  narrow?: boolean;
 }) {
   const q = useApi(() => api.get<R>(`chat/missions?agent_id=${enc(agentId ?? "")}&workspace_id=${enc(workspaceId ?? "")}`), [agentId, workspaceId]);
   const [all, setAll] = useState(false);
@@ -185,7 +187,7 @@ export function MissionsBlock({ agentId, workspaceId, onContinue }: {
           </div>
           {!v.version_active && <Note tone="warn">Version de l'AI Workforce non activée : missions visibles mais pas encore exécutables.</Note>}
           {!all ? (
-            <div className="mt-1 grid grid-cols-1 gap-2 md:grid-cols-3">
+            <div className={narrow ? "mt-1 grid grid-cols-1 gap-2" : "mt-1 grid grid-cols-1 gap-2 md:grid-cols-3"}>
               {shown.map((m) => <MissionCard key={m.id} m={m} onPrepare={prepare} />)}
             </div>
           ) : (

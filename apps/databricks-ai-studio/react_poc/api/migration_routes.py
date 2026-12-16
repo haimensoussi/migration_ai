@@ -251,7 +251,7 @@ def _chat_record(sess: H.UserSession, s: dict, cfg, res, prefix: list[dict]) -> 
         pass
 
 
-def _chat_outputs(sess: H.UserSession | None, res) -> list[dict]:
+def _chat_outputs(sess: H.UserSession | None, res, mission: str = "") -> list[dict]:
     """Sorties affichables des outils du tour (graphiques, tableaux, SmartArt et organigrammes, cartes, KPI, Excel,
     rapports), y compris celles d'un agent sollicité par délégation ou d'une équipe : même mise en forme que HAKIM
     (hakim_outputs.mesh_view). Les contenus lourds restent côté serveur et sont servis par /api/hakim/visuals,
@@ -264,22 +264,37 @@ def _chat_outputs(sess: H.UserSession | None, res) -> list[dict]:
     evs = [{"tool_id": e.tool_id, "arguments": e.arguments or {}, "status": e.status, "result": e.result,
             "error": e.error, "duration_ms": getattr(e, "duration_ms", 0)} for e in res.events]
     out = []
+    has = lambda step: any(step.get(k) for k in ("visuels", "excels", "kpis", "rapports", "documents"))  # noqa: E731
     for step in (HO.mesh_view(st, {"events": evs}) or {}).get("etapes") or []:
-        if step["visuels"] or step["excels"] or step["kpis"] or step["rapports"]:
+        if has(step):
             out.append(step)
     for ev in evs:                       # demander_a_equipe : sorties de l'équipe (résultat _ui_mesh)
         mesh = ev["result"].get("_ui_mesh") if ev["status"] == "succes" and isinstance(ev["result"], dict) else None
         for step in (HO.mesh_view(st, mesh) or {}).get("etapes") or []:
-            if step["visuels"] or step["excels"] or step["kpis"] or step["rapports"]:
+            if has(step):
                 out.append(step)
+    _persist_documents(sess, st, out, mission)
     return out
+
+
+def _persist_documents(sess: H.UserSession, st: dict, steps: list[dict], mission: str = "") -> None:
+    """Livrables multi-formats : enregistrés dans le registre existant (Workspace, producteur, mission, sources,
+    formats, version, statut). Un échec d'enregistrement est affiché, le téléchargement reste possible."""
+    from react_poc.api import document_registry as DR
+    from react_poc.api import hakim_outputs as HO
+    for step in steps:
+        for d in step.get("documents") or []:
+            entry = HO.document(st, d["id"])
+            if entry is not None and not entry.get("ref"):
+                d.update(DR.persist(sess, entry, mission))
 
 
 def _chat_reply(s: dict, res, warns=None, sess: H.UserSession | None = None) -> dict:
     text = "\n\n".join(m["content"] for m in res.new_messages if m.get("role") == "assistant" and m.get("content"))
     p = (s.get("pending") or {}).get("pending")
     try:
-        sorties = _chat_outputs(sess, res)
+        asked = [m.get("content") for m in (s.get("history") or []) if isinstance(m, dict) and m.get("role") == "user"]
+        sorties = _chat_outputs(sess, res, str(asked[-1] if asked else "")[:300])
     except Exception as e:  # noqa: BLE001 - sortie illisible : signalée, la réponse reste affichée
         sorties, warns = [], list(warns or []) + [f"Sorties des outils non affichables : {e}"]
     return {"conversation": s["conv"],
