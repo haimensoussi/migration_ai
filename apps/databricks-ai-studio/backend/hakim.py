@@ -101,7 +101,15 @@ TOOLS += [
        "affiche un graphique, un tableau ou une carte sous la réponse. Agréger en SQL (GROUP BY) avant de tracer.",
        {"titre": _s("Titre du visuel"), "requete": _s("Requête SELECT renvoyant les colonnes à tracer"),
         "type": _s("Type de visuel", enum=["barres", "barres_horizontales", "courbe", "aire", "camembert", "nuage",
-                                           "tableau", "carte"]),
+                                           "tableau", "gantt", "simulateur", "carte"]),
+        "fin": _s("gantt : colonne de date de fin (x = tâche, y = date de début)"),
+        "leviers": {"type": "array", "maxItems": 6, "description": "simulateur : leviers en % appliqués à la base "
+                    "(somme de y) ; scénario = base × Π(1 + levier %). Ce n'est pas une prévision.",
+                    "items": {"type": "object", "properties": {"nom": {"type": "string"}, "min": {"type": "number"},
+                                                             "max": {"type": "number"}, "defaut": {"type": "number"},
+                                                             "pas": {"type": "number"},
+                                                             "description": {"type": "string"}},
+                              "required": ["nom"]}},
         "x": _s("Colonne des catégories ou de l'axe horizontal"), "y": _s("Colonne numérique"),
         "couleur": _s("Colonne de regroupement (facultatif)"),
         "infobulle": {"type": "array", "items": {"type": "string"}, "description": "Colonnes de l'infobulle (carte)"},
@@ -123,6 +131,18 @@ def _smartart_spec() -> ToolSpec:
 
 
 TOOLS += [_smartart_spec()]
+
+
+def _dashboard_spec() -> ToolSpec:
+    """creer_dashboard : mêmes arguments que render_dashboard (catalogue), dashboard conservé comme visuel V…."""
+    from tools.catalog import BUILTIN_TOOLS
+    base = next(t for t in BUILTIN_TOOLS if t.tool_id == "render_dashboard")
+    return _r("creer_dashboard", "Créer un dashboard", base.description + " Le dashboard devient un visuel "
+              "(visuel_id) réutilisable dans generer_rapport.", base.input_schema["properties"],
+              base.input_schema["required"])
+
+
+TOOLS += [_dashboard_spec()]
 
 # Agent Mesh par domaine (AM-02, AM-03) : un domaine a plusieurs équipes, une équipe plusieurs agents
 TOOLS += [
@@ -494,7 +514,11 @@ Visuels et rapports :
   d'arguments, corrige-les avant de réessayer ; ne refais jamais le même appel à l'identique.
 - creer_visuel : vérifie d'abord les colonnes (explorer_donnees action=decrire), agrège en SQL, choisis le type
   adapté (barres pour comparer des catégories, courbe pour une évolution, camembert seulement pour peu de parts,
-  carte s'il y a latitude/longitude). Noms de colonnes avec espaces entre accents graves.
+  carte s'il y a latitude/longitude, gantt pour un planning avec dates de début et de fin, simulateur pour un
+  scénario « et si » avec leviers en % ; présente toujours le simulateur comme une simulation, jamais comme une
+  prévision). Noms de colonnes avec espaces entre accents graves.
+- creer_dashboard : quand l'utilisateur veut une vue d'ensemble (plusieurs indicateurs et graphiques) ; signale les
+  panneaux en erreur.
 - Commente le visuel avec les chiffres renvoyés (aperçu, statistiques_y) ; signale tronque et les valeurs vides.
 - Agent Mesh : quand l'utilisateur veut consulter une équipe ou un domaine, ou qu'une question métier relève de la
   mission d'une équipe publiée, appelle trouver_agents puis demander_a_equipe avec l'équipe recommandée. Si

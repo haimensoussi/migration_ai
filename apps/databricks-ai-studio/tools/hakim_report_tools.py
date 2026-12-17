@@ -11,13 +11,16 @@ import html
 import json
 from backend.tool_registry import ToolContext, ToolError
 from tools.hakim_tools import _p
-from tools.chart_tools import build_chart, summary, vega_spec  # noqa: F401  (moteur partagé ; vega_spec réexporté)
+from tools.chart_tools import INTERACTIVE_KINDS, build_chart, summary, vega_spec  # noqa: F401  (moteur partagé)
 
-KINDS = ("barres", "barres_horizontales", "courbe", "aire", "camembert", "nuage", "tableau", "carte")
+# Lot 2 : planning (gantt) et simulateur, mêmes moteurs que render_chart
+KINDS = ("barres", "barres_horizontales", "courbe", "aire", "camembert", "nuage", "tableau", "gantt", "simulateur",
+         "carte")
 
 
 def creer_visuel(ctx: ToolContext, titre: str, requete: str, type: str, x: str = "", y: str = "", couleur: str = "",
-                 infobulle: list | None = None, limite: int = 200) -> dict:
+                 infobulle: list | None = None, limite: int = 200, fin: str = "",
+                 leviers: list | None = None) -> dict:
     p = _p(ctx)
     if type not in KINDS:
         raise ToolError(f"Type inconnu : {type}. Types possibles : {', '.join(KINDS)}.")
@@ -29,9 +32,20 @@ def creer_visuel(ctx: ToolContext, titre: str, requete: str, type: str, x: str =
                           "colonnes": [], "lignes": [], "cree_le": dt.datetime.now().isoformat(timespec="seconds")}
         return {"visuel_id": vid, "type": "carte", "points": r.get("nombre_points"), "ignores": r.get("ignores"),
                 "tronque": r.get("tronque"), "message": r.get("message"), "affichage": "La carte s'affiche sous la réponse."}
-    v = {"id": vid, **build_chart(ctx, titre, requete, type, x, y, couleur, limite)}
+    v = {"id": vid, **build_chart(ctx, titre, requete, type, x, y, couleur, limite, fin, leviers, INTERACTIVE_KINDS)}
     p.visuals[vid] = v
     return {"visuel_id": vid, **summary(v)}
+
+
+def creer_dashboard(ctx: ToolContext, titre: str, panneaux: list | None = None, indicateurs: list | None = None,
+                    description: str = "") -> dict:
+    """Dashboard de HAKIM : render_dashboard (catalogue) conservé comme visuel V… (affichage et rapports)."""
+    from tools.dashboard_tools import render_dashboard
+    p = _p(ctx)
+    r = render_dashboard(ctx, titre, panneaux, indicateurs, description)
+    vid = f"V{len(p.visuals) + 1}"
+    p.visuals[vid] = {"id": vid, **r["_ui_chart"]}
+    return {"visuel_id": vid, **{k: v for k, v in r.items() if k != "_ui_chart"}}
 
 
 # --- Rapport ----------------------------------------------------------------------------------------------
@@ -83,6 +97,17 @@ def build_report(titre: str, sections: list[dict], visuals: dict, user: str, int
                 parts_m.append(_table_md(cols + ["latitude", "longitude"], rows, 30))
             elif v["type"] == "tableau":
                 parts_h.append(_table_html(v["colonnes"], v["lignes"])); parts_m.append(_table_md(v["colonnes"], v["lignes"]))
+            elif v["type"] == "dashboard":   # indicateurs puis chaque panneau (graphique ou tableau) et sa requête
+                for k in v.get("kpis") or []:
+                    rows = [{"indicateur": it.get("libelle"), "valeur": it.get("valeur")} for it in k.get("indicateurs") or []]
+                    parts_h.append(_table_html(["indicateur", "valeur"], rows)); parts_m.append(_table_md(["indicateur", "valeur"], rows))
+                for j, pv in enumerate(v.get("panneaux") or [], 1):
+                    parts_h.append(f"<h3>{e(pv['titre'])}</h3>"); parts_m.append(f"### {pv['titre']}")
+                    if pv["type"] != "tableau":
+                        charts.append((f"chart{i}_{j}", vega_spec(pv)))
+                        parts_h.append(f"<div class='chart' id='chart{i}_{j}'></div>")
+                    parts_h.append(_table_html(pv["colonnes"], pv["lignes"])); parts_m.append(_table_md(pv["colonnes"], pv["lignes"]))
+                    parts_h.append(f"<pre>{e(pv['requete'])}</pre>"); parts_m.append(f"```sql\n{pv['requete']}\n```")
             else:
                 charts.append((f"chart{i}", vega_spec(v)))
                 parts_h.append(f"<div class='chart' id='chart{i}'></div><details><summary>Données</summary>"
