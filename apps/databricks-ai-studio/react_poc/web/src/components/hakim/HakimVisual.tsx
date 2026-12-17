@@ -293,17 +293,17 @@ function SimulateurBlock({ v }: { v: ChartVisual }) {
   const pct = base ? ((scenario - base) / base) * 100 : 0;
   return (
     <div>
-      <p className="mb-1.5 text-xs font-semibold">{v.titre} <span className="ml-1 rounded bg-orange-100 px-1 py-0.5 text-xxs text-orange-700">simulation</span></p>
+      <p className="mb-1.5 text-xs font-semibold">{v.titre} <span className="ml-1 rounded bg-brand-orange/15 px-1 py-0.5 text-xxs text-ink">simulation</span></p>
       {v.formule && <p className="mb-2 text-xxs text-muted italic">{v.formule}</p>}
       <div className="mb-3 grid grid-cols-2 gap-2">
         {levers.map((lv) => (
           <div key={lv.nom} className="rounded-md border border-hair p-2">
             <div className="flex items-center justify-between">
               <span className="text-xxs font-medium" title={lv.description}>{lv.nom}</span>
-              <span className="text-xxs font-semibold text-discovery">{vals[lv.nom] > 0 ? "+" : ""}{vals[lv.nom].toFixed(1)} %</span>
+              <span className="text-xxs font-semibold text-brand-green">{vals[lv.nom] > 0 ? "+" : ""}{vals[lv.nom].toFixed(1)} %</span>
             </div>
             <input type="range" min={lv.min} max={lv.max} step={lv.pas} value={vals[lv.nom]}
-              className="mt-1 w-full accent-discovery"
+              className="mt-1 w-full accent-brand-green"
               onChange={(e) => setVals((s) => ({ ...s, [lv.nom]: Number(e.target.value) }))} />
             <div className="flex justify-between text-xxs text-muted"><span>{lv.min > 0 ? "+" : ""}{lv.min} %</span><span>+{lv.max} %</span></div>
           </div>
@@ -352,7 +352,7 @@ function ChartBlock({ v }: { v: ChartVisual }) {
       <div className="mb-1 flex flex-wrap items-center gap-1">
         {CHART_TYPES.map((t) => (
           <button key={t} onClick={() => setType(t)}
-            className={`rounded border px-1.5 py-0.5 text-xxs transition-colors ${type === t ? "border-discovery bg-discovery/10 font-semibold text-discovery" : "border-hair text-muted hover:bg-muted/10"}`}>
+            className={`rounded border px-1.5 py-0.5 text-xxs transition-colors ${type === t ? "border-brand-green bg-brand-green/10 font-semibold text-brand-green" : "border-hair text-muted hover:bg-muted/10"}`}>
             {TYPE_LABEL[t]}
           </button>
         ))}
