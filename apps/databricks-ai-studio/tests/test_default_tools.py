@@ -25,7 +25,8 @@ CFG = {"model_endpoint": "m", "instructions": "Instructions de test.", "knowledg
 
 def test_defaults_are_published_read_only_builtins():
     specs = {t.tool_id: t for t in BUILTIN_TOOLS}
-    assert DEFAULT_TOOLS == ("render_chart", "render_kpi", "generate_report", "generate_document")   # 15/12 : multi-formats
+    assert DEFAULT_TOOLS == ("render_chart", "render_kpi", "generate_report", "generate_document",
+                             "render_dashboard")   # 16/12 : dashboard métier interactif
     assert all(specs[t].status == "publie" and specs[t].read_only and not specs[t].requires_confirmation
                for t in DEFAULT_TOOLS)
 
@@ -33,14 +34,14 @@ def test_defaults_are_published_read_only_builtins():
 def test_with_default_tools_keeps_order_without_duplicates():
     assert with_default_tools(None) == list(DEFAULT_TOOLS)
     assert with_default_tools(["execute_sql", "render_kpi", "agent:x"]) == [
-        "execute_sql", "render_kpi", "agent:x", "render_chart", "generate_report", "generate_document"]
+        "execute_sql", "render_kpi", "agent:x", "render_chart", "generate_report", "generate_document", "render_dashboard"]
 
 
 def test_create_agent_adds_defaults_to_version_1():
     r = repo()
     r.create_agent({"name": "A"}, {**CFG, "tool_ids": ["execute_sql"]}, "u")
     tools = json.loads(next(p["tools"] for s, p in r.sql.calls if "agent_versions" in s))
-    assert tools == ["execute_sql", "render_chart", "render_kpi", "generate_report", "generate_document"]
+    assert tools == ["execute_sql", "render_chart", "render_kpi", "generate_report", "generate_document", "render_dashboard"]
 
 
 def test_create_agent_without_tools_and_caller_cfg_untouched():

@@ -45,14 +45,22 @@ BUILTIN_TOOLS: list[ToolSpec] = [
     ToolSpec(
         tool_id="render_chart", name="Afficher un graphique", category="Visualisation",
         description=("Exécute UNE requête SQL en lecture seule et affiche le résultat en graphique dans le chat : "
-                     "barres, barres_horizontales, courbe, aire, camembert, nuage ou tableau. Agréger en SQL "
-                     "(GROUP BY) avant de tracer ; x = catégories ou axe horizontal, y = colonne numérique. "
-                     "Renvoie un résumé (lignes, aperçu, statistiques de y) ; le graphique est affiché à "
-                     "l'utilisateur. Pour une carte, utiliser render_map."),
+                     "barres, barres_horizontales, courbe, aire, camembert, nuage, tableau (filtrable et triable), "
+                     "gantt (planning : x = tâche, y = date de début, end = date de fin) ou simulateur (scénarios : "
+                     "x = catégorie, y = base numérique, levers = leviers en % que l'utilisateur ajuste ; scénario = "
+                     "base × Π (1 + levier %), ce n'est pas une prévision). Agréger en SQL (GROUP BY) avant de "
+                     "tracer. Renvoie un résumé (lignes, aperçu, statistiques) ; le visuel interactif est affiché à "
+                     "l'utilisateur. Pour une carte, utiliser render_map ; pour plusieurs panneaux, render_dashboard."),
         input_schema={"type": "object", "properties": {
             "query": {"type": "string", "description": "Requête SQL en lecture seule renvoyant les colonnes à tracer"},
             "type": {"type": "string", "enum": ["barres", "barres_horizontales", "courbe", "aire", "camembert",
-                                                "nuage", "tableau"], "description": "Type de graphique"},
+                                                "nuage", "tableau", "gantt", "simulateur"], "description": "Type de visuel"},
+            "end": {"type": "string", "description": "gantt : colonne de la date de fin"},
+            "levers": {"type": "array", "maxItems": 6, "description": "simulateur : leviers en %", "items": {
+                "type": "object", "properties": {"nom": {"type": "string"}, "description": {"type": "string"},
+                                                 "min": {"type": "number"}, "max": {"type": "number"},
+                                                 "defaut": {"type": "number"}, "pas": {"type": "number"}},
+                "required": ["nom"]}},
             "title": {"type": "string", "description": "Titre du graphique"},
             "x": {"type": "string", "description": "Colonne des catégories ou de l'axe horizontal"},
             "y": {"type": "string", "description": "Colonne numérique"},
@@ -135,8 +143,9 @@ BUILTIN_TOOLS: list[ToolSpec] = [
                 "titre": {"type": "string"}, "texte": {"type": "string"},
                 "requete": {"type": "string", "description": "Requête SQL en lecture seule (facultative)"},
                 "type": {"type": "string", "enum": ["tableau", "barres", "barres_horizontales", "courbe", "aire",
-                                                    "camembert", "nuage"]},
-                "x": {"type": "string"}, "y": {"type": "string"}, "couleur": {"type": "string"}},
+                                                    "camembert", "nuage", "gantt"]},
+                "x": {"type": "string"}, "y": {"type": "string"}, "couleur": {"type": "string"},
+                "fin": {"type": "string", "description": "gantt : colonne de la date de fin"}},
                 "required": ["titre"]}},
             "conclusion": {"type": "string"}},
             "required": ["titre", "sections"]},
@@ -164,13 +173,39 @@ BUILTIN_TOOLS: list[ToolSpec] = [
                 "titre": {"type": "string"}, "texte": {"type": "string"},
                 "requete": {"type": "string", "description": "Requête SQL en lecture seule (facultative)"},
                 "type": {"type": "string", "enum": ["tableau", "barres", "barres_horizontales", "courbe", "aire",
-                                                    "camembert", "nuage"]},
+                                                    "camembert", "nuage", "gantt"]},
                 "x": {"type": "string"}, "y": {"type": "string"}, "couleur": {"type": "string"},
+                "fin": {"type": "string", "description": "gantt : colonne de la date de fin"},
                 "tableau": {"type": "object", "description": "Tableau rédigé : {colonnes: [...], lignes: [{...}]}"},
                 "smartart": {"type": "object", "description": "Schéma : {forme, titre, elements: [{texte, detail, parent}]}"}},
                 "required": ["titre"]}}},
             "required": ["titre", "sections"]},
         output_schema={"type": "object"}, executor="tools.document_tools:generate_document"),
+    ToolSpec(
+        tool_id="render_dashboard", name="Afficher un dashboard métier", category="Visualisation",
+        description=("Affiche dans le chat un dashboard interactif : groupes d'indicateurs (comme render_kpi) et "
+                     "jusqu'à 8 panneaux (comme render_chart : graphiques, tableaux, gantt, simulateur), chacun issu "
+                     "d'une requête SQL en lecture seule. L'utilisateur filtre tous les panneaux par une valeur "
+                     "commune, trie, change de type de graphique et ajuste les leviers sans nouvelle requête. "
+                     "À utiliser pour « un dashboard », « un tableau de bord », « une vue d'ensemble »."),
+        input_schema={"type": "object", "properties": {
+            "titre": {"type": "string"}, "description": {"type": "string"},
+            "indicateurs": {"type": "array", "maxItems": 4, "items": {"type": "object", "properties": {
+                "titre": {"type": "string"}, "requete": {"type": "string"}, "valeur": {"type": "string"},
+                "libelle": {"type": "string"}, "reference": {"type": "string"},
+                "format": {"type": "string", "enum": ["nombre", "decimal", "pourcentage"]},
+                "unite": {"type": "string"},
+                "sens": {"type": "string", "enum": ["hausse_favorable", "baisse_favorable", "neutre"]}},
+                "required": ["requete", "valeur"]}},
+            "panneaux": {"type": "array", "maxItems": 8, "items": {"type": "object", "properties": {
+                "titre": {"type": "string"}, "requete": {"type": "string"},
+                "type": {"type": "string", "enum": ["tableau", "barres", "barres_horizontales", "courbe", "aire",
+                                                    "camembert", "nuage", "gantt", "simulateur"]},
+                "x": {"type": "string"}, "y": {"type": "string"}, "couleur": {"type": "string"},
+                "fin": {"type": "string"}, "leviers": {"type": "array", "items": {"type": "object"}}},
+                "required": ["requete", "type"]}}},
+            "required": ["titre"]},
+        output_schema={"type": "object"}, executor="tools.dashboard_tools:render_dashboard"),
     ToolSpec(
         tool_id="export_excel", name="Exporter en Excel", category="Visualisation",
         description=("Produit un fichier Excel (.xlsx) téléchargeable : une feuille par requête SQL en lecture seule "

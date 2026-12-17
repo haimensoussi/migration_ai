@@ -51,7 +51,7 @@ def build_document(ctx: ToolContext, titre: str, sections: list, modele: str = "
                 raise ToolError(f"Section {i} : type inconnu « {kind} » ({', '.join(CHART_KINDS)}).")
             try:
                 s["graphique"] = build_chart(ctx, s["titre"], q, kind, sec.get("x") or "", sec.get("y") or "",
-                                             sec.get("couleur") or "", sec.get("limite") or 200)
+                                             sec.get("couleur") or "", sec.get("limite") or 200, sec.get("fin") or "")
             except ToolError as e:
                 raise ToolError(f"Section {i} « {s['titre']} » : {e}") from e
             queries.append(q)

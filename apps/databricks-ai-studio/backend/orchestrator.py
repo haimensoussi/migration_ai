@@ -163,7 +163,7 @@ class Orchestrator:
             if maps:   # cartes du partenaire : résumé pour le modèle, données complètes pour l'affichage (_ui)
                 out["cartes"] = [{"titre": m.result.get("titre"), "nombre_points": m.result.get("nombre_points")} for m in maps]
                 out["_ui_maps"] = [{**m.result, "_ui_query": m.arguments.get("query", "")} for m in maps]
-            charts = [e for e in res.events if e.tool_id == "render_chart" and e.status == "succes"
+            charts = [e for e in res.events if e.tool_id in ("render_chart", "render_dashboard") and e.status == "succes"
                       and isinstance(e.result, dict) and e.result.get("_ui_chart")]
             if charts:   # graphiques du partenaire : même principe que les cartes
                 out["graphiques"] = [{"titre": c.result.get("titre"), "lignes": c.result.get("lignes")} for c in charts]

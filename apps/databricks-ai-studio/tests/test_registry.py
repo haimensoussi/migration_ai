@@ -7,7 +7,7 @@ from tools.common import split_name
 
 def test_catalog_contracts():
     ids = [t.tool_id for t in BUILTIN_TOOLS]
-    assert len(ids) == len(set(ids)) == 35   # 19 existants + 4 KPI/RH + 5 cycle EIA + 4 EIA Factory + kc_rechercher (L7b) + show_missions (Chat interactif) + generate_document (livrables multi-formats)
+    assert len(ids) == len(set(ids)) == 36   # 19 existants + 4 KPI/RH + 5 cycle EIA + 4 EIA Factory + kc_rechercher + show_missions + generate_document + render_dashboard (lot 2)
     assert {"eia_apercu_cycle", "eia_cycle", "eia_preparer_mission", "eia_suivi_mission", "eia_bilan_mission"} <= set(ids)
     for t in BUILTIN_TOOLS:
         assert t.input_schema["type"] == "object"

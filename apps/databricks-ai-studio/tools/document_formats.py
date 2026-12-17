@@ -198,8 +198,39 @@ def _svg_text(x, y, t, size=12, color=INK, anchor="start", bold=False) -> str:
             f'fill="#{color}" text-anchor="{anchor}"{" font-weight=\"bold\"" if bold else ""}>{_x(t, 80)}</text>')
 
 
+def svg_gantt(v: dict, width: int = 760) -> str:
+    """Planning : une barre par tâche entre début (y) et fin (fin), axe des dates."""
+    from tools.chart_tools import _date
+    x, a, b = v.get("x") or "", v.get("y") or "", v.get("fin") or ""
+    tasks = [(_s(r.get(x), 40), _date(r.get(a)), _date(r.get(b))) for r in list(v.get("lignes") or [])[:40]]
+    tasks = [t for t in tasks if t[1] and t[2] and t[2] >= t[1]]
+    height = 70 + 26 * max(len(tasks), 1)
+    body = [f'<rect width="{width}" height="{height}" fill="#FFFFFF"/>',
+            _svg_text(16, 24, v.get("titre") or "Planning", 15, INK, bold=True)]
+    if not tasks:
+        body.append(_svg_text(16, 60, "Aucune tâche datée à représenter.", 12))
+        return _svg_wrap(body, width, height)
+    left, right, top = 190, 20, 48
+    t0, t1 = min(t[1] for t in tasks), max(t[2] for t in tasks)
+    span = max((t1 - t0).total_seconds(), 86400.0)
+    sx = lambda d: left + (d - t0).total_seconds() / span * (width - left - right)  # noqa: E731
+    for k in range(5):
+        d = t0 + (t1 - t0) * (k / 4)
+        px = sx(d)
+        body.append(f'<line x1="{px:.1f}" y1="{top - 6}" x2="{px:.1f}" y2="{height - 16}" stroke="#{HAIR}" stroke-width="0.5"/>')
+        body.append(_svg_text(px, height - 4, d.date().isoformat(), 10, INK, "middle"))
+    for i, (lab, d0, d1) in enumerate(tasks):
+        yy = top + 26 * i
+        body.append(_svg_text(left - 8, yy + 14, lab, 11, INK, "end"))
+        body.append(f'<rect x="{sx(d0):.1f}" y="{yy + 3}" width="{max(sx(d1) - sx(d0), 3):.1f}" height="16" rx="3" '
+                    f'fill="#{GREEN if i % 2 == 0 else VIOLET}"/>')
+    return _svg_wrap(body, width, height)
+
+
 def svg_chart(v: dict, width: int = 760, height: int = 380) -> str:
-    """Barres, courbes, aires et nuages (camembert rendu en barres) ; tableau : rendu en grille."""
+    """Barres, courbes, aires et nuages (camembert rendu en barres) ; tableau : rendu en grille ; planning (gantt)."""
+    if v.get("type") == "gantt":
+        return svg_gantt(v, width)
     x, y, rows = v.get("x") or "", v.get("y") or "", list(v.get("lignes") or [])[:60]
     pts = [(str(_s(r.get(x), 40)), _num(r.get(y))) for r in rows if _num(r.get(y)) is not None]
     body = [f'<rect width="{width}" height="{height}" fill="#FFFFFF"/>',

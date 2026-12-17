@@ -78,3 +78,93 @@ def test_group_breakdown_is_computed_by_the_app():
          "limite": 200, "lignes": [{"k": 1, "g": "A", "n": 2}, {"k": 2, "g": "B", "n": 3}, {"k": 3, "g": "A", "n": 5}]}
     assert summary(v)["repartition_par_g"] == [{"valeur": "A", "lignes": 2, "somme_y": 7.0},
                                                {"valeur": "B", "lignes": 1, "somme_y": 3.0}]
+
+
+# --- LOT 2 : types interactifs ---
+
+GANTT_ROWS = [{"tache": "A", "debut": "2024-01-01", "fin": "2024-02-15"},
+              {"tache": "B", "debut": "2024-02-01", "fin": "2024-03-10"}]
+
+
+class GanttSql:
+    def query(self, statement, params=None, row_limit=None):
+        return {"rows": GANTT_ROWS, "columns": ["tache", "debut", "fin"], "truncated": False,
+                "types": {"tache": "STRING", "debut": "DATE", "fin": "DATE"}}
+
+
+def gctx():
+    return ToolContext(data=GanttSql(), user_email="a@sncf.fr", max_rows=200)
+
+
+def test_gantt_build_and_summary():
+    from tools.chart_tools import build_chart, summary, INTERACTIVE_KINDS
+    v = build_chart(gctx(), "Planning", "SELECT * FROM t", "gantt", "tache", "debut", limit=50, end="fin",
+                    kinds=INTERACTIVE_KINDS)
+    assert v["type"] == "gantt" and v["fin"] == "fin"
+    s = summary(v)
+    assert s["planning"]["taches_datees"] == 2
+    assert s["planning"]["debut"] == "2024-01-01" and s["planning"]["fin"] == "2024-03-10"
+    with pytest.raises(ToolError, match="fin"):
+        build_chart(gctx(), "P", "SELECT 1", "gantt", "tache", "debut", end="", kinds=INTERACTIVE_KINDS)
+
+
+def test_gantt_svg_contains_tasks():
+    from tools.chart_tools import build_chart, INTERACTIVE_KINDS
+    from tools.document_formats import svg_gantt
+    v = build_chart(gctx(), "Planning", "SELECT * FROM t", "gantt", "tache", "debut", limit=50, end="fin",
+                    kinds=INTERACTIVE_KINDS)
+    svg = svg_gantt(v)
+    assert "<svg" in svg and "A" in svg and "B" in svg
+
+
+def test_simulateur_build_and_simulate():
+    from tools.chart_tools import build_chart, simulate, INTERACTIVE_KINDS
+    v = build_chart(ctx(), "Scénario", "SELECT drg, total FROM t", "simulateur", "drg", "total", limit=50,
+                    levers=[{"nom": "Tarif", "min": -20, "max": 50, "defaut": 10}], kinds=INTERACTIVE_KINDS)
+    assert v["type"] == "simulateur" and len(v["leviers"]) == 1 and "formule" in v
+    base, sc = simulate(v)["base"], simulate(v, {"Tarif": 10})["scenario"]
+    assert sc == round(base * 1.10, 4)
+    # valeur par défaut 10 % : même résultat sans override explicite
+    assert simulate(v)["scenario"] == round(base * 1.10, 4)
+
+
+def test_simulateur_lever_validation():
+    from tools.chart_tools import INTERACTIVE_KINDS, build_chart
+    with pytest.raises(ToolError, match="au moins un levier"):
+        build_chart(ctx(), "S", "SELECT drg, total FROM t", "simulateur", "drg", "total",
+                    levers=[], kinds=INTERACTIVE_KINDS)
+    with pytest.raises(ToolError, match="bornes"):
+        build_chart(ctx(), "S", "SELECT drg, total FROM t", "simulateur", "drg", "total",
+                    levers=[{"nom": "Tarif", "min": 50, "max": -10, "defaut": 0}], kinds=INTERACTIVE_KINDS)
+
+
+def test_render_dashboard_composes_panels_and_kpis():
+    from tools.dashboard_tools import render_dashboard
+    from types import SimpleNamespace
+    r = render_dashboard(ctx(), "Dashboard test",
+                         panneaux=[{"titre": "P1", "requete": "SELECT drg, total FROM t",
+                                    "type": "barres", "x": "drg", "y": "total"}],
+                         indicateurs=[{"titre": "Total", "requete": "SELECT drg, total FROM t",
+                                       "valeur": "total"}])
+    assert r["_ui_chart"]["type"] == "dashboard"
+    assert len(r["_ui_chart"]["panneaux"]) == 1
+    assert len(r["_ui_chart"]["kpis"]) == 1
+    assert not r.get("erreurs")
+
+
+def test_render_dashboard_partial_failure_does_not_block():
+    from tools.dashboard_tools import render_dashboard
+    # panneau valide + panneau invalide (colonne y absente) => 1 panneau affiché, erreur signalée
+    r = render_dashboard(ctx(), "Dash",
+                         panneaux=[{"titre": "OK", "requete": "SELECT drg, total FROM t", "type": "barres",
+                                    "x": "drg", "y": "total"},
+                                   {"titre": "KO", "requete": "SELECT drg FROM t", "type": "barres",
+                                    "x": "drg", "y": "inexistant"}])
+    assert len(r["_ui_chart"]["panneaux"]) == 1
+    assert len(r["erreurs"]) == 1 and "KO" in r["erreurs"][0]
+
+
+def test_render_dashboard_empty_raises():
+    from tools.dashboard_tools import render_dashboard
+    with pytest.raises(ToolError):
+        render_dashboard(ctx(), "Vide")

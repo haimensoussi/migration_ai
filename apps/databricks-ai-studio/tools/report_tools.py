@@ -133,7 +133,7 @@ def generate_report(ctx: ToolContext, titre: str, sections: list, introduction: 
                                 "Les cartes ne sont pas prises en charge dans le rapport.")
             try:
                 v = build_chart(ctx, s["titre"], q, kind, sec.get("x") or "", sec.get("y") or "",
-                                sec.get("couleur") or "", sec.get("limite") or 200)
+                                sec.get("couleur") or "", sec.get("limite") or 200, sec.get("fin") or "")
             except ToolError as e:
                 raise ToolError(f"Section {i} « {s['titre']} » : {e}") from e
             vid = f"S{i}"

@@ -223,15 +223,25 @@ export type SmartArt = {
   id: string; type: "smartart"; forme: "processus" | "cycle" | "hierarchie" | "relation" | "matrice"; titre: string;
   elements: SmartArtElement[]; liens: { de: string; vers: string; libelle?: string }[]; axe_x?: string; axe_y?: string;
 };
+export type GanttLever = { nom: string; description?: string; min: number; max: number; defaut: number; pas: number };
+export type DashboardKpi = { titre: string; reference: string; requete: string; indicateurs: { libelle: string; valeur: unknown; ecart?: string | null }[] };
 export type ChartVisual = {
   id: string; type: string; titre: string; x: string; y: string; couleur?: string | null; tri?: boolean; x_temporel?: boolean;
   colonnes: string[]; lignes: Record<string, unknown>[]; requete: string; tronque: boolean;
+  // planning (gantt)
+  fin?: string | null;
+  // simulateur
+  leviers?: GanttLever[] | null; formule?: string | null;
+};
+export type DashboardVisual = {
+  id: string; type: "dashboard"; titre: string; description?: string; erreurs?: string[];
+  panneaux: ChartVisual[]; kpis: DashboardKpi[];
 };
 export type MapVisual = {
   id: string; type: "carte"; titre: string; requete: string; nombre_points: number; message?: string | null;
   infobulle: string[]; points: Record<string, unknown>[]; tronque: boolean;
 };
-export type HakimVisualData = SmartArt | ChartVisual | MapVisual;
+export type HakimVisualData = SmartArt | ChartVisual | MapVisual | DashboardVisual;
 
 export type PageContext = { page: string; workspace?: string; workspace_nom?: string; ressource?: string; onglet?: string };
 

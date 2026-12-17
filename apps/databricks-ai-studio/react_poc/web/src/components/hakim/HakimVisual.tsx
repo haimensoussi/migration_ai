@@ -7,7 +7,7 @@ import { Background, Handle, MarkerType, Position, ReactFlow, type Edge, type No
 import type { EChartsOption } from "echarts";
 import { useEffect, useMemo, useState } from "react";
 import { CHART_COLORS, EChart } from "@/components/charts/EChart";
-import { api, type ChartVisual, type HakimVisualData, type MapVisual, type SmartArt } from "@/lib/api";
+import { api, type ChartVisual, type DashboardKpi, type DashboardVisual, type GanttLever, type HakimVisualData, type MapVisual, type SmartArt } from "@/lib/api";
 
 const W = 170;
 const H = 58;
@@ -152,8 +152,6 @@ export function SmartArtBlock({ sa }: { sa: SmartArt }) {
   );
 }
 
-const num = (v: unknown) => (typeof v === "number" ? v : Number(v));
-
 /** Option ECharts equivalente a la specification Vega-Lite de tools/chart_tools.vega_spec. */
 export function chartOption(v: ChartVisual): EChartsOption {
   const rows = [...v.lignes];
@@ -183,14 +181,50 @@ export function chartOption(v: ChartVisual): EChartsOption {
   return { ...base, legend: color ? { bottom: 0, type: "scroll" } : undefined, xAxis: horiz ? val : cat, yAxis: horiz ? { ...cat, inverse: true } : val, series } as EChartsOption;
 }
 
+const FMT = (v: unknown) => {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "number" && Math.abs(v) >= 1000) return v.toLocaleString("fr-FR");
+  return String(v);
+};
+
 function Rows({ rows, cols }: { rows: Record<string, unknown>[]; cols: string[] }) {
   const keys = cols.length ? cols : Object.keys(rows[0] ?? {});
+  const [sort, setSort] = useState<{ col: string; desc: boolean } | null>(null);
+  const [filter, setFilter] = useState("");
+  const filtered = useMemo(() => {
+    let r = rows;
+    if (filter) { const q = filter.toLowerCase(); r = r.filter((row) => keys.some((k) => String(row[k] ?? "").toLowerCase().includes(q))); }
+    if (sort) r = [...r].sort((a, b) => {
+      const va = a[sort.col]; const vb = b[sort.col];
+      const na = Number(va), nb = Number(vb);
+      const cmp = Number.isFinite(na) && Number.isFinite(nb) ? na - nb : String(va ?? "").localeCompare(String(vb ?? ""));
+      return sort.desc ? -cmp : cmp;
+    });
+    return r;
+  }, [rows, sort, filter, keys]);
+  const csv = () => {
+    const esc = (v: unknown) => { const s = FMT(v); return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const lines = [keys.join(","), ...filtered.map((r) => keys.map((k) => esc(r[k])).join(","))].join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines], { type: "text/csv" }));
+    a.download = "export.csv"; a.click(); URL.revokeObjectURL(a.href);
+  };
   return (
-    <div className="max-h-72 overflow-auto rounded-md border border-hair">
-      <table className="w-full text-xxs">
-        <thead className="sticky top-0 bg-white"><tr>{keys.map((k) => <th key={k} className="border-b border-hair px-1.5 py-1 text-left font-medium">{k}</th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={i}>{keys.map((k) => <td key={k} className="border-b border-hair px-1.5 py-0.5">{r[k] === null || r[k] === undefined ? "" : String(r[k])}</td>)}</tr>)}</tbody>
-      </table>
+    <div>
+      <div className="mb-1 flex items-center gap-2">
+        <input className="h-6 flex-1 rounded border border-hair px-1.5 text-xxs outline-none" placeholder="Filtrer…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <button className="rounded border border-hair px-1.5 py-0.5 text-xxs hover:bg-muted/10" onClick={csv}>↓ CSV</button>
+      </div>
+      <div className="max-h-72 overflow-auto rounded-md border border-hair">
+        <table className="w-full text-xxs">
+          <thead className="sticky top-0 bg-white"><tr>{keys.map((k) => (
+            <th key={k} className="cursor-pointer select-none border-b border-hair px-1.5 py-1 text-left font-medium hover:bg-muted/10" onClick={() => setSort((s) => s?.col === k ? { col: k, desc: !s.desc } : { col: k, desc: false })}>
+              {k}{sort?.col === k ? (sort.desc ? " ↓" : " ↑") : ""}
+            </th>
+          ))}</tr></thead>
+          <tbody>{filtered.map((r, i) => <tr key={i}>{keys.map((k) => <td key={k} className="border-b border-hair px-1.5 py-0.5">{FMT(r[k])}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+      {filter && <p className="mt-0.5 text-xxs text-muted">{filtered.length} / {rows.length} ligne{rows.length > 1 ? "s" : ""}</p>}
     </div>
   );
 }
@@ -205,11 +239,130 @@ function Query({ id, sql, n, tronque }: { id: string; sql: string; n: number; tr
   );
 }
 
-function ChartBlock({ v }: { v: ChartVisual }) {
-  const option = useMemo(() => chartOption(v), [v]);
+// --- Planning Gantt ---
+const parseDate = (v: unknown) => { const d = new Date(String(v ?? "")); return Number.isFinite(d.getTime()) ? d : null; };
+const fmtDate = (d: Date) => d.toISOString().slice(0, 10);
+
+function GanttBlock({ v }: { v: ChartVisual }) {
+  const tasks = useMemo(() => v.lignes
+    .map((r) => ({ label: String(r[v.x] ?? ""), start: parseDate(r[v.y]), end: v.fin ? parseDate(r[v.fin]) : null }))
+    .filter((t): t is { label: string; start: Date; end: Date } => t.start !== null && t.end !== null && t.end >= t.start), [v]);
+  if (!tasks.length) return <p className="text-xxs text-muted">Aucune tâche datée.</p>;
+  const t0 = Math.min(...tasks.map((t) => t.start.getTime()));
+  const t1 = Math.max(...tasks.map((t) => t.end.getTime()));
+  const span = t1 - t0 || 86400000;
   return (
     <div>
-      {v.type === "tableau" ? <><p className="mb-1 text-xs font-semibold">{v.titre}</p><Rows rows={v.lignes} cols={v.colonnes} /></> : <EChart option={option} height={340} />}
+      <p className="mb-1 text-xs font-semibold">{v.titre}</p>
+      <div className="overflow-x-auto rounded-md border border-hair p-2">
+        <div style={{ minWidth: 400 }}>
+          {tasks.map((t, i) => {
+            const left = `${((t.start.getTime() - t0) / span) * 100}%`;
+            const width = `${Math.max(((t.end.getTime() - t.start.getTime()) / span) * 100, 0.5)}%`;
+            return (
+              <div key={i} className="mb-1 flex items-center gap-2">
+                <div className="w-32 shrink-0 truncate text-right text-xxs" title={t.label}>{t.label}</div>
+                <div className="relative h-5 flex-1 rounded bg-muted/10">
+                  <div className="absolute h-full rounded" style={{ left, width, background: i % 2 === 0 ? "#76B900" : "#764BA2" }}
+                    title={`${fmtDate(t.start)} → ${fmtDate(t.end)}`} />
+                </div>
+                <div className="w-20 shrink-0 text-xxs text-muted">{fmtDate(t.start)}</div>
+              </div>
+            );
+          })}
+          <div className="ml-36 flex justify-between text-xxs text-muted">
+            <span>{fmtDate(new Date(t0))}</span><span>{fmtDate(new Date(t1))}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// --- Simulateur de scénarios ---
+const num = (v: unknown): number => (typeof v === "number" ? v : Number(v));
+const applyLevers = (base: number, levers: GanttLever[], vals: Record<string, number>) =>
+  levers.reduce((acc, lv) => acc * (1 + (vals[lv.nom] ?? lv.defaut) / 100), base);
+
+function SimulateurBlock({ v }: { v: ChartVisual }) {
+  const levers = v.leviers ?? [];
+  const initVals = Object.fromEntries(levers.map((lv) => [lv.nom, lv.defaut]));
+  const [vals, setVals] = useState<Record<string, number>>(initVals);
+  const base = useMemo(() => v.lignes.reduce((s, r) => s + num(r[v.y] ?? 0), 0), [v]);
+  const scenario = applyLevers(base, levers, vals);
+  const pct = base ? ((scenario - base) / base) * 100 : 0;
+  return (
+    <div>
+      <p className="mb-1.5 text-xs font-semibold">{v.titre} <span className="ml-1 rounded bg-orange-100 px-1 py-0.5 text-xxs text-orange-700">simulation</span></p>
+      {v.formule && <p className="mb-2 text-xxs text-muted italic">{v.formule}</p>}
+      <div className="mb-3 grid grid-cols-2 gap-2">
+        {levers.map((lv) => (
+          <div key={lv.nom} className="rounded-md border border-hair p-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xxs font-medium" title={lv.description}>{lv.nom}</span>
+              <span className="text-xxs font-semibold text-discovery">{vals[lv.nom] > 0 ? "+" : ""}{vals[lv.nom].toFixed(1)} %</span>
+            </div>
+            <input type="range" min={lv.min} max={lv.max} step={lv.pas} value={vals[lv.nom]}
+              className="mt-1 w-full accent-discovery"
+              onChange={(e) => setVals((s) => ({ ...s, [lv.nom]: Number(e.target.value) }))} />
+            <div className="flex justify-between text-xxs text-muted"><span>{lv.min > 0 ? "+" : ""}{lv.min} %</span><span>+{lv.max} %</span></div>
+          </div>
+        ))}
+      </div>
+      <div className="flex items-stretch gap-3 rounded-md border border-hair p-2">
+        <div className="flex-1 text-center">
+          <p className="text-xxs text-muted">Base (calculée)</p>
+          <p className="text-sm font-semibold">{base.toLocaleString("fr-FR", { maximumFractionDigits: 0 })}</p>
+        </div>
+        <div className="w-px bg-hair" />
+        <div className="flex-1 text-center">
+          <p className="text-xxs text-muted">Scénario</p>
+          <p className="text-sm font-semibold" style={{ color: pct > 0 ? "#76B900" : pct < 0 ? "#E9A23B" : undefined }}>
+            {scenario.toLocaleString("fr-FR", { maximumFractionDigits: 0 })}
+          </p>
+          <p className="text-xxs" style={{ color: pct > 0 ? "#76B900" : "#E9A23B" }}>{pct > 0 ? "+" : ""}{pct.toFixed(1)} %</p>
+        </div>
+      </div>
+      <Query id={v.id} sql={v.requete} n={v.lignes.length} tronque={v.tronque} />
+    </div>
+  );
+}
+
+// --- Barre d'outils graphique : changement de type, zoom ---
+const CHART_TYPES = ["barres", "barres_horizontales", "courbe", "aire", "camembert"] as const;
+type ChartType = typeof CHART_TYPES[number];
+const TYPE_LABEL: Record<ChartType, string> = { barres: "Barres", barres_horizontales: "Horiz.", courbe: "Courbe", aire: "Aire", camembert: "Camembert" };
+
+function ChartBlock({ v }: { v: ChartVisual }) {
+  const [type, setType] = useState<string>(v.type);
+  const [showData, setShowData] = useState(false);
+  const patched = useMemo(() => ({ ...v, type }), [v, type]);
+  const option = useMemo(() => chartOption(patched), [patched]);
+  if (v.type === "tableau") return (
+    <div>
+      <p className="mb-1 text-xs font-semibold">{v.titre}</p>
+      <Rows rows={v.lignes} cols={v.colonnes} />
+      <Query id={v.id} sql={v.requete} n={v.lignes.length} tronque={v.tronque} />
+    </div>
+  );
+  if (v.type === "gantt") return <GanttBlock v={v} />;
+  if (v.type === "simulateur") return <SimulateurBlock v={v} />;
+  return (
+    <div>
+      <div className="mb-1 flex flex-wrap items-center gap-1">
+        {CHART_TYPES.map((t) => (
+          <button key={t} onClick={() => setType(t)}
+            className={`rounded border px-1.5 py-0.5 text-xxs transition-colors ${type === t ? "border-discovery bg-discovery/10 font-semibold text-discovery" : "border-hair text-muted hover:bg-muted/10"}`}>
+            {TYPE_LABEL[t]}
+          </button>
+        ))}
+        <div className="ml-auto">
+          <button className="rounded border border-hair px-1.5 py-0.5 text-xxs text-muted hover:bg-muted/10" onClick={() => setShowData((s) => !s)}>
+            {showData ? "Graphique" : "Données"}
+          </button>
+        </div>
+      </div>
+      {showData ? <Rows rows={v.lignes} cols={v.colonnes} /> : <EChart option={option} height={340} />}
       <Query id={v.id} sql={v.requete} n={v.lignes.length} tronque={v.tronque} />
     </div>
   );
@@ -263,6 +416,70 @@ function MapBlock({ v }: { v: MapVisual }) {
   );
 }
 
+// --- Dashboard ---
+function KpiGroup({ kpi }: { kpi: DashboardKpi }) {
+  return (
+    <div className="mb-2">
+      {kpi.titre && <p className="mb-1 text-xs font-semibold">{kpi.titre}</p>}
+      <div className="flex flex-wrap gap-2">
+        {kpi.indicateurs.map((it, i) => (
+          <div key={i} className="flex flex-col rounded-md border border-hair px-3 py-2 min-w-[100px]">
+            <span className="text-xxs text-muted">{it.libelle}</span>
+            <span className="text-sm font-semibold text-foreground">{String(it.valeur ?? "")}</span>
+            {it.ecart && <span className="text-xxs" style={{ color: String(it.ecart).startsWith("+") ? "#76B900" : "#E9A23B" }}>{it.ecart}</span>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const DASH_FILTERS_MAX = 50;
+function DashboardBlock({ v }: { v: DashboardVisual }) {
+  const [filter, setFilter] = useState("");
+  const q = filter.toLowerCase();
+  const matches = (val: unknown) => !q || String(val ?? "").toLowerCase().includes(q);
+  const filterRows = (rows: Record<string, unknown>[]) =>
+    q ? rows.filter((r) => Object.values(r).some(matches)) : rows;
+  const allVals = useMemo(() => {
+    if (!filter) return [];
+    const vals = new Set<string>();
+    v.panneaux.forEach((p) => p.lignes.forEach((r) => Object.values(r).forEach((val) => {
+      const s = String(val ?? ""); if (s && s.toLowerCase().includes(q)) vals.add(s);
+    })));
+    return [...vals].slice(0, DASH_FILTERS_MAX);
+  }, [v.panneaux, q, filter]);
+  return (
+    <div>
+      <p className="mb-1.5 text-xs font-semibold">{v.titre}</p>
+      {v.description && <p className="mb-2 text-xxs text-muted">{v.description}</p>}
+      <div className="mb-3 flex items-center gap-2">
+        <input className="h-6 flex-1 max-w-xs rounded border border-hair px-1.5 text-xxs outline-none"
+          placeholder="Filtrer tous les panneaux…" value={filter}
+          onChange={(e) => setFilter(e.target.value)} />
+        {filter && <span className="text-xxs text-muted">{allVals.length} valeur{allVals.length > 1 ? "s" : ""} correspondante{allVals.length > 1 ? "s" : ""}</span>}
+      </div>
+      {v.kpis.length > 0 && <div className="mb-3">{v.kpis.map((k, i) => <KpiGroup key={i} kpi={k} />)}</div>}
+      <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${Math.min(v.panneaux.length, 2)}, 1fr)` }}>
+        {v.panneaux.map((p, i) => {
+          const fp = { ...p, lignes: filterRows(p.lignes) };
+          return (
+            <div key={i} className="rounded-md border border-hair p-2">
+              <ChartBlock v={fp} />
+            </div>
+          );
+        })}
+      </div>
+      {v.erreurs && v.erreurs.length > 0 && (
+        <details className="mt-2 text-xxs text-muted">
+          <summary className="cursor-pointer">{v.erreurs.length} panneau{v.erreurs.length > 1 ? "x" : ""} non affiché{v.erreurs.length > 1 ? "s" : ""}</summary>
+          <ul className="mt-1 list-disc pl-4">{v.erreurs.map((e, i) => <li key={i}>{e}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
 export function HakimVisual({ id }: { id: string }) {
   const [v, setV] = useState<HakimVisualData | null>(null);
   const [err, setErr] = useState("");
@@ -275,7 +492,9 @@ export function HakimVisual({ id }: { id: string }) {
   if (!v) return <p className="mt-1.5 text-xxs text-muted">Chargement du visuel {id}…</p>;
   return (
     <div className="mt-2">
-      {v.type === "smartart" ? <SmartArtBlock sa={v as SmartArt} /> : v.type === "carte" ? <MapBlock v={v as MapVisual} /> : <ChartBlock v={v as ChartVisual} />}
+      {v.type === "smartart" ? <SmartArtBlock sa={v as SmartArt} /> : v.type === "carte" ? <MapBlock v={v as MapVisual} />
+        : v.type === "dashboard" ? <DashboardBlock v={v as DashboardVisual} />
+        : <ChartBlock v={v as ChartVisual} />}
     </div>
   );
 }

@@ -130,7 +130,7 @@ def mesh_view(s: dict, mesh: dict | None) -> dict | None:
                         reponse=(res.get("reponse") or res.get("message") or "") if ok else "",
                         outils=[{"outil": o.get("outil"), "statut": o.get("statut")} for o in res.get("outils") or []])
             _outputs(s, step, res, who)
-        elif ok and tool == "render_chart":
+        elif ok and tool in ("render_chart", "render_dashboard"):
             step["visuels"].append(_chart(s, res.get("_ui_chart")))
         elif ok and tool == "render_smartart":
             step["visuels"].append(_smartart(s, res.get("_ui_smartart")))

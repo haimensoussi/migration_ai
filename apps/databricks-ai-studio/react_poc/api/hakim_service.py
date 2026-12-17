@@ -303,7 +303,15 @@ def decide_events(sess: H.UserSession, approved: bool, origin: dict | None = Non
 
 MAX_VISUAL_ROWS = 500
 SMARTART_KEYS = ("id", "type", "forme", "titre", "elements", "liens", "axe_x", "axe_y")
-CHART_KEYS = ("id", "type", "titre", "x", "y", "couleur", "tri", "x_temporel", "colonnes", "requete", "tronque")
+CHART_KEYS = ("id", "type", "titre", "x", "y", "couleur", "tri", "x_temporel", "colonnes", "requete", "tronque",
+              "fin", "leviers", "formule")   # fin : planning (gantt) ; leviers, formule : simulateur
+
+
+def _chart_view(v: dict) -> dict:
+    rows = list(v.get("lignes") or [])
+    out = {k: v.get(k) for k in CHART_KEYS}
+    out.update(lignes=rows[:MAX_VISUAL_ROWS], tronque=bool(v.get("tronque")) or len(rows) > MAX_VISUAL_ROWS)
+    return out
 
 
 def visual(sess: H.UserSession, visual_id: str) -> dict | None:
@@ -325,10 +333,14 @@ def visual(sess: H.UserSession, visual_id: str) -> dict | None:
                           "nombre_points": c.get("nombre_points", len(pts)), "message": c.get("message"),
                           "infobulle": c.get("infobulle") or [], "points": pts[:MAX_VISUAL_ROWS],
                           "tronque": bool(c.get("tronque")) or len(pts) > MAX_VISUAL_ROWS})
-    rows = list(v.get("lignes") or [])
-    out = {k: v.get(k) for k in CHART_KEYS}
-    out.update(lignes=rows[:MAX_VISUAL_ROWS], tronque=bool(v.get("tronque")) or len(rows) > MAX_VISUAL_ROWS)
-    return _jsonable(out)
+    if v.get("type") == "dashboard":   # render_dashboard : panneaux (mêmes visuels) et indicateurs (render_kpi)
+        from react_poc.api import hakim_outputs as HO
+        return _jsonable({"id": v.get("id"), "type": "dashboard", "titre": v.get("titre", ""),
+                          "description": v.get("description", ""), "erreurs": v.get("erreurs") or [],
+                          "panneaux": [{**_chart_view(p), "id": f"{v.get('id')}.{i}"}
+                                       for i, p in enumerate(v.get("panneaux") or [], 1)],
+                          "kpis": [HO._kpi(k) for k in v.get("kpis") or []]})
+    return _jsonable(_chart_view(v))
 
 
 def excel(sess: H.UserSession, file_id: str) -> tuple[str, bytes] | None:
