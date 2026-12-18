@@ -28,6 +28,13 @@ def lines(text: str) -> list[str]:
     return [x.strip() for x in (text or "").replace(";", "\n").splitlines() if x.strip()]
 
 
+def table_list(text: str) -> list[str]:
+    """A11 (recette) : tables saisies une par ligne OU séparées par virgule, point-virgule ou espace (un nom
+    catalogue.schéma.table ne contient aucun de ces caractères). Évite qu'une liste à virgules devienne une seule source."""
+    import re
+    return [x for x in re.split(r"[\s,;]+", text or "") if x]
+
+
 def _is_owner(svc, workspace_id, user, r) -> bool:
     return bool(svc.workflows.roles_for(workspace_id, user, r) & OWNER_ROLES)
 
@@ -37,7 +44,7 @@ def propose_create(svc, user: str, r: set[str], name: str, domain: str, objectiv
     if not (name or "").strip() or not (domain or "").strip():
         raise PortalError("Nom et domaine obligatoires")
     return svc.workflows.propose("create", user, r, None, name=name.strip(), domain=domain.strip(),
-                                 objectives=lines(objectives), sources=lines(sources))
+                                 objectives=lines(objectives), sources=table_list(sources))
 
 
 # -- S45 supervision ----------------------------------------------------------------------------------------------

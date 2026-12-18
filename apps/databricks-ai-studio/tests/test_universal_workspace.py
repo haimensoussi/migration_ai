@@ -34,6 +34,29 @@ def test_five_build_steps_with_perimeter_first():
     assert st["prochaine_etape"] == "discovery" and WF.next_action(st["etapes"], None)["code"] == "discovery"
 
 
+def test_a11_recette_anomalies_fixed():
+    from backend.factory import portal_ops as PO
+    # 1. liste à virgules saisie à la création : autant de sources que de tables
+    assert PO.table_list("c.s.a, c.s.b;c.s.c\nc.s.d") == ["c.s.a", "c.s.b", "c.s.c", "c.s.d"]
+    # 2. périmètre mal formé : l'étape 1 n'est pas « fait »
+    assert WF.state(None, None, ["c.s.a,c.s.b"])["etapes"][0]["statut"] == "a_faire"
+    # 3. conception faite sans organisation : bouton et prochaine action « Construire l'organisation »
+    st = WF.state({"discovery": {"t": 1}}, {"status": "mesh_valide", "eia": {"agents": {"k": {}}}}, ["c.s.t"])
+    assert WF.next_action(st["etapes"], None)["code"] == "organisation"
+    acts = {a["code"]: a for a in WF.actions(workspace_id="w", factory_id="p", nom="N", st=st, arch={"status": "mesh_valide"},
+                                             rights=WM.rights(WM.OWNER), has_discovery=True, has_workforce=False,
+                                             deployables=[])}
+    assert acts["organisation"]["chemin"] == "tc/plans/p/workforce" and "valider_org" not in acts
+
+
+def test_a5_response_style_applied_to_every_ai_employee():
+    from backend.agent_runtime import RESPONSE_STYLE, AgentConfig, system_prompt
+    cfg = AgentConfig(agent_id="a", version=1, name="Analyste", model_endpoint="m", instructions="Tu es Léa, chaleureuse.")
+    p = system_prompt(cfg, {})
+    assert p.startswith("Tu es Léa, chaleureuse.") and p.rstrip().endswith(RESPONSE_STYLE[-1])
+    assert "2 à 4 phrases" in p and "personnalité" in p and p.count("## Style de réponse") == 1
+
+
 def test_scope_impact_lists_added_removed_and_touched_employees():
     spec = _wf()["spec"]
     emp = next(e for e in spec["employes"] if (e.get("contexte") or {}).get("tables"))

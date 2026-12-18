@@ -62,6 +62,19 @@ class TurnResult:
     metrics: dict = field(default_factory=dict)  # V0.2 : outils offerts, compaction, jetons des schémas, coût
 
 
+# A5 (Universal Workspace) : style de réponse commun à tous les AI Employees, appliqué par le runtime (un seul endroit).
+# La personnalité vient des instructions de l'agent (persona) ; ce bloc ne fait que fixer la forme.
+RESPONSE_STYLE = (
+    "## Style de réponse",
+    "- Réponds comme un collègue expert, naturellement, avec le ton de ta personnalité décrite ci-dessus.",
+    "- Ta réponse entière tient en 2 à 4 phrases : l'essentiel (réponse, chiffre ou décision) puis la suite utile.",
+    "- Pas de titre, de liste à puces, de gras ni d'emoji ; ne répète pas la question ; pas de jargon technique "
+    "(SQL, outil, JSON, Unity Catalog) sauf demande.",
+    "- Exception : un tableau, une liste ou un document seulement si l'utilisateur le demande explicitement.",
+    "- Si une donnée manque ou est refusée, dis-le en une phrase ; n'invente ni valeur ni nom de table.",
+)
+
+
 def system_prompt(cfg: AgentConfig, tools: dict[str, ToolSpec]) -> str:
     parts = [cfg.instructions.strip(), "", "## Cadre d'exécution (Databricks AI Studio)"]
     parts.append("- Tu agis avec les droits Unity Catalog de l'utilisateur connecté ; un refus d'accès est normal et doit être signalé tel quel.")
@@ -72,6 +85,7 @@ def system_prompt(cfg: AgentConfig, tools: dict[str, ToolSpec]) -> str:
     if cfg.knowledge_tables:
         parts.append("- Tables autorisées (noms complets à utiliser) : " + ", ".join(cfg.knowledge_tables))
     parts.append("- SQL en lecture seule uniquement. Réponds en français, de façon concise, en citant les tables utilisées.")
+    parts += ["", *RESPONSE_STYLE]
     return "\n".join(parts)
 
 

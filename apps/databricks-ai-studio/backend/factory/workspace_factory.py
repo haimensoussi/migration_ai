@@ -199,13 +199,15 @@ def next_action(etapes: list[dict], live: dict | None, *, executed: int = 0, to_
     if st.get("perimetre", "fait") != "fait":
         return act("perimetre", "Définir le périmètre des données", "Choisir les tables du Workspace (étape 1).", "BUILD")
     if st.get("discovery") != "fait":
-        return act("discovery", "Lancer Discovery", "Découvrir les données du domaine (étape 1).", "BUILD")
+        return act("discovery", "Lancer Discovery", "Découvrir les données du domaine (étape 2).", "BUILD")
     if st.get("architecture") != "fait":
-        return act("architecture", "Construire l'AI Workforce", "Concevoir l'architecture des AI Employees (étape 2).", "BUILD")
+        return act("architecture", "Construire l'AI Workforce", "Concevoir l'architecture des AI Employees (étape 3).", "BUILD")
+    if st.get("simulation_validation") == "a_faire":     # A11 : conception faite mais organisation pas encore construite
+        return act("organisation", "Construire l'organisation", "Générer l'organisation (équipes, missions, livrables) à tester (étape 4).", "BUILD")
     if st.get("simulation_validation") != "fait":
-        return act("validation", "Valider l'organisation", "Simulation & Validation (étape 3) : décision humaine.", "BUILD")
+        return act("validation", "Valider l'organisation", "Tests et modifications (étape 4) : décision humaine.", "BUILD")
     if st.get("build_deploy") != "fait":
-        return act("build", "Construire les AI Employees", "Build & Deploy (étape 4) : création en brouillon.", "BUILD")
+        return act("build", "Construire les AI Employees", "Validation et déploiement (étape 5) : création en brouillon.", "BUILD")
     rows = {r["id"]: r for r in (live or {}).get("lignes") or []}
     pub, actv = rows.get("publication") or {}, rows.get("activation") or {}
     if pub and pub.get("etat") != "fait":
@@ -233,7 +235,11 @@ def state(plan: dict | None, arch: dict | None, sources: Any = None) -> dict:
     has_eia = bool((arch.get("eia") or {}).get("agents"))
     if sources is None:
         sources = ((_ctx((plan or {}).get("context")).get(TECH_KEY) or {}).get("sources")) or ()
-    st = {"perimetre": "fait" if list(sources or ()) else "a_faire",
+    try:                                    # A11 : un périmètre mal formé n'est pas « fait » (il bloquerait l'initialisation)
+        valid = bool(list(sources or ())) and bool(group_sources(sources))
+    except Exception:  # noqa: BLE001 - FactoryError : format ou bornes refusés
+        valid = False
+    st = {"perimetre": "fait" if valid else "a_faire",
           "discovery": "fait" if has_disc else "a_faire",
           "architecture": "fait" if has_eia else ("en_cours" if arch.get("mesh") else "a_faire"),
           "simulation_validation": ("fait" if status in ("eia_valide", "deployee")
@@ -286,6 +292,10 @@ def actions(*, workspace_id: str, factory_id: str | None, nom: str, st: dict, ar
             "Concevoir les AI Employees propres à ce Workspace (un AI Strategy & Growth Manager mutualisé) ?",
             f"tc/plans/{fid}/eia/design", {"filiere": "Transverse", "mutualiser": ["AG03"], "reutiliser": False},
             succes="AI Workforce conçue : construisez la WorkforceSpec ci-dessous.", principal=not redo)
+        if redo and not has_workforce:      # A11 : sans ce bouton, le parcours s'arrêtait après la conception
+            add("organisation", "simulation_validation", "valider", "Construire l'organisation",
+                "Générer l'organisation (équipes, missions, livrables, fiches de poste) à partir de la conception ?",
+                f"tc/plans/{fid}/workforce", {"objectifs": []}, succes="Organisation construite : testez-la puis validez-la.")
         if has_workforce:
             add("valider_org", "simulation_validation", "valider", "Valider l'organisation",
                 "Valider l'organisation après tests et modifications ?", f"tc/plans/{fid}/arch/status",
