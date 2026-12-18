@@ -769,7 +769,7 @@ def workspace_factory(wid: str, sess: H.UserSession = Depends(session)):
     from backend.factory import workspace_members as WM
     from react_poc.api import ws_scope
     my_role = ws_scope.role(sess, m)
-    st = WF.state(plan, arch)
+    st = WF.state(plan, arch, m.sources)
     wsum = WD.workforce_summary((arch or {}).get("workforce")) or {}
     executed = to_validate = 0
     spec_doc = ((arch or {}).get("workforce") or {}).get("spec") or {}
@@ -794,7 +794,59 @@ def workspace_factory(wid: str, sess: H.UserSession = Depends(session)):
                               "liens": len(d.get("liens_probables") or [])} if d else None,
                "workforce": WD.workforce_summary((arch or {}).get("workforce")),
                "agents_deployables": [k for k, a in (((arch or {}).get("eia") or {}).get("agents") or {}).items()
-                                      if a.get("deployable")], **WF.state(plan, arch)})
+                                      if a.get("deployable")], **st,
+               # A10.1 : boutons BUILD décidés ici (état réel + droits du rôle) ; le navigateur ne calcule aucune transition
+               "actions": WF.actions(workspace_id=m.workspace_id, factory_id=plan["plan_id"] if plan else None, nom=m.name,
+                                     st=st, arch=arch, rights=WM.rights(my_role), has_discovery=bool(d),
+                                     has_workforce=bool(spec_doc),
+                                     deployables=[k for k, a in (((arch or {}).get("eia") or {}).get("agents") or {}).items()
+                                                  if a.get("deployable")])})
+
+
+class PerimeterBody(BaseModel):
+    sources: list[str]
+    confirme: bool = False
+
+
+def _perimeter_impact(sess: H.UserSession, wid: str, sources: list[str]):
+    from backend.factory import workspace_factory as WF
+    m, tc, plan, arch = _factory_ctx(sess, wid)
+    spec = ((arch or {}).get("workforce") or {}).get("spec")
+    try:
+        imp = WF.scope_impact(m.sources, sources, spec, bool((plan or {}).get("discovery")), (arch or {}).get("status") or "")
+    except WF.FactoryError as e:
+        raise HTTPException(400, str(e)) from e
+    return m, tc, plan, imp
+
+
+@app.post("/api/workspaces/{wid}/perimetre/impact")
+def workspace_perimeter_impact(wid: str, body: PerimeterBody, sess: H.UserSession = Depends(session)):
+    """A1 — analyse d'impact d'un nouveau périmètre (lecture seule, aucune écriture)."""
+    _, _, _, imp = _perimeter_impact(sess, wid, body.sources)
+    return ok(imp)
+
+
+@app.post("/api/workspaces/{wid}/perimetre")
+def workspace_perimeter_set(wid: str, body: PerimeterBody, sess: H.UserSession = Depends(session)):
+    """A1 — le propriétaire habilité modifie le périmètre après lecture de l'impact (confirme=true), tracé au journal.
+
+    Rien n'est supprimé : l'organisation active continue de servir, la Découverte est à relancer."""
+    from backend.factory import workspace_factory as WF
+    svc, _ = _service()
+    m, tc, plan, imp = _perimeter_impact(sess, wid, body.sources)
+    _factory_owner(sess, m, "valider")
+    if not body.confirme:
+        raise HTTPException(400, "Confirmez après lecture de l'analyse d'impact (confirme=true).")
+    if imp["inchange"]:
+        return ok({**imp, "enregistre": False})
+    new = tuple(".".join(str(s).strip().split(".")) for s in body.sources if str(s).strip())
+    svc.engine.store.save(m.evolve(sources=new), "perimetre",
+                          f"+{len(imp['ajoutees'])} / -{len(imp['retirees'])} table(s) (par {sess.email})")
+    if plan:                                # le plan technique suit le manifeste (sources de la prochaine Découverte)
+        tech = dict(((plan.get("context") or {}).get(WF.TECH_KEY)) or {})
+        tc._set_internal(plan["plan_id"], sess.email, WF.TECH_KEY, {**tech, "sources": list(new)})
+    _forget_ws(sess, m.workspace_id)
+    return ok({**imp, "enregistre": True})
 
 
 class FactoryInit(BaseModel):
@@ -1231,13 +1283,22 @@ def hakim_document(doc_id: str, sess: H.UserSession = Depends(session)):
 
 
 @app.get("/api/documents")
-def documents_history(workspace: str = "", sess: H.UserSession = Depends(session)):
-    """Historique des livrables multi-formats du registre visibles par l'utilisateur (Chat, HAKIM, WORK)."""
+def documents_history(workspace: str = "", grouper: bool = False, sess: H.UserSession = Depends(session)):
+    """Historique des livrables multi-formats du registre visibles par l'utilisateur (Chat, HAKIM, WORK).
+    grouper=true : une ligne par document avec l'historique de ses versions (WORK · Business Deliverables)."""
     from react_poc.api import document_registry as DR
     try:
-        return ok({"livrables": DR.history(sess, workspace)})
+        rows = DR.history(sess, workspace)
+        return ok({"livrables": DR.grouped(rows) if grouper else rows})
     except Exception as e:  # noqa: BLE001 - registre indisponible : message explicite
         raise HTTPException(503, f"Registre des livrables indisponible : {e}") from e
+
+
+@app.get("/api/documents/models")
+def documents_models(sess: H.UserSession = Depends(session)):
+    """Lot 3 : modèles de document (libellé et structure recommandée) utilisés par generate_document."""
+    from tools import document_formats as DF
+    return ok({"modeles": DF.models()})
 
 
 @app.get("/api/documents/download")
