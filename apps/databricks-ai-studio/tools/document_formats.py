@@ -25,6 +25,47 @@ MODELES = {
     "presentation_executive": "Présentation exécutive", "rapport_strategique": "Rapport stratégique",
     "plan_action": "Plan d'action", "bilan_performance": "Bilan de performance",
 }
+# Lot 3 : structure attendue de chaque modèle (sections recommandées, mots repérés dans les titres de section).
+# Indicative : une section absente est signalée, jamais ajoutée ni inventée par l'application.
+STRUCTURES = {
+    "rapport_analytique": [("Contexte et périmètre", ("contexte", "périmètre", "perimetre")),
+                           ("Analyse des données", ("analyse", "données", "donnees")),
+                           ("Constats", ("constat", "résultat", "resultat", "enseignement")),
+                           ("Recommandations", ("recommandation", "préconisation", "preconisation"))],
+    "rapport_prevision": [("Historique", ("historique", "passé", "tendance")),
+                          ("Hypothèses", ("hypothèse", "hypothese", "levier", "scénario", "scenario")),
+                          ("Projection", ("projection", "prévision", "prevision", "simulation")),
+                          ("Limites et risques", ("limite", "risque", "incertitude"))],
+    "presentation_executive": [("Message clé", ("message", "synthèse", "synthese", "essentiel")),
+                               ("Indicateurs clés", ("indicateur", "kpi", "chiffre")),
+                               ("Points d'attention", ("attention", "risque", "alerte")),
+                               ("Décisions attendues", ("décision", "decision", "arbitrage", "prochaine"))],
+    "rapport_strategique": [("Diagnostic", ("diagnostic", "situation", "état des lieux", "etat des lieux")),
+                            ("Enjeux", ("enjeu", "opportunité", "opportunite", "menace")),
+                            ("Orientations", ("orientation", "option", "stratégie", "strategie")),
+                            ("Feuille de route", ("feuille de route", "jalon", "planning", "étape", "etape"))],
+    "plan_action": [("Objectifs", ("objectif", "cible")),
+                    ("Actions", ("action", "chantier", "tâche", "tache")),
+                    ("Responsables et échéances", ("responsable", "échéance", "echeance", "planning", "jalon")),
+                    ("Suivi", ("suivi", "indicateur", "kpi", "mesure"))],
+    "bilan_performance": [("Indicateurs", ("indicateur", "kpi", "performance")),
+                          ("Écarts à l'objectif", ("écart", "ecart", "objectif", "cible")),
+                          ("Analyse des causes", ("cause", "analyse", "explication")),
+                          ("Actions correctives", ("action", "correcti", "amélioration", "amelioration"))],
+}
+
+
+def structure(d: dict) -> dict:
+    """Sections attendues du modèle et sections absentes du document (repérées par mots dans les titres)."""
+    titles = " | ".join(str(s.get("titre") or "").lower() for s in d.get("sections") or [])
+    expected = STRUCTURES.get(d.get("modele") or "", [])
+    return {"structure_attendue": [n for n, _ in expected],
+            "sections_manquantes": [n for n, words in expected if not any(w in titles for w in words)]}
+
+
+def models() -> list[dict]:
+    """Catalogue des modèles de document (libellé et structure recommandée)."""
+    return [{"id": k, "libelle": v, "sections": [n for n, _ in STRUCTURES.get(k, [])]} for k, v in MODELES.items()]
 FORMATS = {   # format -> (extension, type MIME)
     "docx": ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
     "pptx": ("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
@@ -194,8 +235,9 @@ def _num(v):
 
 
 def _svg_text(x, y, t, size=12, color=INK, anchor="start", bold=False) -> str:
+    weight = ' font-weight="bold"' if bold else ""   # hors f-string : Python < 3.12 (runtime de l'App)
     return (f'<text x="{x:.1f}" y="{y:.1f}" font-family="Arial, Helvetica, sans-serif" font-size="{size}" '
-            f'fill="#{color}" text-anchor="{anchor}"{" font-weight=\"bold\"" if bold else ""}>{_x(t, 80)}</text>')
+            f'fill="#{color}" text-anchor="{anchor}"{weight}>{_x(t, 80)}</text>')
 
 
 def svg_gantt(v: dict, width: int = 760) -> str:
@@ -486,7 +528,8 @@ _GRP = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpS
 
 
 def _run(text, size, color=INK, bold=False) -> str:
-    return (f'<a:r><a:rPr lang="fr-FR" sz="{size}"{" b=\"1\"" if bold else ""} dirty="0"><a:solidFill>'
+    b = ' b="1"' if bold else ""   # hors f-string : Python < 3.12 (runtime de l'App)
+    return (f'<a:r><a:rPr lang="fr-FR" sz="{size}"{b} dirty="0"><a:solidFill>'
             f'<a:srgbClr val="{color}"/></a:solidFill><a:latin typeface="Calibri"/></a:rPr><a:t>{_x(text, 1500)}</a:t></a:r>')
 
 
