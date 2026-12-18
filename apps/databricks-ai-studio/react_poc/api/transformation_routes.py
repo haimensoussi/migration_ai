@@ -635,11 +635,17 @@ def workforce_route(pid: str, body: RouteBody, sess: H.UserSession = Depends(ses
 
 # --- EIA Factory L03 : Workforce Assessment, simulation what-if, execution deterministe ----------------------------
 @router.get("/plans/{pid}/workforce/assessment")
-def workforce_assessment(pid: str, sess: H.UserSession = Depends(session)):
-    """14 dimensions mesurees et portes non compensatoires (aucun score global)."""
+def workforce_assessment(pid: str, version: str = "active", sess: H.UserSession = Depends(session)):
+    """14 dimensions mesurees et portes non compensatoires (aucun score global).
+
+    A9 : version=preparation évalue la version en préparation (tests avant activation, l'active est inchangée)."""
     from backend.eia import workforce_assessment as wa
     plan, arch, _r = _arch(sess, pid, owner=False)
     spec, skills = _wf(arch)
+    if version == "preparation":
+        spec = ((arch or {}).get("workforce") or {}).get("preparation")
+        if not spec:
+            raise HTTPException(400, "Aucune version en préparation.")
     if not spec:
         raise HTTPException(400, "Construisez d'abord la WorkforceSpec.")
     return ok(wa.assess(spec, {t.tool_id for t in H.cached_tools()} | _builtin_ids(),
@@ -823,6 +829,57 @@ def workforce_rollback(pid: str, sess: H.UserSession = Depends(session)):
     w = _versioned(lambda: wv.rollback(_need_wf(arch), sess.email))
     _put_wf(repo, arch, w, sess.email)
     return ok(wv.summary(w))
+
+
+class EvolveBody(BaseModel):
+    operations: list[dict]
+
+
+@router.post("/plans/{pid}/workforce/evolve")
+def workforce_evolve(pid: str, body: EvolveBody, sess: H.UserSession = Depends(session)):
+    """A9 — AI Workforce Builder : ajouter un AI Employee existant, modifier, déplacer, changer de manager, retirer.
+
+    Les opérations s'appliquent à la version en préparation (l'active continue de servir) ; tout ou rien, contrôle
+    de conformité par ws.validate ; l'activation reste une décision séparée (/workforce/activate)."""
+    from backend.eia import workforce_versions as wv
+    _, arch, repo = _arch(sess, pid)
+    w = _need_wf(arch)
+    visible = {a["agent_id"]: a for a in sess.agents()
+               if a.get("status") == "publie" or (a.get("owner") or "").lower() == sess.email.lower()}
+    ops = []
+    for op in body.operations:
+        op = dict(op)
+        if op.get("op") == "ajouter_agent":
+            given = dict(op.get("agent") or {})
+            a = visible.get(str(given.get("agent_id") or ""))
+            if a is None:
+                raise HTTPException(404, "AI Employee introuvable ou non visible (publié ou vous appartenant).")
+            op["agent"] = {"agent_id": a["agent_id"], "nom": a.get("name"), "handle": a.get("handle") or "",
+                           "description": a.get("tagline") or a.get("description") or "",
+                           "template": given.get("template") or ""}
+        ops.append(op)
+    known = {t.tool_id for t in H.cached_tools()} | _builtin_ids()
+    w = _versioned(lambda: wv.evolve(w, ops, sess.email, known))
+    _put_wf(repo, arch, w, sess.email)
+    return ok({**wv.summary(w), "ecart": wv.diff(w)})
+
+
+@router.get("/plans/{pid}/workforce/diff")
+def workforce_diff(pid: str, sess: H.UserSession = Depends(session)):
+    """A9 — écart version en préparation / version active, organisation éditable et modèles (lecture seule)."""
+    from backend.eia import agent_models as am
+    from backend.eia import workforce_versions as wv
+    _, arch, _r = _arch(sess, pid, owner=False)
+    w = _need_wf(arch)
+    base = w["preparation"] or w["spec"]
+    org = {"version": base.get("version"), "statut": base.get("statut"),
+           "equipes": [{k: t.get(k) for k in ("id", "nom", "handle", "manager", "membres")} for t in base["equipes"]],
+           "employes": [{"id": e["id"], "nom": (e.get("identite") or {}).get("nom"),
+                         "handle": (e.get("identite") or {}).get("handle"), "role": e.get("role") or "employe",
+                         "equipes": e.get("equipes"), "autonomie": e.get("autonomie"), "agent_id": e.get("agent_id"),
+                         "missions": len(e.get("missions") or [])} for e in base["employes"]]}
+    return ok({**wv.summary(w), "ecart": wv.diff(w), "organisation": org,
+               "modeles": [{"code": k, "nom": v["nom"]} for k, v in am.CATEGORIES.items()]})
 
 
 class ObjectiveBody(BaseModel):

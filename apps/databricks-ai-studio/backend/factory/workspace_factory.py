@@ -20,8 +20,10 @@ from typing import Any, Callable
 
 TECH_KEY = "_technique"
 DEFAULT_CONNECTION = "databricks-uc"
-STEPS = (("discovery", "Discovery"), ("architecture", "AI Workforce Architecture"),
-         ("simulation_validation", "Simulation & Validation"), ("build_deploy", "Build & Deploy"))
+# A1 (Universal Workspace) : 5 étapes BUILD ; identifiants inchangés, étape « perimetre » ajoutée en tête.
+STEPS = (("perimetre", "Périmètre des données"), ("discovery", "Découverte IA"),
+         ("architecture", "Proposition de l'AI Architect"), ("simulation_validation", "Tests et modifications"),
+         ("build_deploy", "Validation et déploiement"))
 MAX_TABLES = 30                     # même borne de coût que transformation.MAX_TABLES, pour tout le domaine
 _PART = re.compile(r"^[A-Za-z0-9_\-]{1,255}$")
 
@@ -194,6 +196,8 @@ def next_action(etapes: list[dict], live: dict | None, *, executed: int = 0, to_
     if not factory:
         return act("initialiser", "Initialiser l'EIA Factory", "Choisir la connexion aux données du Workspace.", "BUILD")
     st = {e.get("id"): e.get("statut") for e in etapes or []}
+    if st.get("perimetre", "fait") != "fait":
+        return act("perimetre", "Définir le périmètre des données", "Choisir les tables du Workspace (étape 1).", "BUILD")
     if st.get("discovery") != "fait":
         return act("discovery", "Lancer Discovery", "Découvrir les données du domaine (étape 1).", "BUILD")
     if st.get("architecture") != "fait":
@@ -220,14 +224,17 @@ def next_action(etapes: list[dict], live: dict | None, *, executed: int = 0, to_
                "déclencheur réel n'est configuré.", "MANAGE")
 
 
-def state(plan: dict | None, arch: dict | None) -> dict:
-    """État des 4 étapes de l'EIA Factory du Workspace, lu sur le plan technique et son architecture."""
+def state(plan: dict | None, arch: dict | None, sources: Any = None) -> dict:
+    """État des 5 étapes de l'EIA Factory du Workspace, lu sur le manifeste, le plan technique et son architecture."""
     arch = arch or {}
     status = arch.get("status") or ""
     wf = arch.get("workforce") or {}
     has_disc = bool(plan and plan.get("discovery"))
     has_eia = bool((arch.get("eia") or {}).get("agents"))
-    st = {"discovery": "fait" if has_disc else "a_faire",
+    if sources is None:
+        sources = ((_ctx((plan or {}).get("context")).get(TECH_KEY) or {}).get("sources")) or ()
+    st = {"perimetre": "fait" if list(sources or ()) else "a_faire",
+          "discovery": "fait" if has_disc else "a_faire",
           "architecture": "fait" if has_eia else ("en_cours" if arch.get("mesh") else "a_faire"),
           "simulation_validation": ("fait" if status in ("eia_valide", "deployee")
                                     else "en_cours" if wf.get("spec") else "a_faire"),
@@ -235,3 +242,89 @@ def state(plan: dict | None, arch: dict | None) -> dict:
     nxt = next((k for k, _ in STEPS if st[k] != "fait"), None)
     return {"etapes": [{"id": k, "titre": t, "statut": st[k]} for k, t in STEPS], "prochaine_etape": nxt,
             "architecture": {"arch_id": arch.get("arch_id"), "statut": status} if arch else None}
+
+
+# --- A10.1 : actions BUILD décidées par le backend (le navigateur n'affiche que ce qui est renvoyé) ---------------
+_WHY = {"discovery": "réservé au contributeur ou au propriétaire", "architecture": "réservé au contributeur ou au propriétaire",
+        "valider": "réservé au propriétaire du Workspace", "construire": "réservé au propriétaire du Workspace"}
+
+
+def actions(*, workspace_id: str, factory_id: str | None, nom: str, st: dict, arch: dict | None, rights: dict,
+            has_discovery: bool, has_workforce: bool, deployables: list[str]) -> list[dict]:
+    """Boutons de l'EIA Factory : visibles selon l'état réel, autorisés selon le rôle (motif sinon).
+
+    Chaque action désigne la route existante à appeler ; elle reste soumise à confirmation humaine."""
+    from urllib.parse import quote
+    if not factory_id:
+        return []
+    status = (arch or {}).get("status") or ""
+    s = {e["id"]: e["statut"] for e in st.get("etapes") or []}
+    wid, fid = quote(workspace_id, safe=""), quote(factory_id, safe="")
+    out = []
+
+    def add(code, etape, droit, libelle, question, chemin, corps=None, succes="", principal=True, bloque=""):
+        can = bool(rights.get(droit))
+        motif = bloque or ("" if can else _WHY.get(droit, "droit insuffisant"))
+        out.append({"code": code, "etape": etape, "libelle": libelle, "question": question, "methode": "POST",
+                    "chemin": chemin, "corps": corps or {}, "succes": succes or libelle, "principal": principal,
+                    "autorise": can and not bloque, "motif": motif})
+
+    if s.get("perimetre") == "fait":
+        add("discovery", "discovery", "discovery", "Relancer la Découverte IA" if has_discovery else "Lancer la Découverte IA",
+            "Découvrir les tables du périmètre avec vos droits (lecture seule) ?", f"workspaces/{wid}/factory/discover",
+            succes="Discovery terminée.", principal=not has_discovery)
+    if s.get("discovery") == "fait" and status in ("", "brouillon"):
+        add("mesh", "architecture", "architecture", "Recalculer le découpage" if status else "Proposer l'architecture (AI Architect)",
+            "L'AI Architect propose le découpage des données en domaines ?", f"tc/plans/{fid}/mesh", {"entreprise": nom},
+            succes="Découpage proposé.", principal=not status)
+    if status == "brouillon":
+        add("valider_mesh", "architecture", "valider", "Valider le découpage", "Valider le découpage des données ?",
+            f"tc/plans/{fid}/arch/status", {"status": "mesh_valide"}, succes="Découpage validé.")
+    if status == "mesh_valide":
+        redo = s.get("architecture") == "fait"
+        add("design", "architecture", "architecture", "Reconcevoir l'AI Workforce" if redo else "Concevoir l'AI Workforce",
+            "Concevoir les AI Employees propres à ce Workspace (un AI Strategy & Growth Manager mutualisé) ?",
+            f"tc/plans/{fid}/eia/design", {"filiere": "Transverse", "mutualiser": ["AG03"], "reutiliser": False},
+            succes="AI Workforce conçue : construisez la WorkforceSpec ci-dessous.", principal=not redo)
+        if has_workforce:
+            add("valider_org", "simulation_validation", "valider", "Valider l'organisation",
+                "Valider l'organisation après tests et modifications ?", f"tc/plans/{fid}/arch/status",
+                {"status": "eia_valide"}, succes="Organisation validée.")
+    if status == "eia_valide":
+        add("construire", "build_deploy", "construire", "Construire les AI Employees (brouillons)",
+            "Créer en brouillon les AI Employees et AI Teams de ce Workspace ? Ils ne seront actifs qu'après activation autorisée.",
+            f"tc/plans/{fid}/deploy", {"selection": list(deployables)}, succes="AI Employees construits en brouillon.",
+            bloque="" if deployables else "aucun AI Employee déployable dans la conception")
+    return out
+
+
+# --- A1 : modification du périmètre par le propriétaire, après analyse d'impact (lecture seule) -------------------
+def _tname(t: Any) -> str:
+    return str(t).strip().split(".")[-1].lower()
+
+
+def scope_impact(current: Any, new: Any, spec: dict | None, has_discovery: bool, arch_status: str = "") -> dict:
+    """Impact d'un nouveau périmètre : tables ajoutées / retirées, AI Employees, missions et KPI touchés."""
+    group_sources(new)                                              # format et bornes, comme à la création
+    norm = lambda xs: [".".join(str(s).strip().split(".")) for s in xs or () if str(s).strip()]  # noqa: E731
+    cur, nxt = norm(current), norm(new)
+    low_cur, low_new = {c.lower() for c in cur}, {n.lower() for n in nxt}
+    added = [n for n in nxt if n.lower() not in low_cur]
+    removed = [c for c in cur if c.lower() not in low_new]
+    gone = {_tname(r) for r in removed}
+    spec = spec or {}
+    emps = [e for e in spec.get("employes") or []
+            if gone & {_tname(t) for t in (e.get("contexte") or {}).get("tables") or []}]
+    ids = {e["id"] for e in emps}
+    missions = [m["id"] for m in spec.get("missions") or [] if m.get("employe") in ids]
+    kpi = sorted({k for e in emps for k in e.get("kpi") or []})
+    cons = []
+    if added or removed:
+        cons.append("Découverte IA à relancer sur le nouveau périmètre." if has_discovery else "Découverte IA à lancer.")
+    if removed and arch_status:
+        cons.append("Architecture à revoir : des tables utilisées par l'organisation sont retirées.")
+    if emps:
+        cons.append("L'organisation active continue de servir ; les évolutions passent par une version en préparation.")
+    return {"ajoutees": added, "retirees": removed, "inchange": not added and not removed,
+            "employes": [{"id": e["id"], "nom": (e.get("identite") or {}).get("nom")} for e in emps],
+            "missions": missions, "kpi": kpi, "consequences": cons, "total_tables": len(nxt)}

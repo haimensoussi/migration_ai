@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { AiWorkforceView } from "@/pages/AiWorkforce";
 import { WorkspaceMissions } from "@/components/workspace/WorkspaceMissions";
 import { Confirm } from "@/pages/TransformationPlan";
+import { BackendActions, PerimeterPanel, WorkforceBuilderPanel } from "@/components/workspace/UniversalBuild";
 
 type R = Record<string, any>;
 export type FactoryTab = "BUILD" | "WORK" | "MANAGE" | "GROW";
@@ -103,16 +104,9 @@ function GoLive({ m, wid, name, onActivate }: { m: R | null; wid: string; name: 
 /** G : une seule indication « prochaine action » ; le bouton correspondant reste soumis à confirmation (aucune
  *  validation n'est faite à la place de l'utilisateur). */
 function NextAction({ d }: { d: R }) {
-  const arch = (d.architecture ?? {}) as R;
-  const st: Record<string, string> = Object.fromEntries((d.etapes as R[]).map((e) => [e.id, e.statut]));
-  const next = st.discovery !== "fait" ? "Lancer la Discovery du domaine."
-    : !arch.statut ? "Demander à AG10 de proposer le découpage des données."
-    : arch.statut === "brouillon" ? "Relire puis valider le découpage des données."
-    : arch.statut === "mesh_valide" && !d.workforce ? "Concevoir l'AI Workforce, puis construire la WorkforceSpec ci-dessous."
-    : arch.statut === "mesh_valide" ? "Relire l'organisation (simulation, évaluation) puis la valider."
-    : arch.statut === "eia_valide" ? "Construire les AI Employees en brouillon."
-    : ((d.mise_en_service?.reste ?? []) as string[]).length ? `Mise en service : ${(d.mise_en_service.reste as string[])[0]}.`
-    : "";
+  // A10.1 : prochaine action décidée par le backend (WF.next_action) ; aucun calcul de transition dans le navigateur.
+  const a = (d.prochaine_action ?? null) as R | null;
+  const next = a ? `${a.titre} — ${a.detail}` : "";
   if (!next) return null;
   return <p className="mt-2 border-l-2 border-brand-green pl-2 text-xs"><b>Prochaine action</b> : {next} <span className="text-muted">Chaque étape demande votre confirmation.</span></p>;
 }
@@ -138,7 +132,7 @@ function Steps({ d, reload }: { d: R; reload: () => void }) {
   const role = String(d.mon_role ?? "");
   return (
     <Section title="EIA Factory du Workspace" accent="green" right={<span className="text-xxs text-muted">Rien n'est créé, activé ou exécuté sans votre validation · N4 fermé · N5 désactivé</span>}>
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-5">
         {(d.etapes as R[]).map((e, n) => (
           <div key={e.id} className={`rounded-md border p-2 text-xs ${e.statut === "fait" ? "border-brand-green" : e.id === d.prochaine_etape ? "border-ink" : "border-hair"}`}>
             <b>{n + 1} · {e.titre}</b> <span className="text-muted">· {STATUT[e.statut] ?? e.statut}</span>
@@ -151,7 +145,10 @@ function Steps({ d, reload }: { d: R; reload: () => void }) {
         <p>Domaine : {(d.sources as string[]).length} table(s) · {d.decouverte ? `découverte du ${d.decouverte.date ?? "—"} : ${d.decouverte.tables} table(s), ${d.decouverte.liens} lien(s) probable(s)` : "Discovery à lancer"}</p>
         {d.workforce && <p>AI Workforce : {d.workforce.employes} AI Employees · {d.workforce.managers} AI Manager(s) · {d.workforce.missions} missions · {d.workforce.livrables} livrables · version {d.workforce.version} ({d.workforce.statut})</p>}
       </div>
-      {(owner || can.discovery || can.architecture) && (
+      <PerimeterPanel d={d} reload={reload} />
+      {/* A10.1 : boutons renvoyés par le backend (état réel + droits). Ancien rendu conservé en repli si `actions` absent. */}
+      {Array.isArray(d.actions) && <BackendActions actions={d.actions as R[]} busy={busy} run={act} />}
+      {!Array.isArray(d.actions) && (owner || can.discovery || can.architecture) && (
         <div className="mt-2 flex flex-wrap gap-2">
           {can.discovery && <Confirm label={d.decouverte ? "Relancer la Discovery" : "Lancer la Discovery"} disabled={busy} variant={d.decouverte ? "outline" : undefined}
             ask="Découvrir les tables du domaine avec vos droits (lecture seule) ?"
@@ -393,10 +390,11 @@ function BuildPaths({ d, onOpen }: { d: R; onOpen: (buildTab: number, anchor: st
         <div className="rounded-md border border-hair p-2">
           <p className="font-semibold">1 · Générer automatiquement mon AI Workforce (EIA Factory)</p>
           <ol className="mt-1 list-decimal pl-4">
-            {step("Discovery des données", undefined, [0, "ws-steps"], st.discovery)}
-            {step("AI Workforce Architecture", undefined, [1, "ws-aiwf"], st.architecture)}
-            {step("Simulation & Validation (test et décision)", undefined, [2, "ws-aiwf"], st.simulation_validation)}
-            {step("Build & Deploy", undefined, [3, "ws-aiwf"], st.build_deploy)}
+            {step("Périmètre des données", undefined, [0, "ws-steps"], st.perimetre)}
+            {step("Découverte IA", undefined, [0, "ws-steps"], st.discovery)}
+            {step("Proposition de l'AI Architect", undefined, [1, "ws-aiwf"], st.architecture)}
+            {step("Tests et modifications", undefined, [2, "ws-aiwf"], st.simulation_validation)}
+            {step("Validation et déploiement", undefined, [3, "ws-aiwf"], st.build_deploy)}
             {step("Publication puis activation (Mise en service)", undefined, [3, "ws-golive"])}
           </ol>
         </div>
@@ -410,8 +408,9 @@ function BuildPaths({ d, onOpen }: { d: R; onOpen: (buildTab: number, anchor: st
           </ol>
         </div>
         <div className="rounded-md border border-hair p-2">
-          <p className="font-semibold">3 · Construire ou modifier manuellement mon AI Workforce</p>
+          <p className="font-semibold">3 · Faire évoluer mon AI Workforce (AI Workforce Builder)</p>
           <ol className="mt-1 list-decimal pl-4">
+            {step("Ajouter, modifier, déplacer des AI Employees (version en préparation)", undefined, [0, "ws-wfb"])}
             {step("Modifier l'architecture (organigramme, missions)", undefined, [1, "ws-aiwf"])}
             {step("Composer et tester les AI Teams", `/transform/eia-factory?tab=${encodeURIComponent("Mes équipes")}`)}
             {step("Valider la publication des AI Teams", "/governance/validation")}
@@ -461,7 +460,8 @@ export function WorkspaceFactory({ wid, tab }: { wid: string; tab: FactoryTab })
       <div id="ws-golive" />
       <GoLive m={d.mise_en_service ?? null} wid={wid} name={String(d.nom ?? "")}
         onActivate={() => { setBuildTab(3); window.setTimeout(() => scrollToElement(document.getElementById("ws-aiwf")), 50); }} />
-      {d.etapes?.[1]?.statut === "fait" && <div id="ws-aiwf">{view(buildTab)}</div>}
+      {d.workforce && <div id="ws-wfb"><WorkforceBuilderPanel fid={d.factory_id} rights={d.droits ?? {}} wid={wid} reload={reload} /></div>}
+      {((d.etapes ?? []) as R[]).find((e) => e.id === "architecture")?.statut === "fait" && <div id="ws-aiwf">{view(buildTab)}</div>}
       <WorkspaceMembers wid={wid} />
     </>
   );

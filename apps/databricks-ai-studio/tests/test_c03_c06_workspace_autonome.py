@@ -96,7 +96,8 @@ def test_multi_schema_discovery_one_run_per_schema_then_merged():
     assert len(got["discovery"]["tables"]) == 3 and "limite_fusion" in got["discovery"]
     assert [x["schema"] for x in got["context"]["_perimetres"]] == ["sales", "ref"]
     st = WF.state(got, None)
-    assert [e["statut"] for e in st["etapes"]] == ["fait", "a_faire", "a_faire", "a_faire"]
+    # A1 (Universal Workspace) : étape « Périmètre des données » en tête (sources du plan technique)
+    assert [e["statut"] for e in st["etapes"]] == ["fait", "fait", "a_faire", "a_faire", "a_faire"]
     assert st["prochaine_etape"] == "architecture"
     full = WF.state(got, {"arch_id": "a", "status": "deployee", "mesh": {}, "eia": {"agents": {"k": {}}}})
     assert st and all(e["statut"] == "fait" for e in full["etapes"]) and full["prochaine_etape"] is None
